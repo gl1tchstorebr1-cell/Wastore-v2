@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import type {
   AppPermission,
@@ -16,6 +16,7 @@ const ACTIVE_STORE_STORAGE_KEY = 'zapstore_active_store_id';
 
 export interface AuthContextValue {
   isInitializing: boolean;
+  isLoadingAccess: boolean;
   isSupabaseAuthAvailable: boolean;
   session: Session | null;
   accessToken: string | null;
@@ -29,9 +30,10 @@ export interface AuthContextValue {
   activeStoreRole: StoreMemberRole | null;
   memberships: UserStoreMembership[];
   accessError: string | null;
-  signIn: (email: string, password: string) => Promise<void>;
+  signIn: (email: string, password: string) => Promise<AuthAccessContext | null>;
   signUp: (email: string, password: string, fullName: string, phone?: string) => Promise<{
     needsEmailConfirmation: boolean;
+    accessContext: AuthAccessContext | null;
   }>;
   signOut: () => Promise<void>;
   requestPasswordReset: (email: string) => Promise<void>;
@@ -69,44 +71,68 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     useAppContext();
 
   const [isInitializing, setIsInitializing] = useState(true);
+  const [isLoadingAccess, setIsLoadingAccess] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
   const [accessContext, setAccessContext] = useState<AuthAccessContext | null>(null);
   const [activeStoreId, setActiveStoreId] = useState<string | null>(() => readSavedStoreId());
   const [isPasswordRecoveryMode, setIsPasswordRecoveryMode] = useState(false);
   const [accessError, setAccessError] = useState<string | null>(null);
 
+  const inFlightSyncRef = useRef<{
+    token: string;
+    promise: Promise<AuthAccessContext | null>;
+  } | null>(null);
+
   const isSupabaseAuthAvailable = frontendAuthService.isConfigured();
 
   const syncAccessContext = useCallback(async (currentSession: Session | null) => {
-    if (!currentSession?.access_token) {
+    const token = currentSession?.access_token;
+    if (!token) {
+      inFlightSyncRef.current = null;
       setAccessContext(null);
       setAccessError(null);
+      setIsLoadingAccess(false);
       return null;
     }
 
-    try {
-      const ctx = await frontendAuthorizationService.fetchAccessContext(
-        currentSession.access_token
-      );
-      setAccessContext(ctx);
-      setAccessError(null);
-
-      // Seleciona apenas uma loja à qual o usuário esteja efetivamente associado no banco
-      setActiveStoreId((prev) => {
-        const stillValid = prev && ctx.memberships.some((m) => m.storeId === prev);
-        const resolved = stillValid ? prev : ctx.memberships[0]?.storeId ?? null;
-        saveStoreId(resolved);
-        return resolved;
-      });
-
-      return ctx;
-    } catch (err) {
-      const message =
-        err instanceof Error ? err.message : 'Não foi possível carregar suas permissões.';
-      setAccessError(message);
-      setAccessContext(null);
-      return null;
+    if (inFlightSyncRef.current?.token === token) {
+      return inFlightSyncRef.current.promise;
     }
+
+    setIsLoadingAccess(true);
+    setAccessError(null);
+
+    const requestPromise = (async () => {
+      try {
+        const ctx = await frontendAuthorizationService.fetchAccessContext(token);
+        setAccessContext(ctx);
+        setAccessError(null);
+
+        // Seleciona apenas uma loja à qual o usuário esteja efetivamente associado no banco
+        setActiveStoreId((prev) => {
+          const stillValid = prev && ctx.memberships.some((m) => m.storeId === prev);
+          const resolved = stillValid ? prev : ctx.memberships[0]?.storeId ?? null;
+          saveStoreId(resolved);
+          return resolved;
+        });
+
+        return ctx;
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : 'Não foi possível carregar suas permissões.';
+        setAccessError(message);
+        setAccessContext(null);
+        return null;
+      } finally {
+        if (inFlightSyncRef.current?.token === token) {
+          inFlightSyncRef.current = null;
+        }
+        setIsLoadingAccess(false);
+      }
+    })();
+
+    inFlightSyncRef.current = { token, promise: requestPromise };
+    return requestPromise;
   }, []);
 
   useEffect(() => {
@@ -135,14 +161,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setIsPasswordRecoveryMode(true);
       }
       if (event === 'SIGNED_OUT') {
+        inFlightSyncRef.current = null;
         setIsPasswordRecoveryMode(false);
         setSession(null);
         setAccessContext(null);
         setActiveStoreId(null);
+        setAccessError(null);
+        setIsLoadingAccess(false);
         saveStoreId(null);
         return;
       }
 
+      if (nextSession?.access_token) {
+        setIsLoadingAccess(true);
+      }
       setSession(nextSession);
       void syncAccessContext(nextSession);
     });
@@ -155,32 +187,38 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const signIn = useCallback(
     async (email: string, password: string) => {
+      setAccessError(null);
       const result = await frontendAuthService.signInWithPassword(email, password);
       if (isLegacyLoggedIn) {
         legacyLogoutFn();
       }
+      setIsLoadingAccess(true);
       setSession(result.session);
-      await syncAccessContext(result.session);
+      return syncAccessContext(result.session);
     },
     [isLegacyLoggedIn, legacyLogoutFn, syncAccessContext]
   );
 
   const signUp = useCallback(
     async (email: string, password: string, fullName: string, phone?: string) => {
+      setAccessError(null);
       const result = await frontendAuthService.signUp(email, password, fullName, phone);
+      let ctx: AuthAccessContext | null = null;
       if (result.session) {
         if (isLegacyLoggedIn) {
           legacyLogoutFn();
         }
+        setIsLoadingAccess(true);
         setSession(result.session);
-        await syncAccessContext(result.session);
+        ctx = await syncAccessContext(result.session);
       }
-      return { needsEmailConfirmation: result.needsEmailConfirmation };
+      return { needsEmailConfirmation: result.needsEmailConfirmation, accessContext: ctx };
     },
     [isLegacyLoggedIn, legacyLogoutFn, syncAccessContext]
   );
 
   const signOut = useCallback(async () => {
+    inFlightSyncRef.current = null;
     if (session) {
       await frontendAuthService.signOut();
     }
@@ -192,6 +230,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setActiveStoreId(null);
     setIsPasswordRecoveryMode(false);
     setAccessError(null);
+    setIsLoadingAccess(false);
     saveStoreId(null);
   }, [isLegacyLoggedIn, legacyLogoutFn, session]);
 
@@ -257,6 +296,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const value = useMemo<AuthContextValue>(
     () => ({
       isInitializing,
+      isLoadingAccess,
       isSupabaseAuthAvailable,
       session,
       accessToken: session?.access_token ?? null,
@@ -282,6 +322,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }),
     [
       isInitializing,
+      isLoadingAccess,
       isSupabaseAuthAvailable,
       session,
       accessContext,

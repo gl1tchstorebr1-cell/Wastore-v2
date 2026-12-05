@@ -55,6 +55,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     platformRole,
     selectActiveStore,
     isInitializing,
+    isLoadingAccess,
   } = useAuth();
 
   const [status, setStatus] = useState<StoreContextStatus>('idle');
@@ -63,7 +64,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const loadAuthorizedContext = useCallback(async () => {
-    if (isInitializing) return;
+    if (isInitializing || isLoadingAccess) return;
 
     if (authMode === 'none') {
       setAuthorizedContext(null);
@@ -87,8 +88,14 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       return;
     }
 
-    if (memberships.length === 0 && !platformRole) {
+    if (memberships.length === 0) {
       setAuthorizedContext(null);
+      if (platformRole === 'platform_owner') {
+        setErrorCode(null);
+        setErrorMessage(null);
+        setStatus('idle');
+        return;
+      }
       setErrorCode('NO_STORE_ASSOCIATION');
       setErrorMessage('Sua conta ainda não está associada a nenhum estabelecimento.');
       setStatus('no_store');
@@ -138,7 +145,15 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       );
       setStatus('error');
     }
-  }, [accessToken, activeStoreId, authMode, isInitializing, memberships.length, platformRole]);
+  }, [
+    accessToken,
+    activeStoreId,
+    authMode,
+    isInitializing,
+    isLoadingAccess,
+    memberships.length,
+    platformRole,
+  ]);
 
   useEffect(() => {
     void loadAuthorizedContext();

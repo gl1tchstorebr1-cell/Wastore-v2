@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useCallback, useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { AlertCircle, CheckCircle2, KeyRound, Lock, Mail, ShieldCheck, UserPlus } from 'lucide-react';
+import type { AuthAccessContext, PlatformRole } from '@shared';
 import { useAppContext } from '../store';
 import { webEnv } from '../src/config/env';
 import { useAuth } from '../src/contexts/AuthContext';
@@ -13,16 +14,29 @@ export const Login: React.FC = () => {
   const {
     isAuthenticated,
     isInitializing,
+    isLoadingAccess,
     isSupabaseAuthAvailable,
     authMode,
+    accessContext,
+    accessError,
     platformRole,
     memberships,
     signIn,
     signUp,
+    signOut,
     requestPasswordReset,
     loginLegacy,
   } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+
+  const fromState = (location.state as { from?: string } | null)?.from;
+  const fromPath =
+    typeof fromState === 'string' &&
+    fromState.startsWith('/') &&
+    !fromState.startsWith('/admin/login')
+      ? fromState
+      : null;
 
   const [mode, setMode] = useState<LoginMode>('signin');
   const [email, setEmail] = useState('');
@@ -35,15 +49,65 @@ export const Login: React.FC = () => {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!isInitializing && isAuthenticated) {
-      if (authMode === 'supabase' && platformRole === 'platform_owner' && memberships.length === 0) {
-        navigate('/super-admin', { replace: true });
-      } else {
-        navigate('/admin', { replace: true });
+  const resolvePostLoginPath = useCallback(
+    (
+      ctx: AuthAccessContext | null,
+      fallbackRole: PlatformRole | null,
+      fallbackMembershipCount: number
+    ): string => {
+      const effectiveRole = ctx?.platformRole ?? fallbackRole;
+      const membershipCount = ctx ? ctx.memberships.length : fallbackMembershipCount;
+
+      if (fromPath?.startsWith('/super-admin') && effectiveRole === 'platform_owner') {
+        return fromPath;
       }
+
+      if (
+        effectiveRole === 'platform_owner' &&
+        (membershipCount === 0 || !fromPath || fromPath === '/admin')
+      ) {
+        return '/super-admin';
+      }
+
+      if (fromPath?.startsWith('/admin')) {
+        return fromPath;
+      }
+
+      return '/admin';
+    },
+    [fromPath]
+  );
+
+  useEffect(() => {
+    if (isInitializing || isLoadingAccess || !isAuthenticated) {
+      return;
     }
-  }, [isAuthenticated, isInitializing, authMode, platformRole, memberships.length, navigate]);
+
+    if (authMode === 'supabase') {
+      if (accessError || !accessContext) {
+        return;
+      }
+      navigate(
+        resolvePostLoginPath(accessContext, platformRole, memberships.length),
+        { replace: true }
+      );
+      return;
+    }
+
+    navigate(fromPath?.startsWith('/admin') ? fromPath : '/admin', { replace: true });
+  }, [
+    isAuthenticated,
+    isInitializing,
+    isLoadingAccess,
+    authMode,
+    accessContext,
+    accessError,
+    platformRole,
+    memberships.length,
+    fromPath,
+    navigate,
+    resolvePostLoginPath,
+  ]);
 
   const allowLegacyAuth = webEnv.allowLegacyLocalAuth;
 
@@ -60,8 +124,13 @@ export const Login: React.FC = () => {
     setSuccessMessage(null);
     setSubmitting(true);
     try {
-      await signIn(email, password);
-      navigate('/admin', { replace: true });
+      const ctx = await signIn(email, password);
+      if (ctx) {
+        navigate(
+          resolvePostLoginPath(ctx, ctx.platformRole, ctx.memberships.length),
+          { replace: true }
+        );
+      }
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Não foi possível entrar.');
     } finally {
@@ -85,8 +154,15 @@ export const Login: React.FC = () => {
           'Conta criada! Verifique seu e-mail para confirmar o cadastro e depois faça login.'
         );
         setMode('signin');
-      } else {
-        navigate('/admin', { replace: true });
+      } else if (result.accessContext) {
+        navigate(
+          resolvePostLoginPath(
+            result.accessContext,
+            result.accessContext.platformRole,
+            result.accessContext.memberships.length
+          ),
+          { replace: true }
+        );
       }
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Não foi possível criar a conta.');
@@ -128,6 +204,8 @@ export const Login: React.FC = () => {
     }
   };
 
+  const displayedError = errorMessage || accessError;
+
   return (
     <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-4">
       <Card className="p-8 w-full max-w-md shadow-xl animate-in zoom-in-95 duration-300">
@@ -165,10 +243,21 @@ export const Login: React.FC = () => {
           </div>
         )}
 
-        {errorMessage && (
-          <div className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 flex items-start gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-            <span>{errorMessage}</span>
+        {displayedError && (
+          <div className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 space-y-2">
+            <div className="flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{displayedError}</span>
+            </div>
+            {isAuthenticated && accessError && (
+              <button
+                type="button"
+                onClick={() => void signOut()}
+                className="text-xs font-semibold text-red-800 underline hover:text-red-900"
+              >
+                Encerrar sessão atual
+              </button>
+            )}
           </div>
         )}
 

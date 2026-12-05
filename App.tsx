@@ -113,9 +113,11 @@ interface ProtectedRouteProps {
 const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, requiredPermission }) => {
   const {
     isInitializing,
+    isLoadingAccess,
     isAuthenticated,
     isPasswordRecoveryMode,
     authMode,
+    accessContext,
     memberships,
     platformRole,
     accessError,
@@ -130,8 +132,17 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, requiredPermi
     refreshStoreContext,
   } = useStoreContext();
   const navigate = useNavigate();
+  const location = useLocation();
 
-  if (isInitializing || (authMode === 'supabase' && storeStatus === 'loading')) {
+  const isWaitingSupabaseAccess =
+    authMode === 'supabase' && !accessContext && !accessError;
+
+  if (
+    isInitializing ||
+    isLoadingAccess ||
+    isWaitingSupabaseAccess ||
+    (authMode === 'supabase' && storeStatus === 'loading')
+  ) {
     return (
       <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-4">
         <div className="text-center space-y-2">
@@ -147,7 +158,13 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, requiredPermi
   }
 
   if (!isAuthenticated) {
-    return <Navigate to="/admin/login" replace />;
+    return (
+      <Navigate
+        to="/admin/login"
+        state={{ from: `${location.pathname}${location.search}` }}
+        replace
+      />
+    );
   }
 
   if (authMode === 'supabase') {
@@ -289,16 +306,22 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, requiredPermi
 const SuperAdminRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const {
     isInitializing,
+    isLoadingAccess,
     isAuthenticated,
     isPasswordRecoveryMode,
     authMode,
+    accessContext,
     platformRole,
     accessError,
     signOut,
   } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
-  if (isInitializing) {
+  const isWaitingSupabaseAccess =
+    authMode === 'supabase' && !accessContext && !accessError;
+
+  if (isInitializing || isLoadingAccess || isWaitingSupabaseAccess) {
     return (
       <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-4">
         <div className="text-center space-y-2">
@@ -314,7 +337,13 @@ const SuperAdminRoute: React.FC<{ children: React.ReactNode }> = ({ children }) 
   }
 
   if (!isAuthenticated) {
-    return <Navigate to="/admin/login" replace />;
+    return (
+      <Navigate
+        to="/admin/login"
+        state={{ from: `${location.pathname}${location.search}` }}
+        replace
+      />
+    );
   }
 
   if (accessError) {
@@ -520,6 +549,7 @@ const isPlatformInfrastructureHost = (hostname: string): boolean => {
     host === '127.0.0.1' ||
     /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) ||
     host.endsWith('.run.app') ||
+    host.endsWith('.vercel.app') ||
     host.endsWith('.web.app') ||
     host.endsWith('.firebaseapp.com') ||
     host.endsWith('.aistudio.google.com')
@@ -773,6 +803,14 @@ const App: React.FC = () => {
                   </ProtectedRoute>
                 }
               />
+              <Route path="/login" element={<Navigate to="/admin/login" replace />} />
+              <Route
+                path="/super-admin/login"
+                element={<Navigate to="/admin/login" state={{ from: '/super-admin' }} replace />}
+              />
+              <Route path="/superadmin" element={<Navigate to="/super-admin" replace />} />
+              <Route path="/superadmin/*" element={<Navigate to="/super-admin" replace />} />
+              <Route path="/super-admin/*" element={<Navigate to="/super-admin" replace />} />
               <Route path="/pedido/:id" element={<OrderTracking />} />
               <Route path="*" element={<Navigate to="/" />} />
             </Routes>
