@@ -240,7 +240,7 @@ export function validateServerEnv(
 
   const rawSupabaseUrl = (
     rawEnv.SUPABASE_URL ||
-    (isVercelRuntime ? rawEnv.VITE_SUPABASE_URL : '') ||
+    (isVercelRuntime ? rawEnv.VITE_SUPABASE_URL || rawEnv.NEXT_PUBLIC_SUPABASE_URL : '') ||
     ''
   ).trim();
   const supabaseUrl = normalizeSupabaseUrl(rawSupabaseUrl);
@@ -248,7 +248,10 @@ export function validateServerEnv(
     rawEnv.SUPABASE_ANON_KEY ||
     rawEnv.SUPABASE_PUBLISHABLE_KEY ||
     (isVercelRuntime
-      ? rawEnv.VITE_SUPABASE_ANON_KEY || rawEnv.VITE_SUPABASE_PUBLISHABLE_KEY
+      ? rawEnv.VITE_SUPABASE_ANON_KEY ||
+        rawEnv.VITE_SUPABASE_PUBLISHABLE_KEY ||
+        rawEnv.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+        rawEnv.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
       : '') ||
     ''
   ).trim();
@@ -267,7 +270,13 @@ export function validateServerEnv(
     }
   }
 
-  const databaseUrl = (rawEnv.DATABASE_URL || '').trim();
+  const databaseUrl = (
+    rawEnv.DATABASE_URL ||
+    (isVercelRuntime
+      ? rawEnv.POSTGRES_URL || rawEnv.POSTGRES_PRISMA_URL || rawEnv.POSTGRES_URL_NON_POOLING
+      : '') ||
+    ''
+  ).trim();
   if (databaseUrl && !isValidPostgresUrl(databaseUrl)) {
     issues.push('DATABASE_URL deve ser uma URI PostgreSQL válida (postgres:// ou postgresql://).');
   }

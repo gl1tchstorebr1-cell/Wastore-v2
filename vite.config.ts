@@ -2,10 +2,41 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
-import {defineConfig} from 'vite';
+import {defineConfig, loadEnv} from 'vite';
 
-export default defineConfig(() => {
+export default defineConfig(({mode}) => {
+  const loaded = loadEnv(mode, process.cwd(), '');
+  const pickPublicEnv = (...keys: string[]): string => {
+    for (const key of keys) {
+      const value = (process.env[key] ?? loaded[key] ?? '').trim();
+      if (value) return value;
+    }
+    return '';
+  };
+
+  const publicSupabaseUrl = pickPublicEnv(
+    'VITE_SUPABASE_URL',
+    'NEXT_PUBLIC_SUPABASE_URL',
+    'SUPABASE_URL'
+  );
+  const publicSupabaseAnonKey = pickPublicEnv(
+    'VITE_SUPABASE_ANON_KEY',
+    'VITE_SUPABASE_PUBLISHABLE_KEY',
+    'NEXT_PUBLIC_SUPABASE_ANON_KEY',
+    'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY',
+    'SUPABASE_ANON_KEY',
+    'SUPABASE_PUBLISHABLE_KEY'
+  );
+
   return {
+    define: {
+      ...(publicSupabaseUrl
+        ? {'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(publicSupabaseUrl)}
+        : {}),
+      ...(publicSupabaseAnonKey
+        ? {'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify(publicSupabaseAnonKey)}
+        : {}),
+    },
     plugins: [
       react(),
       tailwindcss(),
