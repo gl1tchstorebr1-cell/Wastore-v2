@@ -164,7 +164,18 @@ export function validateServerEnv(
     ? (rawLogLevel as LogLevel)
     : defaultLogLevel;
 
-  const appUrl = (rawEnv.APP_URL || '').trim();
+  const isVercelRuntime = rawEnv.VERCEL === '1' || rawEnv.VERCEL === 'true';
+  const vercelProdUrl = (rawEnv.VERCEL_PROJECT_PRODUCTION_URL || '').trim();
+  const vercelDeployUrl = (rawEnv.VERCEL_URL || '').trim();
+  const inferredVercelAppUrl = isVercelRuntime
+    ? vercelProdUrl
+      ? `https://${vercelProdUrl}`
+      : vercelDeployUrl
+        ? `https://${vercelDeployUrl}`
+        : ''
+    : '';
+
+  const appUrl = (rawEnv.APP_URL || inferredVercelAppUrl || '').trim();
   if (nodeEnv === 'production' && !appUrl) {
     issues.push('APP_URL é obrigatória em NODE_ENV=production.');
   } else if (appUrl && !isValidHttpUrl(appUrl)) {
@@ -206,6 +217,16 @@ export function validateServerEnv(
     }
   }
 
+  if (isVercelRuntime) {
+    for (const host of [vercelProdUrl, vercelDeployUrl]) {
+      if (!host) continue;
+      const origin = normalizeOrigin(`https://${host}`);
+      if (origin && !corsAllowedOrigins.includes(origin)) {
+        corsAllowedOrigins.push(origin);
+      }
+    }
+  }
+
   if (nodeEnv !== 'production' && corsAllowedOrigins.length === 0) {
     corsAllowedOrigins.push(`http://localhost:${port}`, `http://127.0.0.1:${port}`);
   }
@@ -217,11 +238,18 @@ export function validateServerEnv(
   const requireSupabase = parseBooleanFlag(rawEnv.REQUIRE_SUPABASE, false);
   const requireDatabase = parseBooleanFlag(rawEnv.REQUIRE_DATABASE, false);
 
-  const rawSupabaseUrl = (rawEnv.SUPABASE_URL || '').trim();
+  const rawSupabaseUrl = (
+    rawEnv.SUPABASE_URL ||
+    (isVercelRuntime ? rawEnv.VITE_SUPABASE_URL : '') ||
+    ''
+  ).trim();
   const supabaseUrl = normalizeSupabaseUrl(rawSupabaseUrl);
   const supabaseAnonKey = (
     rawEnv.SUPABASE_ANON_KEY ||
     rawEnv.SUPABASE_PUBLISHABLE_KEY ||
+    (isVercelRuntime
+      ? rawEnv.VITE_SUPABASE_ANON_KEY || rawEnv.VITE_SUPABASE_PUBLISHABLE_KEY
+      : '') ||
     ''
   ).trim();
   const supabaseServiceRoleKey = (rawEnv.SUPABASE_SERVICE_ROLE_KEY || '').trim();
