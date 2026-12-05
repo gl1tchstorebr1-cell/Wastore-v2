@@ -1,0 +1,243 @@
+export enum OrderStatus {
+  NOVO = 'Novo',
+  EM_PREPARACAO = 'Em Preparação',
+  SAIU_ENTREGA = 'Saiu para Entrega',
+  CONCLUIDO = 'Concluído',
+  CANCELADO = 'Cancelado',
+}
+
+export interface Banner {
+  id: string;
+  store_id?: string;
+  imageUrl: string;
+  link?: string;
+  active: boolean;
+}
+
+export interface BusinessHours {
+  day: string;
+  open: string;
+  close: string;
+  closed: boolean;
+}
+
+export type LayoutType = 'grid' | 'list' | 'compact';
+
+export interface StoreSettings {
+  id: string;
+  name: string;
+  description: string;
+  segment: string;
+  subdomain: string;
+  whatsapp: string;
+  primaryColor: string;
+  secondaryColor: string;
+  backgroundColor: string;
+  textColor: string;
+  fontFamily: 'Inter' | 'Poppins' | 'Roboto' | 'Montserrat' | 'Open Sans';
+  buttonRadius: number;
+  cardRadius: number;
+  showCategoryIcons: boolean;
+  logoUrl: string;
+  coverImageUrl?: string;
+  qrCodeUrl: string;
+  banners: Banner[];
+  welcomeMessage: string;
+  minOrderValue: number;
+  businessHours: BusinessHours[];
+  layoutType: LayoutType;
+  // Localização
+  address: string;
+  zipCode: string;
+  number: string;
+  neighborhood: string;
+  complement: string;
+  landmark: string;
+  state: string;
+  city: string;
+  showAddressOnFooter: boolean;
+  // Social
+  instagramUrl?: string;
+  facebookUrl?: string;
+  youtubeUrl?: string;
+  contactEmail?: string;
+  // Pagamento
+  acceptCash: boolean;
+  acceptDebit: boolean;
+  debitFlags: string;
+  acceptCredit: boolean;
+  creditFlags: string;
+  acceptPix: boolean;
+  pixKey: string;
+  pixType: string;
+  acceptTicket: boolean;
+  acceptOtherPayment: boolean;
+  // Entrega
+  deliveryMode: 'text' | 'daily' | '24h';
+  allowsDelivery: boolean;
+  allowsPickup: boolean;
+  allowsOtherDelivery: boolean;
+  // Estatísticas
+  googleAnalyticsId?: string;
+  facebookPixelId?: string;
+  additionalHtml?: string;
+  // Usuário
+  adminFullName: string;
+  adminBirthDate: string;
+  adminDocType: 'CPF' | 'CNPJ';
+  adminDocNumber: string;
+  // Fidelidade
+  loyaltyEnabled?: boolean;
+  pointsPerReal?: number;
+  pointValue?: number;
+}
+
+export interface Category {
+  id: string;
+  store_id: string;
+  name: string;
+  order_index: number;
+  active: boolean;
+  icon?: string;
+}
+
+export interface Coupon {
+  id: string;
+  store_id?: string;
+  name: string;
+  description: string;
+  code: string;
+  discountType: 'percentage' | 'fixed';
+  discountValue: number;
+  maxDiscountValue?: number;
+  quantity: number;
+  usedCount: number;
+  validUntilDate: string;
+  validUntilTime: string;
+  active: boolean;
+}
+
+export interface ModifierOption {
+  id: string;
+  name: string;
+  price: number;
+}
+
+export interface ModifierGroup {
+  id: string;
+  name: string;
+  min: number;
+  max: number;
+  options: ModifierOption[];
+}
+
+export interface Product {
+  id: string;
+  store_id: string;
+  name: string;
+  description: string;
+  price: number;
+  promotionPrice?: number;
+  imageUrl: string;
+  active: boolean;
+  category: string;
+  modifiers: ModifierGroup[];
+  ref?: string;
+  onOffer?: boolean;
+  isIntegrated?: boolean;
+  galleryUrls?: string[];
+}
+
+export interface ChosenModifier {
+  groupName: string;
+  optionName: string;
+  price: number;
+}
+
+export interface CartItem extends Product {
+  quantity: number;
+  finalPrice: number;
+  chosenModifiers: ChosenModifier[];
+  observations: string;
+}
+
+export interface OrderItem {
+  id?: string;
+  productId?: string;
+  name: string;
+  price?: number;
+  finalPrice?: number;
+  quantity: number;
+  imageUrl?: string;
+  chosenModifiers?: ChosenModifier[];
+  observations?: string;
+}
+
+export type OrderMethod = 'delivery' | 'pickup';
+
+export interface CheckoutData {
+  method: OrderMethod;
+  customerName: string;
+  customerPhone: string;
+  neighborhood: string;
+  zipCode: string;
+  number: string;
+  street: string;
+  complement: string;
+  landmark: string;
+  city: string;
+  paymentMethod: string;
+  changeFor?: string;
+  couponCode?: string;
+}
+
+export interface Order {
+  id: string;
+  store_id: string;
+  customerName: string;
+  customerPhone?: string;
+  items: OrderItem[];
+  totalValue: number;
+  deliveryFee: number;
+  discount: number;
+  finalValue: number;
+  method: OrderMethod;
+  address?: string;
+  paymentMethod: string;
+  status: OrderStatus;
+  createdAt: string;
+  paymentStatus?: 'pending' | 'paid';
+  pointsEarned?: number;
+  pointsRedeemed?: number;
+  pointsDiscount?: number;
+}
+
+export interface Review {
+  id: string;
+  store_id?: string;
+  productId: string;
+  productName?: string;
+  orderId?: string;
+  customerName: string;
+  rating: number;
+  comment?: string;
+  createdAt: string;
+}
+
+export interface CustomerPoints {
+  store_id?: string;
+  phone: string;
+  name?: string;
+  points: number;
+  totalSpent: number;
+  ordersCount: number;
+}
+
+export const DAYS_WEEK = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
+
+export const INITIAL_HOURS: BusinessHours[] = DAYS_WEEK.map((day) => ({
+  day,
+  open: '08:00',
+  close: '22:00',
+  closed: false,
+}));

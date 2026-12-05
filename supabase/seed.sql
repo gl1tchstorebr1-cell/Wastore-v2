@@ -1,0 +1,6 @@
+-- ZapStore SaaS — Seed inicial (rascunho estrutural da Etapa 1.2)
+-- Este arquivo sera preenchido apos a criacao das migrations SQL na etapa de banco de dados.
+-- Objetivo futuro:
+--   1. Inserir planos iniciais (ex: starter, pro, enterprise)
+--   2. Inserir loja demonstracao com slug unico (ex: burgerlab)
+--   3. Inserir categorias, banners e produtos iniciais vinculados por store_id

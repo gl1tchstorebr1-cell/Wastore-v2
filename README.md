@@ -1,11 +1,14 @@
-<div align="center">
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+# ZapStore SaaS - Armazenamento Local
 
-  <h1>Built with AI Studio</h2>
+O projeto foi configurado para utilizar **LocalStorage** para persistência de dados. Isso significa que todas as alterações feitas no painel administrativo (produtos, categorias, configurações de design) ficarão salvas apenas no seu navegador atual.
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+## Funcionalidades Ativas:
+1. **Editor Visual**: Painel lateral com controles de cor, fonte e arredondamento (persistido localmente).
+2. **Gestão de Cardápio**: Adição/Edição de produtos e categorias (persistido localmente).
+3. **Pedidos**: Fluxo de pedidos via WhatsApp e Kanban administrativo (persistido localmente).
+4. **Login**: Usuário `admin` e senha `123`.
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+---
 
-</div>
+⚠️ **Nota:** No final do desenvolvimento, reativaremos o Supabase para persistência em nuvem multi-usuário. Por enquanto, aproveite a agilidade do banco de dados local "standard" do navegador.

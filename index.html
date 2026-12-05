@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ZapStore SaaS</title>
+    <meta name="description" content="Plataforma SaaS de catálogos digitais otimizada para deploy em produção." />
+    <meta property="og:title" content="ZapStore SaaS" />
+    <meta property="og:description" content="Plataforma SaaS de catálogos digitais otimizada para deploy em produção." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            fontFamily: { sans: ['"DM Sans"', 'sans-serif'], cal: ['"Cal Sans"', 'sans-serif'] },
+          },
+        },
+      };
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;0,9..40,800;0,9..40,900;1,9..40,300;1,9..40,400;1,9..40,500&display=swap" rel="stylesheet">
+    <link href="https://fonts.cdnfonts.com/css/cal-sans" rel="stylesheet">
+    <style>
+        body { font-family: 'DM Sans', sans-serif; }
+        .kanban-column { min-height: calc(100vh - 250px); }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #a51b1b; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #8e1818; }
+        .scrollbar-hide::-webkit-scrollbar { display: none; }
+        
+        /* Hide Lovable badge */
+        #lovable-badge,
+        #lovable-badge-v2,
+        [id^="lovable-badge"],
+        a[href*="lovable.dev"][target="_blank"] {
+          display: none !important;
+        }
+
+        /* ============ DARK MODE OVERRIDES (admin panel) ============ */
+        /* Backgrounds */
+        .dark .bg-white { background-color: #1f2937 !important; }
+        .dark .bg-gray-50 { background-color: #111827 !important; }
+        .dark .bg-gray-100 { background-color: #1f2937 !important; }
+        .dark .bg-gray-200 { background-color: #374151 !important; }
+        .dark .bg-slate-50 { background-color: #0f172a !important; }
+        .dark .bg-slate-100 { background-color: #1e293b !important; }
+        .dark .bg-\[\#F8FAFC\] { background-color: #0b1220 !important; }
+        .dark .bg-\[\#F9FAFB\] { background-color: #0b1220 !important; }
+        .dark .bg-\[\#fffdf2\] { background-color: #1f2937 !important; }
+
+        /* Tinted soft backgrounds (badges, alerts) */
+        .dark .bg-amber-50,
+        .dark .bg-amber-100 { background-color: rgba(245, 158, 11, 0.15) !important; }
+        .dark .bg-blue-50,
+        .dark .bg-blue-100 { background-color: rgba(59, 130, 246, 0.15) !important; }
+        .dark .bg-green-50,
+        .dark .bg-green-100 { background-color: rgba(34, 197, 94, 0.15) !important; }
+        .dark .bg-red-50,
+        .dark .bg-red-100 { background-color: rgba(239, 68, 68, 0.15) !important; }
+        .dark .bg-purple-50,
+        .dark .bg-purple-100 { background-color: rgba(168, 85, 247, 0.15) !important; }
+        .dark .bg-yellow-100 { background-color: rgba(234, 179, 8, 0.18) !important; }
+
+        /* Text colors */
+        .dark .text-gray-900 { color: #f3f4f6 !important; }
+        .dark .text-gray-800 { color: #e5e7eb !important; }
+        .dark .text-gray-700 { color: #d1d5db !important; }
+        .dark .text-gray-600 { color: #9ca3af !important; }
+        .dark .text-gray-500 { color: #9ca3af !important; }
+        .dark .text-gray-400 { color: #6b7280 !important; }
+        .dark .text-black { color: #f3f4f6 !important; }
+        .dark .text-slate-900 { color: #f3f4f6 !important; }
+        .dark .text-slate-700 { color: #d1d5db !important; }
+        .dark .text-slate-600 { color: #9ca3af !important; }
+
+        /* Tinted text — brighten for readability on dark tinted bg */
+        .dark .text-amber-700,
+        .dark .text-amber-800 { color: #fcd34d !important; }
+        .dark .text-blue-700,
+        .dark .text-blue-800 { color: #93c5fd !important; }
+        .dark .text-green-700 { color: #86efac !important; }
+        .dark .text-red-700 { color: #fca5a5 !important; }
+        .dark .text-purple-700 { color: #d8b4fe !important; }
+        .dark .text-yellow-700 { color: #fde68a !important; }
+
+        /* Borders */
+        .dark .border-gray-50,
+        .dark .border-gray-100,
+        .dark .border-gray-200,
+        .dark .border-gray-300 { border-color: #374151 !important; }
+        .dark .border-slate-100,
+        .dark .border-slate-200 { border-color: #334155 !important; }
+        .dark .border-zinc-200 { border-color: #3f3f46 !important; }
+        .dark .border-amber-100,
+        .dark .border-amber-200 { border-color: rgba(245, 158, 11, 0.3) !important; }
+        .dark .border-blue-200,
+        .dark .border-blue-300 { border-color: rgba(59, 130, 246, 0.3) !important; }
+        .dark .border-red-100 { border-color: rgba(239, 68, 68, 0.3) !important; }
+        .dark .divide-gray-100 > * + *,
+        .dark .divide-gray-200 > * + * { border-color: #374151 !important; }
+
+        /* Inputs */
+        .dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
+        .dark textarea,
+        .dark select {
+            background-color: #111827 !important;
+            color: #f3f4f6 !important;
+            border-color: #374151 !important;
+        }
+        .dark input::placeholder,
+        .dark textarea::placeholder { color: #6b7280 !important; }
+
+        /* Hover states for light backgrounds */
+        .dark .hover\:bg-gray-50:hover { background-color: #374151 !important; }
+        .dark .hover\:bg-gray-100:hover { background-color: #374151 !important; }
+        .dark .hover\:bg-gray-200:hover { background-color: #4b5563 !important; }
+        .dark .hover\:bg-white:hover { background-color: #1f2937 !important; }
+
+        /* Shadows softer in dark */
+        .dark .shadow,
+        .dark .shadow-sm,
+        .dark .shadow-md,
+        .dark .shadow-lg,
+        .dark .shadow-xl { box-shadow: 0 1px 3px 0 rgba(0,0,0,0.6), 0 1px 2px -1px rgba(0,0,0,0.6) !important; }
+
+        /* Scrollbar in dark */
+        .dark ::-webkit-scrollbar-track { background: #1f2937; }
+
+        /* Extra admin coverage: opacity variants, tables, modals, rings and controls */
+        .dark .bg-white\/80 { background-color: rgba(17, 24, 39, 0.86) !important; }
+        .dark .bg-white\/90 { background-color: rgba(17, 24, 39, 0.9) !important; }
+        .dark .bg-gray-50\/50,
+        .dark .bg-gray-50\/60,
+        .dark .bg-gray-50\/80 { background-color: rgba(31, 41, 55, 0.72) !important; }
+        .dark .bg-blue-50\/50 { background-color: rgba(37, 99, 235, 0.16) !important; }
+        .dark .bg-black\/5 { background-color: rgba(255, 255, 255, 0.08) !important; }
+        .dark .bg-gray-300 { background-color: #4b5563 !important; }
+        .dark .bg-zinc-50 { background-color: #18181b !important; }
+        .dark .bg-zinc-100 { background-color: #27272a !important; }
+
+        .dark .text-white { color: #ffffff !important; }
+        .dark .text-gray-300 { color: #9ca3af !important; }
+        .dark .text-gray-200 { color: #e5e7eb !important; }
+        .dark .text-blue-500,
+        .dark .text-blue-600 { color: #60a5fa !important; }
+        .dark .text-green-500,
+        .dark .text-green-600 { color: #4ade80 !important; }
+        .dark .text-amber-500,
+        .dark .text-amber-600 { color: #fbbf24 !important; }
+        .dark .text-purple-500,
+        .dark .text-purple-600 { color: #c084fc !important; }
+        .dark .text-red-500,
+        .dark .text-red-600 { color: #f87171 !important; }
+
+        .dark .border-white { border-color: #374151 !important; }
+        .dark .border-transparent { border-color: transparent !important; }
+        .dark .border-b,
+        .dark .border-t,
+        .dark .border-r,
+        .dark .border-l { border-color: #374151; }
+
+        .dark table { color: #d1d5db; }
+        .dark thead { background-color: rgba(17, 24, 39, 0.72) !important; }
+        .dark tbody tr:hover { background-color: rgba(55, 65, 81, 0.45) !important; }
+        .dark label { color: #d1d5db; }
+        .dark option { background-color: #111827; color: #f3f4f6; }
+
+        .dark .focus\:ring-blue-100:focus { --tw-ring-color: rgba(59, 130, 246, 0.25) !important; }
+        .dark .focus\:border-blue-300:focus,
+        .dark .focus\:border-blue-500:focus { border-color: #3b82f6 !important; }
+        .dark .group:hover .group-hover\:bg-white { background-color: #111827 !important; }
+        .dark .group:hover .group-hover\:text-blue-700 { color: #93c5fd !important; }
+        .dark .hover\:bg-blue-50:hover,
+        .dark .hover\:bg-blue-50\/50:hover { background-color: rgba(37, 99, 235, 0.18) !important; }
+        .dark .hover\:bg-green-100:hover { background-color: rgba(34, 197, 94, 0.22) !important; }
+        .dark .hover\:bg-red-50:hover,
+        .dark .hover\:bg-red-100:hover { background-color: rgba(239, 68, 68, 0.18) !important; }
+        .dark .hover\:text-gray-900:hover { color: #f3f4f6 !important; }
+        .dark .hover\:text-blue-700:hover { color: #93c5fd !important; }
+        .dark .hover\:text-red-600:hover { color: #fca5a5 !important; }
+
+        .dark .shadow-green-100 { --tw-shadow-color: rgba(34, 197, 94, 0.18) !important; }
+        .dark .brightness-0.invert { filter: brightness(0) invert(1); }
+
+        /* Keep brand/solid color buttons (-500/-600/-700/-800/-900) as-is */
+
+    </style>
+</head>
+<body class="bg-white text-gray-900 overflow-x-hidden">
+    <div id="root"></div>
+    <script type="module" src="/index.tsx"></script>
+</body>
+</html>
