@@ -83,18 +83,18 @@ export const Login: React.FC = () => {
       return;
     }
 
-    if (authMode === 'supabase') {
-      if (accessError || !accessContext) {
-        return;
-      }
-      navigate(
-        resolvePostLoginPath(accessContext, platformRole, memberships.length),
-        { replace: true }
-      );
+    if (authMode !== 'supabase') {
       return;
     }
 
-    navigate(fromPath?.startsWith('/admin') ? fromPath : '/admin', { replace: true });
+    if (accessError || !accessContext) {
+      return;
+    }
+
+    navigate(
+      resolvePostLoginPath(accessContext, platformRole, memberships.length),
+      { replace: true }
+    );
   }, [
     isAuthenticated,
     isInitializing,
@@ -104,7 +104,6 @@ export const Login: React.FC = () => {
     accessError,
     platformRole,
     memberships.length,
-    fromPath,
     navigate,
     resolvePostLoginPath,
   ]);

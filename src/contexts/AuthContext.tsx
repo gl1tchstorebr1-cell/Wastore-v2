@@ -82,58 +82,74 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     token: string;
     promise: Promise<AuthAccessContext | null>;
   } | null>(null);
+  const loadedTokenRef = useRef<string | null>(null);
+  const latestAccessContextRef = useRef<AuthAccessContext | null>(null);
 
   const isSupabaseAuthAvailable = frontendAuthService.isConfigured();
 
-  const syncAccessContext = useCallback(async (currentSession: Session | null) => {
-    const token = currentSession?.access_token;
-    if (!token) {
-      inFlightSyncRef.current = null;
-      setAccessContext(null);
-      setAccessError(null);
-      setIsLoadingAccess(false);
-      return null;
-    }
-
-    if (inFlightSyncRef.current?.token === token) {
-      return inFlightSyncRef.current.promise;
-    }
-
-    setIsLoadingAccess(true);
-    setAccessError(null);
-
-    const requestPromise = (async () => {
-      try {
-        const ctx = await frontendAuthorizationService.fetchAccessContext(token);
-        setAccessContext(ctx);
-        setAccessError(null);
-
-        // Seleciona apenas uma loja à qual o usuário esteja efetivamente associado no banco
-        setActiveStoreId((prev) => {
-          const stillValid = prev && ctx.memberships.some((m) => m.storeId === prev);
-          const resolved = stillValid ? prev : ctx.memberships[0]?.storeId ?? null;
-          saveStoreId(resolved);
-          return resolved;
-        });
-
-        return ctx;
-      } catch (err) {
-        const message =
-          err instanceof Error ? err.message : 'Não foi possível carregar suas permissões.';
-        setAccessError(message);
+  const syncAccessContext = useCallback(
+    async (currentSession: Session | null, options?: { force?: boolean }) => {
+      const token = currentSession?.access_token;
+      if (!token) {
+        inFlightSyncRef.current = null;
+        loadedTokenRef.current = null;
+        latestAccessContextRef.current = null;
         setAccessContext(null);
-        return null;
-      } finally {
-        if (inFlightSyncRef.current?.token === token) {
-          inFlightSyncRef.current = null;
-        }
+        setAccessError(null);
         setIsLoadingAccess(false);
+        return null;
       }
-    })();
 
-    inFlightSyncRef.current = { token, promise: requestPromise };
-    return requestPromise;
-  }, []);
+      if (!options?.force && loadedTokenRef.current === token && latestAccessContextRef.current) {
+        setIsLoadingAccess(false);
+        return latestAccessContextRef.current;
+      }
+
+      if (inFlightSyncRef.current?.token === token) {
+        return inFlightSyncRef.current.promise;
+      }
+
+      setIsLoadingAccess(true);
+      setAccessError(null);
+
+      const requestPromise = (async () => {
+        try {
+          const ctx = await frontendAuthorizationService.fetchAccessContext(token);
+          loadedTokenRef.current = token;
+          latestAccessContextRef.current = ctx;
+          setAccessContext(ctx);
+          setAccessError(null);
+
+          // Seleciona apenas uma loja à qual o usuário esteja efetivamente associado no banco
+          setActiveStoreId((prev) => {
+            const stillValid = prev && ctx.memberships.some((m) => m.storeId === prev);
+            const resolved = stillValid ? prev : ctx.memberships[0]?.storeId ?? null;
+            saveStoreId(resolved);
+            return resolved;
+          });
+
+          return ctx;
+        } catch (err) {
+          loadedTokenRef.current = null;
+          latestAccessContextRef.current = null;
+          const message =
+            err instanceof Error ? err.message : 'Não foi possível carregar suas permissões.';
+          setAccessError(message);
+          setAccessContext(null);
+          return null;
+        } finally {
+          if (inFlightSyncRef.current?.token === token) {
+            inFlightSyncRef.current = null;
+          }
+          setIsLoadingAccess(false);
+        }
+      })();
+
+      inFlightSyncRef.current = { token, promise: requestPromise };
+      return requestPromise;
+    },
+    []
+  );
 
   useEffect(() => {
     let active = true;
@@ -162,6 +178,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       if (event === 'SIGNED_OUT') {
         inFlightSyncRef.current = null;
+        loadedTokenRef.current = null;
+        latestAccessContextRef.current = null;
         setIsPasswordRecoveryMode(false);
         setSession(null);
         setAccessContext(null);
@@ -172,9 +190,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return;
       }
 
-      if (nextSession?.access_token) {
-        setIsLoadingAccess(true);
-      }
       setSession(nextSession);
       void syncAccessContext(nextSession);
     });
@@ -192,7 +207,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (isLegacyLoggedIn) {
         legacyLogoutFn();
       }
-      setIsLoadingAccess(true);
       setSession(result.session);
       return syncAccessContext(result.session);
     },
@@ -208,7 +222,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (isLegacyLoggedIn) {
           legacyLogoutFn();
         }
-        setIsLoadingAccess(true);
         setSession(result.session);
         ctx = await syncAccessContext(result.session);
       }
@@ -219,6 +232,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const signOut = useCallback(async () => {
     inFlightSyncRef.current = null;
+    loadedTokenRef.current = null;
+    latestAccessContextRef.current = null;
     if (session) {
       await frontendAuthService.signOut();
     }
@@ -244,7 +259,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const refreshAccessContext = useCallback(async () => {
-    return syncAccessContext(session);
+    return syncAccessContext(session, { force: true });
   }, [session, syncAccessContext]);
 
   const selectActiveStore = useCallback(

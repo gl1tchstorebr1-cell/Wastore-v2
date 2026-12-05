@@ -6,6 +6,34 @@ const { Pool: PgPool } = pg;
 
 let poolInstance: Pool | null = null;
 
+function sanitizePostgresConnectionString(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl);
+    // Remove sslmode/uselibpqcompat para que nossa configuração explícita de `ssl` não seja
+    // sobrescrita pelo pg-connection-string (pg v8 trata sslmode=require como verify-full).
+    parsed.searchParams.delete('sslmode');
+    parsed.searchParams.delete('uselibpqcompat');
+    parsed.searchParams.delete('sslrootcert');
+    parsed.searchParams.delete('sslcert');
+    parsed.searchParams.delete('sslkey');
+    return parsed.toString();
+  } catch {
+    return rawUrl;
+  }
+}
+
+function isSupabasePoolerUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    return (
+      parsed.hostname.endsWith('.pooler.supabase.com') ||
+      parsed.port === '6543'
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function getPostgresPool(envOverride?: ServerEnvConfig): Pool | null {
   const env = envOverride ?? getServerEnv();
   if (!env.isPostgresConfigured) {
@@ -16,12 +44,17 @@ export function getPostgresPool(envOverride?: ServerEnvConfig): Pool | null {
     return poolInstance;
   }
 
+  const isVercel = process.env.VERCEL === '1' || process.env.VERCEL === 'true';
+  const usePoolerSafeMode = isVercel || isSupabasePoolerUrl(env.databaseUrl);
+  const connectionString = sanitizePostgresConnectionString(env.databaseUrl);
+
   poolInstance = new PgPool({
-    connectionString: env.databaseUrl,
-    max: env.databasePoolMax,
-    idleTimeoutMillis: 30000,
-    connectionTimeoutMillis: 5000,
-    statement_timeout: env.databaseStatementTimeoutMs,
+    connectionString,
+    max: isVercel ? Math.min(env.databasePoolMax, 3) : env.databasePoolMax,
+    idleTimeoutMillis: isVercel ? 10000 : 30000,
+    connectionTimeoutMillis: 8000,
+    query_timeout: env.databaseStatementTimeoutMs,
+    ...(usePoolerSafeMode ? {} : { statement_timeout: env.databaseStatementTimeoutMs }),
     ssl: env.databaseSsl
       ? { rejectUnauthorized: env.databaseSslRejectUnauthorized }
       : false,
@@ -106,13 +139,16 @@ export async function checkPostgresConnection(
     };
   } catch (error) {
     const latencyMs = Date.now() - startedAt;
+    const pgErr = error as { code?: string; message?: string };
+    const safeCode = typeof pgErr?.code === 'string' ? pgErr.code : undefined;
     return {
       status: 'error',
       latencyMs,
-      message:
-        env.isProduction
-          ? 'Não foi possível conectar ao banco PostgreSQL.'
-          : `Falha ao conectar ao PostgreSQL: ${error instanceof Error ? error.message : 'erro desconhecido'}`,
+      message: env.isProduction
+        ? safeCode
+          ? `Não foi possível conectar ao banco PostgreSQL (código: ${safeCode}).`
+          : 'Não foi possível conectar ao banco PostgreSQL.'
+        : `Falha ao conectar ao PostgreSQL: ${error instanceof Error ? error.message : 'erro desconhecido'}`,
     };
   }
 }

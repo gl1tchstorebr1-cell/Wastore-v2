@@ -336,7 +336,7 @@ const SuperAdminRoute: React.FC<{ children: React.ReactNode }> = ({ children }) 
     return <Navigate to="/admin/reset-password" replace />;
   }
 
-  if (!isAuthenticated) {
+  if (!isAuthenticated || authMode !== 'supabase') {
     return (
       <Navigate
         to="/admin/login"
@@ -361,7 +361,7 @@ const SuperAdminRoute: React.FC<{ children: React.ReactNode }> = ({ children }) 
     );
   }
 
-  if (authMode !== 'supabase' || platformRole !== 'platform_owner') {
+  if (platformRole !== 'platform_owner') {
     return (
       <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-4">
         <Card className="p-8 w-full max-w-md text-center space-y-4">
