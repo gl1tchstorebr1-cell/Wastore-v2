@@ -6,7 +6,7 @@ import type {
   BuilderPageNode,
   BuilderSectionNode,
   BuilderTypographyTokens,
-} from '@shared';
+} from '../../packages/shared-types/index.ts';
 
 export interface ElementCatalogItem {
   type: BuilderElementType;

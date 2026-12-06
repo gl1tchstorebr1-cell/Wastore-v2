@@ -60,6 +60,18 @@ export function loadEnvFiles(cwd: string = process.cwd()): void {
   envFilesLoaded = true;
 }
 
+function cleanEnvValue(raw: string | undefined): string {
+  const trimmed = (raw ?? '').trim();
+  if (
+    trimmed.length >= 2 &&
+    ((trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+      (trimmed.startsWith("'") && trimmed.endsWith("'")))
+  ) {
+    return trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
+}
+
 function isValidHttpUrl(raw: string): boolean {
   try {
     const parsed = new URL(raw);
@@ -175,7 +187,7 @@ export function validateServerEnv(
         : ''
     : '';
 
-  const appUrl = (rawEnv.APP_URL || inferredVercelAppUrl || '').trim();
+  const appUrl = cleanEnvValue(rawEnv.APP_URL || inferredVercelAppUrl || '');
   if (nodeEnv === 'production' && !appUrl) {
     issues.push('APP_URL é obrigatória em NODE_ENV=production.');
   } else if (appUrl && !isValidHttpUrl(appUrl)) {
@@ -238,24 +250,24 @@ export function validateServerEnv(
   const requireSupabase = parseBooleanFlag(rawEnv.REQUIRE_SUPABASE, false);
   const requireDatabase = parseBooleanFlag(rawEnv.REQUIRE_DATABASE, false);
 
-  const rawSupabaseUrl = (
+  const rawSupabaseUrl = cleanEnvValue(
     rawEnv.SUPABASE_URL ||
-    (isVercelRuntime ? rawEnv.VITE_SUPABASE_URL || rawEnv.NEXT_PUBLIC_SUPABASE_URL : '') ||
-    ''
-  ).trim();
+      (isVercelRuntime ? rawEnv.VITE_SUPABASE_URL || rawEnv.NEXT_PUBLIC_SUPABASE_URL : '') ||
+      ''
+  );
   const supabaseUrl = normalizeSupabaseUrl(rawSupabaseUrl);
-  const supabaseAnonKey = (
+  const supabaseAnonKey = cleanEnvValue(
     rawEnv.SUPABASE_ANON_KEY ||
-    rawEnv.SUPABASE_PUBLISHABLE_KEY ||
-    (isVercelRuntime
-      ? rawEnv.VITE_SUPABASE_ANON_KEY ||
-        rawEnv.VITE_SUPABASE_PUBLISHABLE_KEY ||
-        rawEnv.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-        rawEnv.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
-      : '') ||
-    ''
-  ).trim();
-  const supabaseServiceRoleKey = (rawEnv.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+      rawEnv.SUPABASE_PUBLISHABLE_KEY ||
+      (isVercelRuntime
+        ? rawEnv.VITE_SUPABASE_ANON_KEY ||
+          rawEnv.VITE_SUPABASE_PUBLISHABLE_KEY ||
+          rawEnv.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+          rawEnv.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+        : '') ||
+      ''
+  );
+  const supabaseServiceRoleKey = cleanEnvValue(rawEnv.SUPABASE_SERVICE_ROLE_KEY || '');
 
   if (supabaseUrl && !isValidHttpUrl(supabaseUrl)) {
     issues.push('SUPABASE_URL deve ser uma URL HTTP/HTTPS válida.');
@@ -270,13 +282,13 @@ export function validateServerEnv(
     }
   }
 
-  const databaseUrl = (
+  const databaseUrl = cleanEnvValue(
     rawEnv.DATABASE_URL ||
-    (isVercelRuntime
-      ? rawEnv.POSTGRES_URL || rawEnv.POSTGRES_PRISMA_URL || rawEnv.POSTGRES_URL_NON_POOLING
-      : '') ||
-    ''
-  ).trim();
+      (isVercelRuntime
+        ? rawEnv.POSTGRES_URL || rawEnv.POSTGRES_PRISMA_URL || rawEnv.POSTGRES_URL_NON_POOLING
+        : '') ||
+      ''
+  );
   if (databaseUrl && !isValidPostgresUrl(databaseUrl)) {
     issues.push('DATABASE_URL deve ser uma URI PostgreSQL válida (postgres:// ou postgresql://).');
   }

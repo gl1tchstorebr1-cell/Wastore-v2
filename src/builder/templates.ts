@@ -4,8 +4,8 @@ import type {
   BuilderSectionNode,
   BuilderTemplateDefinition,
   StoreBuilderDocument,
-} from '@shared';
-import { BUILDER_SCHEMA_VERSION } from '@validation';
+} from '../../packages/shared-types/index.ts';
+import { BUILDER_SCHEMA_VERSION } from '../../packages/validation/index.ts';
 import { createElementNode, createSectionFromElement } from './elementCatalog.ts';
 
 function buildStandardSystemPages(options: {
