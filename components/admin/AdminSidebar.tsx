@@ -19,10 +19,12 @@ import {
   Users,
   ShieldCheck,
   Sparkles,
+  ExternalLink,
 } from 'lucide-react';
 import type { AppPermission } from '@shared';
 import { useAppContext } from '../../store';
 import { useAuth } from '../../src/contexts/AuthContext';
+import { useStoreContext } from '../../src/contexts/StoreContext';
 import { OrderStatus } from '../../types';
 
 interface NavItem {
@@ -63,8 +65,11 @@ interface SidebarContentProps {
 const SidebarContent: React.FC<SidebarContentProps> = ({ onNavigate }) => {
   const { settings, orders } = useAppContext();
   const { signOut, hasPermission, activeMembership, authMode, platformRole } = useAuth();
+  const { activeStore } = useStoreContext();
   const navigate = useNavigate();
   const newOrdersCount = orders.filter((o) => o.status === OrderStatus.NOVO).length;
+  const activeStoreSlug = activeStore?.slug || activeMembership?.storeSlug || '';
+  const publicStoreUrl = activeStoreSlug ? `/loja/${activeStoreSlug}` : null;
 
   const visibleNavItems = navItems.filter(
     (item) => !item.permission || hasPermission(item.permission)
@@ -136,14 +141,22 @@ const SidebarContent: React.FC<SidebarContentProps> = ({ onNavigate }) => {
             <span>Painel Super Admin</span>
           </NavLink>
         )}
-        <NavLink
-          to="/"
-          onClick={onNavigate}
-          className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-50 transition-colors"
-        >
-          <Store className="w-[18px] h-[18px]" />
-          <span>Ver loja</span>
-        </NavLink>
+        {publicStoreUrl && (
+          <a
+            href={publicStoreUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={onNavigate}
+            title={`Abrir loja em nova guia (${publicStoreUrl})`}
+            className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-600 hover:text-blue-700 hover:bg-blue-50/70 transition-colors"
+          >
+            <span className="flex items-center gap-3">
+              <Store className="w-[18px] h-[18px]" />
+              <span>Ver minha loja</span>
+            </span>
+            <ExternalLink className="w-3.5 h-3.5 opacity-60" />
+          </a>
+        )}
         <button
           onClick={() => void handleLogout()}
           className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-red-600 hover:bg-red-50 transition-colors"

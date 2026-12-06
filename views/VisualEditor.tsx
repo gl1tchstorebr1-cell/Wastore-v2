@@ -812,6 +812,7 @@ export const VisualEditor: React.FC = () => {
           onOpenHistory={() => setIsHistoryOpen(true)}
           onDiscardToPublished={() => setConfirmDiscardOpen(true)}
           onBackToAdmin={handleBackToAdmin}
+          publicStoreUrl={activeStore?.slug ? `/loja/${activeStore.slug}` : null}
           isBusy={isBusy}
           hasPublishedVersion={Boolean(publishedDoc)}
         />

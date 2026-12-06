@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, useLocation, Navigate, useNavigate } from 'react-router-dom';
-import { Ban, Building2, LogOut, Menu, ShieldAlert, Store, Volume2, VolumeX } from 'lucide-react';
+import { Ban, Building2, ExternalLink, LogOut, Menu, ShieldAlert, Store, Volume2, VolumeX } from 'lucide-react';
 import type { AppPermission } from '@shared';
 import { AppProvider, useAppContext } from './store';
 import { AuthProvider, useAuth } from './src/contexts/AuthContext';
@@ -8,7 +8,6 @@ import { StoreProvider, useStoreContext } from './src/contexts/StoreContext';
 import { ThemeProvider, useTheme } from './src/contexts/ThemeContext';
 import { ThemeToggle } from './src/components/ui/theme-toggle';
 import { frontendAuthorizationService } from './src/services/auth/authorizationService';
-import { Storefront } from './views/Storefront';
 import { AdminDashboard } from './views/AdminDashboard';
 import { AdminProducts } from './views/AdminProducts';
 import { AdminCategories } from './views/AdminCategories';
@@ -419,6 +418,8 @@ const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const currentLabel = ROUTE_LABELS[location.pathname] || 'Admin';
+  const activeStoreSlug = activeStore?.slug || activeMembership?.storeSlug || '';
+  const publicStoreUrl = activeStoreSlug ? `/loja/${activeStoreSlug}` : null;
   const activeRoleLabel = platformRole
     ? frontendAuthorizationService.getRoleLabel(platformRole)
     : activeMembership
@@ -509,13 +510,19 @@ const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
               </span>
               <ThemeToggle />
             </div>
-            <button
-              onClick={() => navigate('/')}
-              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold text-gray-700 dark:text-gray-200 border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
-            >
-              <Store className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Ver loja</span>
-            </button>
+            {publicStoreUrl && (
+              <a
+                href={publicStoreUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={`Abrir loja em nova guia (${publicStoreUrl})`}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-gray-700 dark:text-gray-200 border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+              >
+                <Store className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Ver minha loja</span>
+                <ExternalLink className="w-3 h-3 opacity-60 hidden sm:inline" />
+              </a>
+            )}
           </header>
 
           <main className="flex-1">{children}</main>
@@ -562,9 +569,9 @@ const isPlatformInfrastructureHost = (hostname: string): boolean => {
 const RootEntry: React.FC = () => {
   const hostname = typeof window !== 'undefined' ? window.location.hostname : '';
   if (!isPlatformInfrastructureHost(hostname)) {
-    return <TenantStorefront mode="host" fallbackToDefault />;
+    return <TenantStorefront mode="host" />;
   }
-  return <Storefront />;
+  return <Navigate to="/admin/login" replace />;
 };
 
 const App: React.FC = () => {

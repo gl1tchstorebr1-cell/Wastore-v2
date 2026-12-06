@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Clock,
   CloudUpload,
+  ExternalLink,
   Eye,
   History,
   LayoutTemplate,
@@ -42,6 +43,7 @@ interface BuilderTopBarProps {
   onOpenHistory: () => void;
   onDiscardToPublished: () => void;
   onBackToAdmin: () => void;
+  publicStoreUrl?: string | null;
   isBusy: boolean;
   hasPublishedVersion: boolean;
 }
@@ -98,6 +100,7 @@ export const BuilderTopBar: React.FC<BuilderTopBarProps> = ({
   onOpenHistory,
   onDiscardToPublished,
   onBackToAdmin,
+  publicStoreUrl,
   isBusy,
   hasPublishedVersion,
 }) => {
@@ -267,6 +270,21 @@ export const BuilderTopBar: React.FC<BuilderTopBarProps> = ({
             <>
               <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)} />
               <div className="absolute right-0 mt-1.5 w-60 bg-white rounded-xl border border-slate-200 shadow-xl py-1.5 z-50 text-xs">
+                {publicStoreUrl && (
+                  <a
+                    href={publicStoreUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => setMenuOpen(false)}
+                    className="w-full px-3.5 py-2.5 text-left font-medium text-slate-700 hover:bg-slate-50 flex items-center justify-between gap-2.5"
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <Store className="w-4 h-4 text-blue-600" />
+                      <span>Ver minha loja (nova guia)</span>
+                    </span>
+                    <ExternalLink className="w-3.5 h-3.5 text-slate-400" />
+                  </a>
+                )}
                 <button
                   type="button"
                   onClick={() => {

@@ -380,13 +380,15 @@ export const AdminBranding: React.FC = () => {
               <RefreshCw className="w-4 h-4" />
               Recarregar
             </Button>
-            <Link
-              to={publicSlugPath}
+            <a
+              href={publicSlugPath}
+              target="_blank"
+              rel="noopener noreferrer"
               className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition-colors"
             >
               <ExternalLink className="w-3.5 h-3.5" />
               Abrir loja (/loja/{identity.slug})
-            </Link>
+            </a>
           </div>
         }
       />

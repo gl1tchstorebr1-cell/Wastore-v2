@@ -13,7 +13,6 @@ import { useViewportDevice } from '../src/lib/useViewportDevice';
 
 interface TenantStorefrontProps {
   mode?: 'slug' | 'host';
-  fallbackToDefault?: boolean;
 }
 
 const RESOLUTION_LABELS: Record<PublicStoreResolutionResult['resolvedBy'], string> = {
@@ -24,7 +23,6 @@ const RESOLUTION_LABELS: Record<PublicStoreResolutionResult['resolvedBy'], strin
 
 export const TenantStorefront: React.FC<TenantStorefrontProps> = ({
   mode = 'slug',
-  fallbackToDefault = false,
 }) => {
   const { slug } = useParams<{ slug: string }>();
   const { settings: baseSettings } = useAppContext();
@@ -104,10 +102,6 @@ export const TenantStorefront: React.FC<TenantStorefrontProps> = ({
   }
 
   if (errorInfo || !resolution || !mappedSettings) {
-    if (fallbackToDefault) {
-      return <Storefront />;
-    }
-
     const isInactive = errorInfo?.code === 'STORE_INACTIVE';
 
     return (
@@ -125,11 +119,11 @@ export const TenantStorefront: React.FC<TenantStorefrontProps> = ({
           </p>
           <div className="pt-2 flex flex-col sm:flex-row gap-2 justify-center">
             <Link
-              to="/"
+              to="/admin/login"
               className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 transition-colors"
             >
               <Home className="w-4 h-4" />
-              Ir para a página inicial
+              Acessar painel
             </Link>
             <Link
               to="/cadastrar-loja"
