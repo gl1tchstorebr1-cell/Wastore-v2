@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useDroppable } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
@@ -12,6 +13,7 @@ import {
   ChevronRight,
   Copy,
   CreditCard,
+  ExternalLink,
   EyeOff,
   GripVertical,
   Heart,
@@ -37,6 +39,13 @@ import type {
   BuilderSelectionTarget,
   StoreBuilderDocument,
 } from '@shared';
+import {
+  buildOrderTrackingPath,
+  buildOrderTrackingUrl,
+  buildWhatsAppOrderMessage,
+  buildWhatsAppSendUrl,
+  generateOrderCode,
+} from '@rules';
 import { ensureAllowedStoreFontLoaded } from '../../src/lib/applyStoreBranding';
 import { useAppContext } from '../../store';
 import {
@@ -56,6 +65,7 @@ import { BuilderElementRenderer, type BuilderElementRenderContext } from './Buil
 interface BuilderRendererProps {
   document: StoreBuilderDocument;
   storeOverride?: StoreSettings;
+  storeSlug?: string;
   mode: 'editor' | 'preview' | 'public';
   device?: BuilderDeviceMode;
   activePageId?: string;
@@ -455,6 +465,7 @@ const SortableCanvasSection: React.FC<SortableCanvasSectionProps> = ({
 export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
   document: builderDoc,
   storeOverride,
+  storeSlug,
   mode,
   device = 'desktop',
   activePageId,
@@ -510,6 +521,8 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
     orderId: string;
     whatsappUrl: string;
     whatsappMessage: string;
+    trackingPath: string;
+    trackingUrl: string;
     snapshotItems: CartItem[];
     subtotal: number;
     deliveryFee: number;
@@ -824,75 +837,82 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
     }
     setIsSubmittingOrder(true);
     try {
-      const orderId = Math.floor(100000 + Math.random() * 900000).toString();
+      const orderId = generateOrderCode();
+      const effectiveStoreSlug = storeSlug || store.subdomain || undefined;
+      const deliveryDetails =
+        checkoutData.method === 'delivery'
+          ? {
+              street: checkoutData.street.trim() || undefined,
+              number: checkoutData.number.trim() || undefined,
+              complement: checkoutData.complement.trim() || undefined,
+              neighborhood: checkoutData.neighborhood.trim() || undefined,
+              city: checkoutData.city.trim() || undefined,
+              state: checkoutData.state?.trim() || undefined,
+              zipCode: checkoutData.zipCode.trim() || undefined,
+              landmark: checkoutData.landmark.trim() || undefined,
+            }
+          : undefined;
+
       const addressLine =
         checkoutData.method === 'delivery'
           ? [
-              `${checkoutData.street}, ${checkoutData.number}`,
-              checkoutData.complement,
-              checkoutData.neighborhood,
-              [checkoutData.city, checkoutData.state].filter(Boolean).join('/'),
-              checkoutData.zipCode ? `CEP ${checkoutData.zipCode}` : '',
+              [checkoutData.street.trim(), checkoutData.number.trim()].filter(Boolean).join(', '),
+              checkoutData.complement.trim(),
+              checkoutData.neighborhood.trim(),
+              [checkoutData.city.trim(), checkoutData.state?.trim()].filter(Boolean).join('/'),
+              checkoutData.zipCode.trim() ? `CEP ${checkoutData.zipCode.trim()}` : '',
             ]
               .filter(Boolean)
               .join(' - ')
           : undefined;
 
       const snapshotItems = [...cart];
-      const itemsText = snapshotItems
-        .map((item) => {
-          const mods =
-            item.chosenModifiers && item.chosenModifiers.length > 0
-              ? ` (${item.chosenModifiers.map((m) => `${m.groupName}: ${m.optionName}`).join(', ')})`
-              : '';
-          return `• *${item.quantity}x* ${item.name}${mods} — ${formatMoney(item.finalPrice * item.quantity)}`;
-        })
-        .join('\n');
+      const trackingPath = buildOrderTrackingPath(orderId, effectiveStoreSlug);
+      const trackingUrl = buildOrderTrackingUrl(orderId, effectiveStoreSlug);
 
-      const lines = [
-        `*NOVO PEDIDO #${orderId}*`,
-        `*Loja:* ${store.name}`,
-        `---`,
-        `*Cliente:* ${checkoutData.customerName.trim()}`,
-        `*WhatsApp:* ${checkoutData.customerPhone.trim()}`,
-        checkoutData.method === 'delivery'
-          ? `*Entrega:* ${addressLine}${checkoutData.landmark ? ` (Ref: ${checkoutData.landmark})` : ''}`
-          : `*Método:* Retirada na loja`,
-        `---`,
-        `*Itens:*`,
-        itemsText,
-        `---`,
-        `*Subtotal:* ${formatMoney(cartSubtotal)}`,
-        ...(couponDiscount > 0
-          ? [`*Cupom (${appliedCoupon?.code}):* -${formatMoney(couponDiscount)}`]
-          : []),
-        `*Frete:* ${deliveryFee === 0 ? 'Grátis' : formatMoney(deliveryFee)}`,
-        `*TOTAL:* ${formatMoney(cartTotal)}`,
-        `*Pagamento:* ${checkoutData.paymentMethod}${
-          checkoutData.paymentMethod === 'Dinheiro' && checkoutData.changeFor
-            ? ` (Troco para ${checkoutData.changeFor})`
-            : ''
-        }`,
-      ];
+      const whatsappMessage = buildWhatsAppOrderMessage({
+        orderId,
+        storeName: store.name,
+        storeSlug: effectiveStoreSlug,
+        customerName: checkoutData.customerName.trim(),
+        customerPhone: checkoutData.customerPhone.trim(),
+        method: checkoutData.method,
+        address: addressLine,
+        deliveryDetails,
+        items: snapshotItems,
+        subtotal: cartSubtotal,
+        deliveryFee,
+        discount: couponDiscount,
+        couponCode: appliedCoupon?.code,
+        total: cartTotal,
+        paymentMethod: checkoutData.paymentMethod,
+        changeFor: checkoutData.changeFor,
+        trackingUrl,
+      });
 
-      const whatsappMessage = lines.join('\n');
-      const storePhone = (store.whatsapp || '').replace(/\D/g, '');
-      const whatsappUrl = storePhone
-        ? `https://wa.me/${storePhone}?text=${encodeURIComponent(whatsappMessage)}`
-        : `https://wa.me/?text=${encodeURIComponent(whatsappMessage)}`;
+      const whatsappUrl = buildWhatsAppSendUrl(store.whatsapp, whatsappMessage);
 
       await createOrder({
         id: orderId,
         store_id: store.id,
+        storeSlug: effectiveStoreSlug,
+        storeName: store.name,
+        storeWhatsapp: store.whatsapp,
+        storeLogoUrl: store.logoUrl,
+        storePrimaryColor: builderDoc.tokens.colors.primary || store.primaryColor,
         customerName: checkoutData.customerName.trim(),
         customerPhone: checkoutData.customerPhone.trim(),
         deliveryFee,
+        discount: couponDiscount,
         address: addressLine,
+        deliveryDetails,
         totalValue: cartSubtotal,
         finalValue: cartTotal,
         items: snapshotItems,
         method: checkoutData.method,
         paymentMethod: checkoutData.paymentMethod,
+        changeFor: checkoutData.changeFor?.trim() || undefined,
+        couponCode: appliedCoupon?.code,
         status: OrderStatus.NOVO,
       });
 
@@ -900,6 +920,8 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
         orderId,
         whatsappUrl,
         whatsappMessage,
+        trackingPath,
+        trackingUrl,
         snapshotItems,
         subtotal: cartSubtotal,
         deliveryFee,
@@ -1672,6 +1694,15 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                     Abrir pedido no WhatsApp
                     <ArrowRight className="w-4 h-4" />
                   </a>
+                  <Link
+                    to={orderCompleted.trackingPath}
+                    onClick={() => setIsCheckoutOpen(false)}
+                    className="w-full h-11 rounded-xl border border-slate-300 bg-slate-900 text-white text-xs font-bold flex items-center justify-center gap-2 hover:bg-slate-800 transition-colors"
+                  >
+                    <Truck className="w-4 h-4" />
+                    Acompanhar status do pedido
+                    <ExternalLink className="w-3.5 h-3.5 opacity-75" />
+                  </Link>
                   <div className="grid grid-cols-2 gap-2.5">
                     <button
                       type="button"

@@ -147,6 +147,7 @@ export const TenantStorefront: React.FC<TenantStorefrontProps> = ({
         <BuilderRenderer
           document={publishedBuilderConfig}
           storeOverride={mappedSettings}
+          storeSlug={identity.slug}
           mode="public"
           device={viewportDevice}
         />
@@ -210,7 +211,7 @@ export const TenantStorefront: React.FC<TenantStorefrontProps> = ({
         </div>
       </div>
 
-      <Storefront previewSettings={mappedSettings} />
+      <Storefront previewSettings={mappedSettings} storeSlug={identity.slug} />
     </div>
   );
 };

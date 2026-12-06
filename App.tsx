@@ -584,6 +584,7 @@ const App: React.FC = () => {
             <Routes>
               <Route path="/" element={<RootEntry />} />
               <Route path="/loja/:slug" element={<TenantStorefront mode="slug" />} />
+              <Route path="/loja/:slug/pedido/:id" element={<OrderTracking />} />
               <Route path="/cadastrar-loja" element={<StoreSignup />} />
               <Route path="/ativar-loja" element={<ActivateStoreInvite />} />
               <Route path="/admin/login" element={<Login />} />

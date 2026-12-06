@@ -1,5 +1,13 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  buildOrderTrackingPath,
+  buildOrderTrackingUrl,
+  buildWhatsAppOrderMessage,
+  buildWhatsAppSendUrl,
+  generateOrderCode,
+} from '@rules';
 import { useAppContext } from '../store';
 import { StoreHeader } from '../components/StoreHeader';
 import { StoreFooter } from '../components/StoreFooter';
@@ -20,11 +28,13 @@ import {
 
 interface StorefrontProps {
   previewSettings?: StoreSettings;
+  storeSlug?: string;
 }
 
 type StoreView = 'catalog' | 'product-detail' | 'checkout';
 
-export const Storefront: React.FC<StorefrontProps> = ({ previewSettings }) => {
+export const Storefront: React.FC<StorefrontProps> = ({ previewSettings, storeSlug }) => {
+  const navigate = useNavigate();
   const { 
     settings: globalSettings, products, categories, createOrder, 
     cart, addToCart, removeFromCart, updateCartQty, clearCart 
@@ -191,53 +201,88 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings }) => {
     setIsFinalizing(true);
 
     try {
-      const orderId = Math.floor(100000 + Math.random() * 900000).toString();
-      const itemsText = cart
-        .map((i) => {
-          const mods =
-            i.chosenModifiers && i.chosenModifiers.length > 0
-              ? ` (${i.chosenModifiers.map((m) => `${m.groupName}: ${m.optionName}`).join(', ')})`
-              : '';
-          return `*${i.quantity}x* ${i.name}${mods} - R$ ${(i.finalPrice * i.quantity).toFixed(2).replace('.', ',')}`;
-        })
-        .join('\n');
-
-      const addressInfo =
+      const orderId = generateOrderCode();
+      const effectiveStoreSlug = storeSlug || settings.subdomain || undefined;
+      const deliveryDetails =
         checkoutData.method === 'delivery'
-          ? `\n*Endereço:* ${checkoutData.street}, ${checkoutData.number}\n*Bairro:* ${checkoutData.neighborhood}\n*Cidade:* ${checkoutData.city}\n*CEP:* ${checkoutData.zipCode}`
-          : `\n*Método:* Retirada no Balcão`;
+          ? {
+              street: checkoutData.street.trim() || undefined,
+              number: checkoutData.number.trim() || undefined,
+              complement: checkoutData.complement.trim() || undefined,
+              neighborhood: checkoutData.neighborhood.trim() || undefined,
+              city: checkoutData.city.trim() || undefined,
+              state: checkoutData.state?.trim() || undefined,
+              zipCode: checkoutData.zipCode.trim() || undefined,
+              landmark: checkoutData.landmark.trim() || undefined,
+            }
+          : undefined;
 
-      const msg = `*NOVO PEDIDO: #${orderId}*\n*Loja:* ${settings.name}\n---\n*Cliente:* ${checkoutData.customerName}\n*WhatsApp:* ${checkoutData.customerPhone}${addressInfo}\n---\n*Itens:*\n${itemsText}\n---\n*Subtotal:* R$ ${cartSubtotal.toFixed(2).replace('.', ',')}\n*Taxa Entrega:* R$ ${deliveryFee.toFixed(2).replace('.', ',')}\n*TOTAL:* R$ ${cartTotal.toFixed(2).replace('.', ',')}\n---\n*Pagamento:* ${checkoutData.paymentMethod}`;
+      const addressLine =
+        checkoutData.method === 'delivery'
+          ? [
+              [checkoutData.street.trim(), checkoutData.number.trim()].filter(Boolean).join(', '),
+              checkoutData.complement.trim(),
+              checkoutData.neighborhood.trim(),
+              checkoutData.city.trim(),
+              checkoutData.zipCode.trim() ? `CEP ${checkoutData.zipCode.trim()}` : '',
+            ]
+              .filter(Boolean)
+              .join(' - ')
+          : undefined;
+
+      const trackingPath = buildOrderTrackingPath(orderId, effectiveStoreSlug);
+      const trackingUrl = buildOrderTrackingUrl(orderId, effectiveStoreSlug);
+
+      const msg = buildWhatsAppOrderMessage({
+        orderId,
+        storeName: settings.name,
+        storeSlug: effectiveStoreSlug,
+        customerName: checkoutData.customerName.trim(),
+        customerPhone: checkoutData.customerPhone.trim(),
+        method: checkoutData.method,
+        address: addressLine,
+        deliveryDetails,
+        items: cart,
+        subtotal: cartSubtotal,
+        deliveryFee,
+        total: cartTotal,
+        paymentMethod: checkoutData.paymentMethod,
+        changeFor: checkoutData.changeFor,
+        trackingUrl,
+      });
 
       await createOrder({
         id: orderId,
         store_id: settings.id,
-        customerName: checkoutData.customerName,
-        customerPhone: checkoutData.customerPhone,
+        storeSlug: effectiveStoreSlug,
+        storeName: settings.name,
+        storeWhatsapp: settings.whatsapp,
+        storeLogoUrl: settings.logoUrl,
+        storePrimaryColor: settings.primaryColor,
+        customerName: checkoutData.customerName.trim(),
+        customerPhone: checkoutData.customerPhone.trim(),
         deliveryFee,
-        address:
-          checkoutData.method === 'delivery'
-            ? `${checkoutData.street}, ${checkoutData.number} - ${checkoutData.neighborhood}`
-            : undefined,
+        discount: 0,
+        address: addressLine,
+        deliveryDetails,
         totalValue: cartSubtotal,
         finalValue: cartTotal,
         items: cart,
         method: checkoutData.method,
         paymentMethod: checkoutData.paymentMethod,
+        changeFor: checkoutData.changeFor?.trim() || undefined,
         status: OrderStatus.NOVO,
       });
 
-      const storePhone = (settings.whatsapp || '').replace(/\D/g, '');
       const waLink = document.createElement('a');
-      waLink.href = storePhone
-        ? `https://wa.me/${storePhone}?text=${encodeURIComponent(msg)}`
-        : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+      waLink.href = buildWhatsAppSendUrl(settings.whatsapp, msg);
       waLink.target = '_blank';
       waLink.rel = 'noopener noreferrer';
       waLink.click();
 
       clearCart();
       setView('catalog');
+      navigate(trackingPath);
     } catch (e: unknown) {
       setCheckoutError(e instanceof Error ? e.message : 'Erro ao processar pedido.');
     } finally {
@@ -259,6 +304,7 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings }) => {
       <BuilderRenderer
         document={localPublishedBuilder}
         storeOverride={settings}
+        storeSlug={storeSlug || settings.subdomain}
         mode="public"
         device={viewportDevice}
       />

@@ -201,9 +201,25 @@ export interface CheckoutData {
   couponCode?: string;
 }
 
+export interface OrderDeliveryDetails {
+  street?: string;
+  number?: string;
+  complement?: string;
+  neighborhood?: string;
+  city?: string;
+  state?: string;
+  zipCode?: string;
+  landmark?: string;
+}
+
 export interface Order {
   id: string;
   store_id: string;
+  storeSlug?: string;
+  storeName?: string;
+  storeWhatsapp?: string;
+  storeLogoUrl?: string;
+  storePrimaryColor?: string;
   customerName: string;
   customerPhone?: string;
   items: OrderItem[];
@@ -213,7 +229,10 @@ export interface Order {
   finalValue: number;
   method: OrderMethod;
   address?: string;
+  deliveryDetails?: OrderDeliveryDetails;
   paymentMethod: string;
+  changeFor?: string;
+  couponCode?: string;
   status: OrderStatus;
   createdAt: string;
   paymentStatus?: 'pending' | 'paid';
