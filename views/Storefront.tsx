@@ -4,7 +4,19 @@ import { useAppContext } from '../store';
 import { StoreHeader } from '../components/StoreHeader';
 import { StoreFooter } from '../components/StoreFooter';
 import { Receipt } from '../components/Receipt';
-import { Product, CartItem, OrderStatus, StoreSettings, CheckoutData } from '../types';
+import { BuilderRenderer } from '../components/builder/BuilderRenderer';
+import { localBuilderStorage } from '../src/services/builder/builderService';
+import { useViewportDevice } from '../src/lib/useViewportDevice';
+import {
+  Product,
+  CartItem,
+  OrderStatus,
+  StoreSettings,
+  CheckoutData,
+  ChosenModifier,
+  ModifierGroup,
+  ModifierOption,
+} from '../types';
 
 interface StorefrontProps {
   previewSettings?: StoreSettings;
@@ -19,6 +31,11 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings }) => {
   } = useAppContext();
   
   const settings = previewSettings || globalSettings;
+  const viewportDevice = useViewportDevice();
+  const localPublishedBuilder = useMemo(
+    () => (previewSettings ? null : localBuilderStorage.getPublishedDocument()),
+    [previewSettings]
+  );
 
   const [view, setView] = useState<StoreView>('catalog');
   const [searchQuery, setSearchQuery] = useState('');
@@ -36,6 +53,9 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings }) => {
 
   const [detailQty, setDetailQty] = useState(1);
   const [observations, setObservations] = useState('');
+  const [selectedOptionsByGroup, setSelectedOptionsByGroup] = useState<Record<string, string[]>>({});
+  const [variationError, setVariationError] = useState<string | null>(null);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
 
   const [checkoutStep, setCheckoutStep] = useState<'bag' | 'form'>('bag');
   const [checkoutData, setCheckoutData] = useState<CheckoutData>({
@@ -79,63 +99,147 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings }) => {
     });
   }, [products, searchQuery, selectedCategory, priceFilter]);
 
+  const openClassicProductDetail = (p: Product) => {
+    setSelectedProduct(p);
+    setView('product-detail');
+    setDetailQty(1);
+    setObservations('');
+    setSelectedOptionsByGroup({});
+    setVariationError(null);
+  };
+
+  const toggleClassicOption = (group: ModifierGroup, option: ModifierOption) => {
+    if (option.inStock === false) return;
+    setVariationError(null);
+    setSelectedOptionsByGroup((prev) => {
+      const current = prev[group.id] || [];
+      if (group.max <= 1) {
+        return {
+          ...prev,
+          [group.id]: current.includes(option.id) && group.min === 0 ? [] : [option.id],
+        };
+      }
+      if (current.includes(option.id)) {
+        return { ...prev, [group.id]: current.filter((id) => id !== option.id) };
+      }
+      if (current.length >= group.max) {
+        return { ...prev, [group.id]: [...current.slice(1), option.id] };
+      }
+      return { ...prev, [group.id]: [...current, option.id] };
+    });
+  };
+
+  const classicChosenModifiers = useMemo((): ChosenModifier[] => {
+    if (!selectedProduct) return [];
+    const list: ChosenModifier[] = [];
+    for (const group of selectedProduct.modifiers || []) {
+      const ids = selectedOptionsByGroup[group.id] || [];
+      for (const opt of group.options || []) {
+        if (ids.includes(opt.id)) {
+          list.push({
+            groupName: group.name,
+            optionName: opt.name,
+            price: opt.price || 0,
+            colorHex: opt.colorHex,
+          });
+        }
+      }
+    }
+    return list;
+  }, [selectedProduct, selectedOptionsByGroup]);
+
+  const classicUnitPrice = useMemo(() => {
+    if (!selectedProduct) return 0;
+    const base = selectedProduct.promotionPrice || selectedProduct.price;
+    const extras = classicChosenModifiers.reduce((acc, m) => acc + (m.price || 0), 0);
+    return base + extras;
+  }, [selectedProduct, classicChosenModifiers]);
+
   const handleAddToCart = () => {
     if (!selectedProduct) return;
-    const item: CartItem = { 
-      ...selectedProduct, 
-      quantity: detailQty, 
-      finalPrice: selectedProduct.promotionPrice || selectedProduct.price, 
-      chosenModifiers: [], 
-      observations 
+    const missing = (selectedProduct.modifiers || [])
+      .filter((g) => g.min > 0 && (selectedOptionsByGroup[g.id] || []).length < g.min)
+      .map((g) => g.name);
+    if (missing.length > 0) {
+      setVariationError(`Selecione: ${missing.join(', ')}`);
+      return;
+    }
+
+    const item: CartItem = {
+      ...selectedProduct,
+      quantity: detailQty,
+      finalPrice: classicUnitPrice,
+      chosenModifiers: classicChosenModifiers,
+      observations,
     };
     addToCart(item);
     setSelectedProduct(null);
     setObservations('');
     setDetailQty(1);
+    setSelectedOptionsByGroup({});
+    setVariationError(null);
     setIsSuccessModalOpen(true);
   };
 
   const handleFinalizeOrder = async () => {
+    setCheckoutError(null);
     if (cart.length === 0) return;
     if (!checkoutData.customerName || !checkoutData.customerPhone) {
-      return alert("Por favor, preencha seu nome e telefone para continuar.");
+      setCheckoutError('Por favor, preencha seu nome e telefone para continuar.');
+      return;
     }
     setIsFinalizing(true);
-    
-    // Simulação de processamento
-    await new Promise(resolve => setTimeout(resolve, 2000));
-    
+
     try {
       const orderId = Math.floor(100000 + Math.random() * 900000).toString();
-      const itemsText = cart.map(i => `*${i.quantity}x* ${i.name} - R$ ${(i.finalPrice * i.quantity).toFixed(2).replace('.', ',')}`).join('\n');
-      
-      const addressInfo = checkoutData.method === 'delivery' 
-        ? `\n*Endereço:* ${checkoutData.street}, ${checkoutData.number}\n*Bairro:* ${checkoutData.neighborhood}\n*Cidade:* ${checkoutData.city}\n*CEP:* ${checkoutData.zipCode}`
-        : `\n*Método:* Retirada no Balcão`;
+      const itemsText = cart
+        .map((i) => {
+          const mods =
+            i.chosenModifiers && i.chosenModifiers.length > 0
+              ? ` (${i.chosenModifiers.map((m) => `${m.groupName}: ${m.optionName}`).join(', ')})`
+              : '';
+          return `*${i.quantity}x* ${i.name}${mods} - R$ ${(i.finalPrice * i.quantity).toFixed(2).replace('.', ',')}`;
+        })
+        .join('\n');
+
+      const addressInfo =
+        checkoutData.method === 'delivery'
+          ? `\n*Endereço:* ${checkoutData.street}, ${checkoutData.number}\n*Bairro:* ${checkoutData.neighborhood}\n*Cidade:* ${checkoutData.city}\n*CEP:* ${checkoutData.zipCode}`
+          : `\n*Método:* Retirada no Balcão`;
 
       const msg = `*NOVO PEDIDO: #${orderId}*\n*Loja:* ${settings.name}\n---\n*Cliente:* ${checkoutData.customerName}\n*WhatsApp:* ${checkoutData.customerPhone}${addressInfo}\n---\n*Itens:*\n${itemsText}\n---\n*Subtotal:* R$ ${cartSubtotal.toFixed(2).replace('.', ',')}\n*Taxa Entrega:* R$ ${deliveryFee.toFixed(2).replace('.', ',')}\n*TOTAL:* R$ ${cartTotal.toFixed(2).replace('.', ',')}\n---\n*Pagamento:* ${checkoutData.paymentMethod}`;
-      
-      window.open(`https://wa.me/${settings.whatsapp}?text=${encodeURIComponent(msg)}`, '_blank');
-      
-      await createOrder({ 
-        id: orderId, 
-        store_id: settings.id, 
-        customerName: checkoutData.customerName, 
+
+      await createOrder({
+        id: orderId,
+        store_id: settings.id,
+        customerName: checkoutData.customerName,
         customerPhone: checkoutData.customerPhone,
         deliveryFee,
-        address: checkoutData.method === 'delivery' ? `${checkoutData.street}, ${checkoutData.number} - ${checkoutData.neighborhood}` : undefined,
-        totalValue: cartSubtotal, 
-        finalValue: cartTotal, 
-        items: cart, 
-        method: checkoutData.method, 
-        paymentMethod: checkoutData.paymentMethod, 
-        status: OrderStatus.NOVO 
+        address:
+          checkoutData.method === 'delivery'
+            ? `${checkoutData.street}, ${checkoutData.number} - ${checkoutData.neighborhood}`
+            : undefined,
+        totalValue: cartSubtotal,
+        finalValue: cartTotal,
+        items: cart,
+        method: checkoutData.method,
+        paymentMethod: checkoutData.paymentMethod,
+        status: OrderStatus.NOVO,
       });
-      
+
+      const storePhone = (settings.whatsapp || '').replace(/\D/g, '');
+      const waLink = document.createElement('a');
+      waLink.href = storePhone
+        ? `https://wa.me/${storePhone}?text=${encodeURIComponent(msg)}`
+        : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+      waLink.target = '_blank';
+      waLink.rel = 'noopener noreferrer';
+      waLink.click();
+
       clearCart();
       setView('catalog');
-    } catch (e: any) {
-      alert(`Erro ao processar: ${e.message}`);
+    } catch (e: unknown) {
+      setCheckoutError(e instanceof Error ? e.message : 'Erro ao processar pedido.');
     } finally {
       setIsFinalizing(false);
     }
@@ -149,6 +253,17 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings }) => {
 
   // Clip path para borda rasgada realista (picote térmico industrial)
   const tornEdgePath = "polygon(0% 0%, 2% 1.2%, 4% 0%, 6% 1.2%, 8% 0%, 10% 1.2%, 12% 0%, 14% 1.2%, 16% 0%, 18% 1.2%, 20% 0%, 22% 1.2%, 24% 0%, 26% 1.2%, 28% 0%, 30% 1.2%, 32% 0%, 34% 1.2%, 36% 0%, 38% 1.2%, 40% 0%, 42% 1.2%, 44% 0%, 46% 1.2%, 48% 0%, 50% 1.2%, 52% 0%, 54% 1.2%, 56% 0%, 58% 1.2%, 60% 0%, 62% 1.2%, 64% 0%, 66% 1.2%, 68% 0%, 70% 1.2%, 72% 0%, 74% 1.2%, 76% 0%, 78% 1.2%, 80% 0%, 82% 1.2%, 84% 0%, 86% 1.2%, 88% 0%, 90% 1.2%, 92% 0%, 94% 1.2%, 96% 0%, 98% 1.2%, 100% 0%, 100% 100%, 98% 98.8%, 96% 100%, 94% 98.8%, 92% 100%, 90% 98.8%, 88% 100%, 86% 98.8%, 84% 100%, 82% 98.8%, 80% 100%, 78% 98.8%, 76% 100%, 74% 98.8%, 72% 100%, 70% 98.8%, 68% 100%, 66% 98.8%, 64% 100%, 62% 98.8%, 60% 100%, 58% 98.8%, 56% 100%, 54% 98.8%, 52% 100%, 50% 98.8%, 48% 100%, 46% 98.8%, 44% 100%, 42% 98.8%, 40% 100%, 38% 98.8%, 36% 100%, 34% 98.8%, 32% 100%, 30% 98.8%, 28% 100%, 26% 98.8%, 24% 100%, 22% 98.8%, 20% 100%, 18% 98.8%, 16% 100%, 14% 98.8%, 12% 100%, 10% 98.8%, 8% 100%, 6% 98.8%, 4% 100%, 2% 98.8%, 0% 100%)";
+
+  if (localPublishedBuilder && localPublishedBuilder.pages?.length > 0) {
+    return (
+      <BuilderRenderer
+        document={localPublishedBuilder}
+        storeOverride={settings}
+        mode="public"
+        device={viewportDevice}
+      />
+    );
+  }
 
   return (
     <div style={dynamicStyles} className="min-h-screen bg-white font-cal selection:bg-blue-100">
@@ -193,21 +308,77 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings }) => {
           </section>
 
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-x-4 gap-y-8">
-            {filteredProducts.map(p => (
-              <div key={p.id} className="group cursor-pointer flex flex-col" onClick={() => { setSelectedProduct(p); setView('product-detail'); setDetailQty(1); }}>
-                <div className="aspect-square rounded-2xl overflow-hidden bg-gray-50 relative mb-3 sm:mb-4 shadow-sm group-hover:shadow-xl transition-all duration-500 border border-gray-100">
-                  <img src={p.imageUrl} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" alt={p.name} />
-                  {p.onOffer && <span className="absolute top-2 left-2 sm:top-3 sm:left-3 bg-red-600 text-white text-[10px] font-bold px-2.5 py-1 rounded-full tracking-wide shadow-md">Oferta</span>}
+            {filteredProducts.map((p) => {
+              const swatches = (p.modifiers || [])
+                .flatMap((g) => g.options || [])
+                .filter((o) => Boolean(o.colorHex))
+                .slice(0, 5);
+              const displayPrice = p.promotionPrice || p.price;
+              return (
+                <div
+                  key={p.id}
+                  className="group cursor-pointer flex flex-col"
+                  onClick={() => openClassicProductDetail(p)}
+                >
+                  <div className="aspect-square rounded-2xl overflow-hidden bg-gray-50 relative mb-3 sm:mb-4 shadow-sm group-hover:shadow-xl transition-all duration-500 border border-gray-100">
+                    <img
+                      src={p.imageUrl}
+                      className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
+                      alt={p.name}
+                    />
+                    {p.onOffer && (
+                      <span className="absolute top-2 left-2 sm:top-3 sm:left-3 bg-gray-900 text-white text-[10px] font-bold px-2.5 py-1 rounded tracking-wide shadow-md">
+                        Oferta
+                      </span>
+                    )}
+                  </div>
+                  {p.brand && (
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-0.5 truncate">
+                      {p.brand}
+                    </span>
+                  )}
+                  <h3 className="font-bold text-sm text-gray-900 tracking-tight group-hover:text-[var(--primary-color)] transition-colors mb-1 line-clamp-2">
+                    {p.name}
+                  </h3>
+                  <div className="flex items-baseline gap-2">
+                    <p className="font-bold text-lg text-[var(--primary-color)] tabular-nums">
+                      R$ {displayPrice.toFixed(2).replace('.', ',')}
+                    </p>
+                    {p.promotionPrice && p.promotionPrice < p.price && (
+                      <span className="text-xs text-gray-400 line-through tabular-nums">
+                        R$ {p.price.toFixed(2).replace('.', ',')}
+                      </span>
+                    )}
+                  </div>
+                  {swatches.length > 0 && (
+                    <div className="flex items-center gap-1.5 mt-2">
+                      {swatches.map((s) => (
+                        <span
+                          key={s.id}
+                          title={s.name}
+                          className="w-3.5 h-3.5 rounded-full border border-gray-300"
+                          style={{ backgroundColor: s.colorHex }}
+                        />
+                      ))}
+                    </div>
+                  )}
                 </div>
-                <h3 className="font-bold text-sm text-gray-900 tracking-tight group-hover:text-[var(--primary-color)] transition-colors mb-1 line-clamp-2">{p.name}</h3>
-                <p className="font-bold text-lg text-[var(--primary-color)]">R$ {p.price.toFixed(2).replace('.', ',')}</p>
-              </div>
-            ))}
+              );
+            })}
             {filteredProducts.length === 0 && (
               <div className="col-span-full py-20 sm:py-28 text-center opacity-50">
                 <div className="text-5xl mb-4">🔍</div>
                 <p className="text-base font-semibold text-gray-600">Nenhum item encontrado</p>
-                <button onClick={() => { setPriceFilter(1000); setSearchQuery(''); setSelectedCategory('Tudo'); }} className="mt-5 text-xs font-bold text-blue-700 underline tracking-wider">Resetar Filtros</button>
+                <button
+                  onClick={() => {
+                    setPriceFilter(1000);
+                    setSearchQuery('');
+                    setSelectedCategory('Tudo');
+                  }}
+                  className="mt-5 text-xs font-bold text-blue-700 underline tracking-wider"
+                >
+                  Resetar Filtros
+                </button>
               </div>
             )}
           </div>
@@ -216,32 +387,126 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings }) => {
 
       {view === 'product-detail' && selectedProduct && (
         <main className="max-w-7xl mx-auto px-3 sm:px-4 py-6 sm:py-12 animate-in slide-in-from-right duration-500">
-          <button onClick={() => setView('catalog')} className="mb-6 sm:mb-10 flex items-center gap-2 text-xs font-semibold tracking-wider text-gray-500 hover:text-black transition-colors">
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><path d="m15 18-6-6 6-6"/></svg>
-            Voltar ao Cardápio
+          <button
+            onClick={() => setView('catalog')}
+            className="mb-6 sm:mb-10 flex items-center gap-2 text-xs font-semibold tracking-wider text-gray-500 hover:text-black transition-colors"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
+              <path d="m15 18-6-6 6-6" />
+            </svg>
+            Voltar ao Catálogo
           </button>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 sm:gap-14 items-start">
             <div className="aspect-square rounded-2xl overflow-hidden shadow-lg bg-gray-50 border border-gray-100">
-              <img src={selectedProduct.imageUrl} className="w-full h-full object-cover" alt={selectedProduct.name} />
+              <img
+                src={selectedProduct.imageUrl}
+                className="w-full h-full object-cover"
+                alt={selectedProduct.name}
+              />
             </div>
-            <div className="space-y-6 sm:space-y-8">
+            <div className="space-y-6 sm:space-y-7">
               <div>
-                <span className="text-xs font-bold text-blue-600 tracking-wider mb-3 block">{selectedProduct.category}</span>
-                <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-gray-900 tracking-tight italic leading-tight">{selectedProduct.name}</h1>
-                <p className="text-gray-600 text-base sm:text-lg mt-5 sm:mt-6 font-medium leading-relaxed">{selectedProduct.description}</p>
+                <span className="text-xs font-bold text-blue-600 tracking-wider uppercase mb-2 block">
+                  {selectedProduct.brand || selectedProduct.category}
+                </span>
+                <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-gray-900 tracking-tight leading-tight">
+                  {selectedProduct.name}
+                </h1>
+                <p className="text-gray-600 text-base sm:text-lg mt-4 font-medium leading-relaxed">
+                  {selectedProduct.description}
+                </p>
               </div>
+
+              {selectedProduct.modifiers && selectedProduct.modifiers.length > 0 && (
+                <div className="space-y-4 pt-4 border-t border-gray-100">
+                  {selectedProduct.modifiers.map((group) => {
+                    const chosenIds = selectedOptionsByGroup[group.id] || [];
+                    const hasColors =
+                      group.displayType === 'color_swatch' ||
+                      group.options.some((o) => Boolean(o.colorHex));
+                    return (
+                      <div key={group.id} className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold text-gray-800">{group.name}</span>
+                          <span className="text-[11px] text-gray-400">
+                            {group.min > 0 ? 'Obrigatório' : 'Opcional'}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {group.options.map((opt) => {
+                            const selected = chosenIds.includes(opt.id);
+                            const out = opt.inStock === false;
+                            return (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                disabled={out}
+                                onClick={() => toggleClassicOption(group, opt)}
+                                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border-2 text-xs font-semibold transition-all ${
+                                  selected
+                                    ? 'border-gray-900 bg-gray-900 text-white'
+                                    : 'border-gray-200 bg-white text-gray-800 hover:border-gray-400'
+                                } ${out ? 'opacity-40 line-through cursor-not-allowed' : ''}`}
+                              >
+                                {hasColors && opt.colorHex && (
+                                  <span
+                                    className="w-4 h-4 rounded-full border border-white/60 shadow-xs"
+                                    style={{ backgroundColor: opt.colorHex }}
+                                  />
+                                )}
+                                <span>{opt.name}</span>
+                                {opt.price > 0 && (
+                                  <span className="opacity-75">
+                                    +R$ {opt.price.toFixed(2).replace('.', ',')}
+                                  </span>
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {variationError && (
+                <p className="text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-3.5 py-2.5 rounded-xl">
+                  {variationError}
+                </p>
+              )}
+
               <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5 sm:gap-8 pt-6 border-t border-gray-100">
                 <div className="flex items-center gap-3 bg-gray-100 p-2 rounded-2xl shadow-inner">
-                  <button onClick={() => setDetailQty(Math.max(1, detailQty - 1))} className="w-11 h-11 flex items-center justify-center font-bold text-xl text-gray-500 hover:text-black transition-colors">-</button>
+                  <button
+                    onClick={() => setDetailQty(Math.max(1, detailQty - 1))}
+                    className="w-11 h-11 flex items-center justify-center font-bold text-xl text-gray-500 hover:text-black transition-colors"
+                  >
+                    -
+                  </button>
                   <span className="font-bold text-lg w-8 text-center">{detailQty}</span>
-                  <button onClick={() => setDetailQty(detailQty + 1)} className="w-11 h-11 flex items-center justify-center font-bold text-xl text-gray-500 hover:text-black transition-colors">+</button>
+                  <button
+                    onClick={() => setDetailQty(detailQty + 1)}
+                    className="w-11 h-11 flex items-center justify-center font-bold text-xl text-gray-500 hover:text-black transition-colors"
+                  >
+                    +
+                  </button>
                 </div>
                 <div className="flex-1">
-                  <p className="text-xs font-semibold text-gray-500 tracking-wider mb-1">Total do item</p>
-                  <p className="text-3xl sm:text-4xl font-bold text-gray-900">R$ {(selectedProduct.price * detailQty).toFixed(2).replace('.', ',')}</p>
+                  <p className="text-xs font-semibold text-gray-500 tracking-wider mb-1">
+                    Total do item
+                  </p>
+                  <p className="text-3xl sm:text-4xl font-bold text-gray-900 tabular-nums">
+                    R$ {(classicUnitPrice * detailQty).toFixed(2).replace('.', ',')}
+                  </p>
                 </div>
               </div>
-              <button onClick={handleAddToCart} className="w-full py-4 sm:py-5 bg-gray-900 text-white rounded-2xl font-bold text-sm tracking-wider shadow-xl hover:bg-[var(--primary-color)] hover:scale-[1.01] active:scale-95 transition-all">Adicionar à Sacola</button>
+              <button
+                onClick={handleAddToCart}
+                className="w-full py-4 sm:py-5 bg-gray-900 text-white rounded-2xl font-bold text-sm tracking-wider shadow-xl hover:bg-[var(--primary-color)] hover:scale-[1.01] active:scale-95 transition-all"
+              >
+                Adicionar à Sacola
+              </button>
             </div>
           </div>
         </main>
@@ -341,6 +606,11 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings }) => {
           ) : (
             <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-8 sm:gap-12 items-start">
               <div className="bg-white rounded-2xl border border-gray-100 shadow-md p-6 sm:p-8 space-y-8 sm:space-y-10">
+                {checkoutError && (
+                  <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold">
+                    {checkoutError}
+                  </div>
+                )}
                 <div>
                   <h2 className="text-xs font-semibold text-gray-500 tracking-wider mb-5 flex items-center gap-3">
                     <span className="w-6 h-px bg-gray-200"></span> 1. Entrega ou Retirada?

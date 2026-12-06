@@ -108,6 +108,7 @@ interface StoreBrandingRow {
   font_family: string | null;
   appearance_config: StoreAppearanceConfig | null;
   general_config: StoreGeneralConfig | null;
+  published_builder_config?: import('../../packages/shared-types/builder.ts').StoreBuilderDocument | null;
   updated_at: string;
 }
 
@@ -257,9 +258,11 @@ const SELECT_PUBLIC_STORE_BRANDING_SQL = `
          ss.font_family,
          ss.appearance_config,
          ss.general_config,
+         sbc.published_config AS published_builder_config,
          COALESCE(ss.updated_at, s.updated_at)::text AS updated_at
   FROM public.stores s
   LEFT JOIN public.store_settings ss ON ss.store_id = s.id
+  LEFT JOIN public.store_builder_configs sbc ON sbc.store_id = s.id
 `;
 
 export function createStoreBrandingService(options: StoreBrandingServiceOptions = {}) {
@@ -395,11 +398,13 @@ export function createStoreBrandingService(options: StoreBrandingServiceOptions 
                 ss.font_family,
                 ss.appearance_config,
                 ss.general_config,
+                sbc.published_config AS published_builder_config,
                 COALESCE(ss.updated_at, s.updated_at)::text AS updated_at,
                 sd.domain_type
          FROM public.store_domains sd
          INNER JOIN public.stores s ON s.id = sd.store_id
          LEFT JOIN public.store_settings ss ON ss.store_id = s.id
+         LEFT JOIN public.store_builder_configs sbc ON sbc.store_id = s.id
          WHERE lower(sd.hostname) = lower($1)
            AND sd.verification_status = 'verified'
          LIMIT 1`,
@@ -447,6 +452,7 @@ export function createStoreBrandingService(options: StoreBrandingServiceOptions 
       resolvedBy,
       hostname: resolvedHostname,
       identity: mapRowToVisualIdentity(row),
+      publishedBuilderConfig: row.published_builder_config ?? null,
     };
   };
 
@@ -760,8 +766,12 @@ export function createStoreBrandingService(options: StoreBrandingServiceOptions 
     }
 
     const kind = rawBody.kind;
-    if (kind !== 'logo' && kind !== 'favicon') {
-      throw new HttpError(400, 'INVALID_ASSET_KIND', 'Tipo de ativo deve ser "logo" ou "favicon".');
+    if (kind !== 'logo' && kind !== 'favicon' && kind !== 'builder_asset') {
+      throw new HttpError(
+        400,
+        'INVALID_ASSET_KIND',
+        'Tipo de ativo deve ser "logo", "favicon" ou "builder_asset".'
+      );
     }
 
     const mimeType = typeof rawBody.mimeType === 'string' ? rawBody.mimeType.trim().toLowerCase() : '';
@@ -800,7 +810,8 @@ export function createStoreBrandingService(options: StoreBrandingServiceOptions 
 
     // Caminho estritamente isolado por tenant para compatibilidade com a RLS do Supabase Storage
     const randomSuffix = crypto.randomBytes(6).toString('hex');
-    const storagePath = `stores/${storeId}/branding/${kind}-${Date.now()}-${randomSuffix}.${validation.extension}`;
+    const folder = kind === 'builder_asset' ? 'builder' : 'branding';
+    const storagePath = `stores/${storeId}/${folder}/${kind}-${Date.now()}-${randomSuffix}.${validation.extension}`;
 
     const uploaded = await uploader({
       bucket: STORE_ASSETS_BUCKET,
@@ -810,11 +821,14 @@ export function createStoreBrandingService(options: StoreBrandingServiceOptions 
       accessToken,
     });
 
-    const identity = await updateStoreBranding(
-      actor,
-      storeId,
-      kind === 'logo' ? { logoUrl: uploaded.publicUrl } : { faviconUrl: uploaded.publicUrl }
-    );
+    const identity =
+      kind === 'builder_asset'
+        ? await getStoreBranding(actor, storeId)
+        : await updateStoreBranding(
+            actor,
+            storeId,
+            kind === 'logo' ? { logoUrl: uploaded.publicUrl } : { faviconUrl: uploaded.publicUrl }
+          );
 
     return {
       asset: {

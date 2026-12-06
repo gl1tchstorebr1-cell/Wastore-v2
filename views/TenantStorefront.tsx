@@ -5,9 +5,11 @@ import type { PublicStoreResolutionResult } from '@shared';
 import { useAppContext } from '../store';
 import type { StoreSettings } from '../types';
 import { Storefront } from './Storefront';
+import { BuilderRenderer } from '../components/builder/BuilderRenderer';
 import { frontendBrandingService } from '../src/services/branding/brandingService';
 import { ApiClientError } from '../src/services/api/errors';
 import { applyStoreVisualIdentityToDocument } from '../src/lib/applyStoreBranding';
+import { useViewportDevice } from '../src/lib/useViewportDevice';
 
 interface TenantStorefrontProps {
   mode?: 'slug' | 'host';
@@ -26,6 +28,7 @@ export const TenantStorefront: React.FC<TenantStorefrontProps> = ({
 }) => {
   const { slug } = useParams<{ slug: string }>();
   const { settings: baseSettings } = useAppContext();
+  const viewportDevice = useViewportDevice();
 
   const [loading, setLoading] = useState(true);
   const [resolution, setResolution] = useState<PublicStoreResolutionResult | null>(null);
@@ -141,7 +144,21 @@ export const TenantStorefront: React.FC<TenantStorefrontProps> = ({
     );
   }
 
-  const { identity } = resolution;
+  const { identity, publishedBuilderConfig } = resolution;
+
+  // Se o lojista publicou um layout no Visual Store Builder, renderiza a versão publicada ao vivo
+  if (publishedBuilderConfig && publishedBuilderConfig.pages?.length > 0) {
+    return (
+      <div className="min-h-screen transition-colors">
+        <BuilderRenderer
+          document={publishedBuilderConfig}
+          storeOverride={mappedSettings}
+          mode="public"
+          device={viewportDevice}
+        />
+      </div>
+    );
+  }
 
   return (
     <div

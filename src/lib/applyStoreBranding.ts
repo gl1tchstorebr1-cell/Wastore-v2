@@ -11,26 +11,32 @@ const GOOGLE_FONT_STYLESHEETS: Record<AllowedStoreFont, string> = {
   'Open Sans':
     'https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;600;700&display=swap',
   'Plus Jakarta Sans':
-    'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap',
+    'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap',
   Lato: 'https://fonts.googleapis.com/css2?family=Lato:wght@400;700&display=swap',
+  Outfit: 'https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap',
+  Manrope: 'https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap',
+  'Playfair Display':
+    'https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&display=swap',
+  Lora: 'https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap',
+  'Space Grotesk':
+    'https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap',
+  'Cormorant Garamond':
+    'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&display=swap',
 };
-
-const FONT_LINK_ELEMENT_ID = 'zapstore-dynamic-store-font';
 
 export function ensureAllowedStoreFontLoaded(fontFamily: AllowedStoreFont): void {
   if (typeof document === 'undefined') return;
   const href = GOOGLE_FONT_STYLESHEETS[fontFamily];
   if (!href) return;
 
-  let link = document.getElementById(FONT_LINK_ELEMENT_ID) as HTMLLinkElement | null;
+  const linkId = `zapstore-font-${fontFamily.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+  let link = document.getElementById(linkId) as HTMLLinkElement | null;
   if (!link) {
     link = document.createElement('link');
-    link.id = FONT_LINK_ELEMENT_ID;
+    link.id = linkId;
     link.rel = 'stylesheet';
-    document.head.appendChild(link);
-  }
-  if (link.href !== href) {
     link.href = href;
+    document.head.appendChild(link);
   }
 }
 

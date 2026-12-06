@@ -51,16 +51,24 @@ export const ALLOWED_STORE_FONTS: readonly AllowedStoreFont[] = [
   'Open Sans',
   'Plus Jakarta Sans',
   'Lato',
+  'Outfit',
+  'Manrope',
+  'Playfair Display',
+  'Lora',
+  'Space Grotesk',
+  'Cormorant Garamond',
 ] as const;
 
 export const BRANDING_IMAGE_ALLOWED_MIMES: Record<StoreAssetKind, readonly string[]> = {
   logo: ['image/png', 'image/jpeg', 'image/webp'],
   favicon: ['image/png', 'image/webp', 'image/x-icon', 'image/vnd.microsoft.icon'],
+  builder_asset: ['image/png', 'image/jpeg', 'image/webp'],
 };
 
 export const BRANDING_IMAGE_MAX_BYTES: Record<StoreAssetKind, number> = {
   logo: 2 * 1024 * 1024, // 2 MB
   favicon: 512 * 1024, // 512 KB
+  builder_asset: 2 * 1024 * 1024, // 2 MB
 };
 
 const FORBIDDEN_VISUAL_KEYS = new Set([
@@ -132,9 +140,9 @@ export function validateBrandingImageBytes(
     return {
       valid: false,
       error:
-        kind === 'logo'
-          ? 'Formato inválido para logo. Use PNG, JPEG ou WebP.'
-          : 'Formato inválido para favicon. Use PNG, WebP ou ICO.',
+        kind === 'favicon'
+          ? 'Formato inválido para favicon. Use PNG, WebP ou ICO.'
+          : 'Formato inválido para imagem. Use PNG, JPEG ou WebP.',
     };
   }
 
@@ -143,7 +151,7 @@ export function validateBrandingImageBytes(
     return { valid: false, error: 'O arquivo de imagem está vazio.' };
   }
   if (bytes.byteLength > maxBytes) {
-    const limitLabel = kind === 'logo' ? '2 MB' : '512 KB';
+    const limitLabel = kind === 'favicon' ? '512 KB' : '2 MB';
     return {
       valid: false,
       error: `Imagem excede o tamanho máximo permitido (${limitLabel}).`,
@@ -550,3 +558,5 @@ export function validateOrderInput(input: OrderInputValidation): ValidationResul
 
   return { valid: errors.length === 0, errors };
 }
+
+export * from './builder.ts';

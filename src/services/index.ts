@@ -4,6 +4,7 @@ export * from './auth/authorizationService';
 export * from './tenant/storeResolverService';
 export * from './onboarding/onboardingService';
 export * from './branding/brandingService';
+export * from './builder/builderService';
 export * from './superAdmin/superAdminService';
 export * from './health/healthService';
 export * from './storage/localStorageAdapter';

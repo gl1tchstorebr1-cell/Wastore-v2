@@ -39,7 +39,7 @@ const navItems: NavItem[] = [
   { label: 'Rastreio', path: '/admin/tracking', icon: Link2, permission: 'orders:read' },
   { label: 'Produtos', path: '/admin/products', icon: Package, permission: 'catalog:read' },
   { label: 'Categorias', path: '/admin/categories', icon: FolderOpen, permission: 'catalog:read' },
-  { label: 'Editor visual', path: '/admin/editor', icon: Palette, permission: 'settings:write' },
+  { label: 'Editor Visual', path: '/admin/editor', icon: Palette, permission: 'settings:write' },
   {
     label: 'Identidade Visual',
     path: '/admin/branding',

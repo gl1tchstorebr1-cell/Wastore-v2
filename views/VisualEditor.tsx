@@ -1,271 +1,1134 @@
-
-import React, { useState, useEffect, useRef } from 'react';
-import { useAppContext } from '../store';
-import { Storefront } from './Storefront';
-import { StoreSettings, Banner } from '../types';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import {
+  DndContext,
+  DragOverlay,
+  KeyboardSensor,
+  PointerSensor,
+  TouchSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+  type DragStartEvent,
+} from '@dnd-kit/core';
+import { arrayMove, sortableKeyboardCoordinates } from '@dnd-kit/sortable';
+import {
+  AlertCircle,
+  CheckCircle2,
+  Eye,
+  Monitor,
+  PanelLeft,
+  PanelRight,
+  Smartphone,
+  Tablet,
+  X,
+} from 'lucide-react';
+import type {
+  BuilderDesignTokens,
+  BuilderDeviceMode,
+  BuilderElementNode,
+  BuilderElementType,
+  BuilderSaveState,
+  BuilderSectionNode,
+  BuilderSelectionTarget,
+  StoreBuilderDocument,
+  StoreBuilderVersionSummary,
+} from '@shared';
+import { normalizeSlug } from '@validation';
+import { BuilderInspectorPanel } from '../components/builder/BuilderInspectorPanel';
+import { BuilderLeftPanel, type BuilderLeftTab } from '../components/builder/BuilderLeftPanel';
+import { BuilderRenderer } from '../components/builder/BuilderRenderer';
+import { BuilderTopBar } from '../components/builder/BuilderTopBar';
+import { BuilderVersionHistoryModal } from '../components/builder/BuilderVersionHistoryModal';
+import { TemplatesStoreModal } from '../components/builder/TemplatesStoreModal';
+import {
+  createCustomBuilderPage,
+  createElementNode,
+  createSectionFromElement,
+  duplicateSectionNode,
+  generateBuilderId,
+} from '../src/builder/elementCatalog';
+import { createDefaultBuilderDocument, getBuilderTemplateById } from '../src/builder/templates';
+import { useAuth } from '../src/contexts/AuthContext';
+import { useStoreContext } from '../src/contexts/StoreContext';
+import { frontendBuilderService, localBuilderStorage } from '../src/services/builder/builderService';
+import { useAppContext } from '../store';
+
+const MAX_UNDO_HISTORY = 35;
 
 export const VisualEditor: React.FC = () => {
-  const { settings, saveSettings } = useAppContext();
-  const [draft, setDraft] = useState<StoreSettings>(settings);
-  const [activeSection, setActiveSection] = useState<'geral' | 'estilo' | 'banners' | 'layout'>('estilo');
-  const [isSaving, setIsSaving] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
+  const { settings, products, saveSettings } = useAppContext();
+  const { authMode, accessToken, activeStoreId } = useAuth();
+  const { activeStore } = useStoreContext();
+
+  const isRemoteMode = authMode === 'supabase' && Boolean(accessToken) && Boolean(activeStoreId);
+  const storeName = activeStore?.commercial_name || activeStore?.name || settings.name;
+
+  // Estado principal do documento + histórico Undo/Redo
+  const [builderDoc, setBuilderDoc] = useState<StoreBuilderDocument>(() =>
+    createDefaultBuilderDocument({
+      storeName,
+      logoUrl: settings.logoUrl,
+      tagline: settings.description,
+    })
+  );
+  const [publishedDoc, setPublishedDoc] = useState<StoreBuilderDocument | null>(null);
+  const [versions, setVersions] = useState<StoreBuilderVersionSummary[]>([]);
+  const [undoStack, setUndoStack] = useState<StoreBuilderDocument[]>([]);
+  const [redoStack, setRedoStack] = useState<StoreBuilderDocument[]>([]);
+
+  // Estado de navegação, seleção, viewport e painéis
+  const [activePageId, setActivePageId] = useState<string>('page-home');
+  const [leftTab, setLeftTab] = useState<BuilderLeftTab>('elements');
+  const [device, setDevice] = useState<BuilderDeviceMode>('desktop');
+  const [selection, setSelection] = useState<BuilderSelectionTarget>(null);
+  const [mobileLeftOpen, setMobileLeftOpen] = useState(false);
+  const [mobileRightOpen, setMobileRightOpen] = useState(false);
+
+  // Modais e estados de persistência
+  const [isLoading, setIsLoading] = useState(true);
+  const [isBusy, setIsBusy] = useState(false);
+  const [saveState, setSaveState] = useState<BuilderSaveState>('saved');
+  const [hasUnsavedDraftChanges, setHasUnsavedDraftChanges] = useState(false);
+  const [hasUnpublishedChanges, setHasUnpublishedChanges] = useState(false);
+  const [isTemplatesOpen, setIsTemplatesOpen] = useState(false);
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const [confirmExitOpen, setConfirmExitOpen] = useState(false);
+  const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
+  const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+
+  // Estado de Drag-and-Drop
+  const [activeDragInfo, setActiveDragInfo] = useState<{
+    kind: 'catalog' | 'section';
+    label: string;
+  } | null>(null);
+
+  const autosaveTimerRef = useRef<number | null>(null);
+  const isInitialLoadRef = useRef(true);
+
+  const showToast = useCallback((type: 'success' | 'error', message: string) => {
+    setToast({ type, message });
+    window.setTimeout(() => {
+      setToast((prev) => (prev?.message === message ? null : prev));
+    }, 3500);
+  }, []);
+
+  // Sensores DnD otimizados para mouse, toque e teclado (evitando movimentos acidentais)
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 8 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+  );
+
+  // Carrega rascunho/publicado inicial do backend (Supabase) ou storage local legado
+  useEffect(() => {
+    let active = true;
+    const loadInitial = async () => {
+      setIsLoading(true);
+      try {
+        const state = isRemoteMode
+          ? await frontendBuilderService.getState(accessToken!, activeStoreId!)
+          : localBuilderStorage.getState(settings.id || 'local-store');
+
+        if (!active) return;
+
+        const loadedDoc =
+          state.draftConfig ??
+          state.publishedConfig ??
+          createDefaultBuilderDocument({
+            storeName,
+            logoUrl: settings.logoUrl,
+            tagline: settings.description,
+          });
+
+        setBuilderDoc(loadedDoc);
+        setPublishedDoc(state.publishedConfig);
+        setVersions(state.versions || []);
+        setActivePageId(loadedDoc.pages[0]?.id || 'page-home');
+        setHasUnpublishedChanges(state.hasUnpublishedChanges);
+        setSaveState(state.publishedConfig && !state.hasUnpublishedChanges ? 'published' : 'saved');
+        setHasUnsavedDraftChanges(false);
+      } catch (err) {
+        if (!active) return;
+        showToast(
+          'error',
+          err instanceof Error
+            ? err.message
+            : 'Não foi possível carregar o rascunho. Iniciando com o template padrão.'
+        );
+      } finally {
+        if (active) {
+          setIsLoading(false);
+          window.setTimeout(() => {
+            isInitialLoadRef.current = false;
+          }, 100);
+        }
+      }
+    };
+
+    void loadInitial();
+    return () => {
+      active = false;
+    };
+  }, [isRemoteMode, accessToken, activeStoreId, settings.id, settings.logoUrl, settings.description, storeName, showToast]);
+
+  // Aviso ao tentar fechar a aba com alterações pendentes
+  useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (hasUnsavedDraftChanges) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [hasUnsavedDraftChanges]);
+
+  // Helper central que registra histórico Undo/Redo e marca alterações pendentes
+  const commitDocChange = useCallback(
+    (updater: (prev: StoreBuilderDocument) => StoreBuilderDocument) => {
+      setBuilderDoc((prev) => {
+        const next = updater(prev);
+        if (next === prev) return prev;
+        setUndoStack((stack) => [...stack.slice(-(MAX_UNDO_HISTORY - 1)), prev]);
+        setRedoStack([]);
+        setHasUnsavedDraftChanges(true);
+        setHasUnpublishedChanges(true);
+        setSaveState('pending');
+        return { ...next, updatedAt: new Date().toISOString() };
+      });
+    },
+    []
+  );
+
+  // Salvar rascunho (manual ou autosave com debounce)
+  const handleSaveDraft = useCallback(
+    async (silent = false) => {
+      setSaveState('saving');
+      try {
+        const state = isRemoteMode
+          ? await frontendBuilderService.saveDraft(accessToken!, activeStoreId!, builderDoc)
+          : localBuilderStorage.saveDraft(settings.id || 'local-store', builderDoc);
+
+        setPublishedDoc(state.publishedConfig);
+        setVersions(state.versions);
+        setHasUnsavedDraftChanges(false);
+        setHasUnpublishedChanges(state.hasUnpublishedChanges);
+        setSaveState('saved');
+        if (!silent) showToast('success', 'Rascunho salvo com segurança.');
+      } catch (err) {
+        setSaveState('error');
+        showToast('error', err instanceof Error ? err.message : 'Erro ao salvar rascunho.');
+      }
+    },
+    [isRemoteMode, accessToken, activeStoreId, builderDoc, settings.id, showToast]
+  );
+
+  // Autosave com debounce de 2.4s após alterações
+  useEffect(() => {
+    if (isInitialLoadRef.current || !hasUnsavedDraftChanges) return;
+    if (autosaveTimerRef.current) {
+      window.clearTimeout(autosaveTimerRef.current);
+    }
+    autosaveTimerRef.current = window.setTimeout(() => {
+      void handleSaveDraft(true);
+    }, 2400);
+
+    return () => {
+      if (autosaveTimerRef.current) {
+        window.clearTimeout(autosaveTimerRef.current);
+      }
+    };
+  }, [builderDoc, hasUnsavedDraftChanges, handleSaveDraft]);
+
+  // Undo / Redo + atalhos de teclado Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z
+  const handleUndo = useCallback(() => {
+    setUndoStack((prevStack) => {
+      if (prevStack.length === 0) return prevStack;
+      const previous = prevStack[prevStack.length - 1];
+      setBuilderDoc((current) => {
+        setRedoStack((r) => [...r, current]);
+        return previous;
+      });
+      setHasUnsavedDraftChanges(true);
+      setHasUnpublishedChanges(true);
+      setSaveState('pending');
+      return prevStack.slice(0, -1);
+    });
+  }, []);
+
+  const handleRedo = useCallback(() => {
+    setRedoStack((prevStack) => {
+      if (prevStack.length === 0) return prevStack;
+      const next = prevStack[prevStack.length - 1];
+      setBuilderDoc((current) => {
+        setUndoStack((u) => [...u, current]);
+        return next;
+      });
+      setHasUnsavedDraftChanges(true);
+      setHasUnpublishedChanges(true);
+      setSaveState('pending');
+      return prevStack.slice(0, -1);
+    });
+  }, []);
 
   useEffect(() => {
-    setDraft(settings);
-  }, [settings]);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+        const tag = (e.target as HTMLElement)?.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+        e.preventDefault();
+        handleUndo();
+      } else if (
+        (e.metaKey || e.ctrlKey) &&
+        (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z'))
+      ) {
+        const tag = (e.target as HTMLElement)?.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+        e.preventDefault();
+        handleRedo();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleUndo, handleRedo]);
 
-  const handleSave = async () => {
-    setIsSaving(true);
+  // Publicar alterações na loja pública
+  const handlePublish = async () => {
+    setIsBusy(true);
+    setSaveState('saving');
     try {
-      await saveSettings(draft);
-      alert('Design atualizado com sucesso!');
-    } catch (e) {
-      alert('Erro ao salvar design.');
+      const state = isRemoteMode
+        ? await frontendBuilderService.publish(accessToken!, activeStoreId!, builderDoc)
+        : localBuilderStorage.publish(settings.id || 'local-store', builderDoc);
+
+      setPublishedDoc(state.publishedConfig);
+      setVersions(state.versions);
+      setHasUnsavedDraftChanges(false);
+      setHasUnpublishedChanges(false);
+      setSaveState('published');
+
+      // Mantém AppContext local sincronizado com cor primária e raios publicados
+      await saveSettings({
+        ...settings,
+        primaryColor: builderDoc.tokens.colors.primary,
+        buttonRadius: Math.min(24, builderDoc.tokens.buttons.radius),
+        cardRadius: builderDoc.tokens.layout.cardRadius,
+      });
+
+      showToast('success', 'Alterações publicadas! Sua loja pública já está atualizada.');
+    } catch (err) {
+      setSaveState('error');
+      showToast('error', err instanceof Error ? err.message : 'Erro ao publicar alterações.');
     } finally {
-      setIsSaving(false);
+      setIsBusy(false);
     }
   };
 
-  const updateDraft = (key: keyof StoreSettings, value: any) => {
-    setDraft(prev => ({ ...prev, [key]: value }));
+  // Aplicar template da Loja de Templates
+  const handleApplyTemplate = async (templateId: string, publishImmediately: boolean) => {
+    setIsBusy(true);
+    try {
+      const state = isRemoteMode
+        ? await frontendBuilderService.applyTemplate(
+            accessToken!,
+            activeStoreId!,
+            templateId,
+            publishImmediately
+          )
+        : localBuilderStorage.applyTemplate(
+            settings.id || 'local-store',
+            templateId,
+            storeName,
+            publishImmediately
+          );
+
+      const nextDoc = state.draftConfig ?? state.publishedConfig;
+      if (nextDoc) {
+        setUndoStack((u) => [...u.slice(-(MAX_UNDO_HISTORY - 1)), builderDoc]);
+        setRedoStack([]);
+        setBuilderDoc(nextDoc);
+        setActivePageId(nextDoc.pages[0]?.id || 'page-home');
+        setSelection(null);
+      }
+      setPublishedDoc(state.publishedConfig);
+      setVersions(state.versions);
+      setHasUnsavedDraftChanges(false);
+      setHasUnpublishedChanges(state.hasUnpublishedChanges);
+      setSaveState(publishImmediately ? 'published' : 'saved');
+      showToast(
+        'success',
+        publishImmediately
+          ? 'Novo template aplicado e publicado com sucesso! Backup salvo no histórico.'
+          : 'Template carregado no rascunho. Personalize à vontade e clique em Publicar quando estiver pronto.'
+      );
+    } catch (err) {
+      showToast('error', err instanceof Error ? err.message : 'Erro ao aplicar template.');
+    } finally {
+      setIsBusy(false);
+    }
   };
 
-  const handleBannerUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
+  // Restaurar versão do histórico
+  const handleRestoreVersion = async (versionId: string, publishImmediately: boolean) => {
+    setIsBusy(true);
+    try {
+      const state = isRemoteMode
+        ? await frontendBuilderService.restoreVersion(
+            accessToken!,
+            activeStoreId!,
+            versionId,
+            publishImmediately
+          )
+        : localBuilderStorage.restoreVersion(
+            settings.id || 'local-store',
+            versionId,
+            publishImmediately
+          );
+
+      const nextDoc = state.draftConfig ?? state.publishedConfig;
+      if (nextDoc) {
+        setBuilderDoc(nextDoc);
+        setActivePageId(nextDoc.pages[0]?.id || 'page-home');
+        setSelection(null);
+      }
+      setPublishedDoc(state.publishedConfig);
+      setVersions(state.versions);
+      setHasUnsavedDraftChanges(false);
+      setHasUnpublishedChanges(state.hasUnpublishedChanges);
+      setSaveState(publishImmediately ? 'published' : 'saved');
+      showToast(
+        'success',
+        publishImmediately ? 'Versão restaurada e publicada!' : 'Versão restaurada no rascunho.'
+      );
+    } catch (err) {
+      showToast('error', err instanceof Error ? err.message : 'Erro ao restaurar versão.');
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  // Upload de imagem (Supabase Storage isolado por tenant ou Data URL no modo local legado)
+  const handleUploadImage = async (file: File): Promise<string> => {
+    if (file.size > 2 * 1024 * 1024) {
+      throw new Error('A imagem deve ter no máximo 2 MB.');
+    }
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+      throw new Error('Formato não suportado. Use PNG, JPEG ou WebP.');
+    }
+
+    if (isRemoteMode) {
+      const asset = await frontendBuilderService.uploadBuilderImage(
+        accessToken!,
+        activeStoreId!,
+        file
+      );
+      return asset.publicUrl;
+    }
+
+    return new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
-      reader.onloadend = () => {
-        const newBanner: Banner = { 
-          id: Date.now().toString(), 
-          imageUrl: reader.result as string, 
-          active: true 
-        };
-        updateDraft('banners', [...draft.banners, newBanner]);
-      };
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(new Error('Falha ao ler imagem local.'));
       reader.readAsDataURL(file);
-    }
-    // Reset input para permitir selecionar o mesmo arquivo novamente se deletado
-    if (fileInputRef.current) fileInputRef.current.value = '';
+    });
   };
 
-  const fonts = ['Inter', 'Poppins', 'Roboto', 'Montserrat', 'Open Sans'];
+  const activePage = useMemo(() => {
+    return (
+      builderDoc.pages.find((p) => p.id === activePageId) ||
+      builderDoc.pages[0]
+    );
+  }, [builderDoc.pages, activePageId]);
+
+  // Helpers de edição de seções e elementos na página ativa
+  const updateActivePageSections = useCallback(
+    (updater: (sections: BuilderSectionNode[]) => BuilderSectionNode[]) => {
+      commitDocChange((prev) => ({
+        ...prev,
+        pages: prev.pages.map((p) =>
+          p.id === activePage.id ? { ...p, sections: updater(p.sections) } : p
+        ),
+      }));
+    },
+    [commitDocChange, activePage.id]
+  );
+
+  const handleInsertElementAt = useCallback(
+    (type: BuilderElementType, insertIndex?: number) => {
+      const newSec = createSectionFromElement(type);
+      updateActivePageSections((sections) => {
+        const footerIdx = sections.findIndex((s) => s.kind === 'store_footer');
+        const targetIdx =
+          insertIndex !== undefined
+            ? insertIndex
+            : footerIdx >= 0
+              ? footerIdx
+              : sections.length;
+        const copy = [...sections];
+        copy.splice(targetIdx, 0, newSec);
+        return copy;
+      });
+      setSelection({
+        kind: 'element',
+        pageId: activePage.id,
+        sectionId: newSec.id,
+        elementId: newSec.elements[0].id,
+      });
+    },
+    [updateActivePageSections, activePage.id]
+  );
+
+  const handleMoveSection = useCallback(
+    (sectionId: string, direction: 'up' | 'down') => {
+      updateActivePageSections((sections) => {
+        const idx = sections.findIndex((s) => s.id === sectionId);
+        if (idx < 0) return sections;
+        const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
+        if (targetIdx < 0 || targetIdx >= sections.length) return sections;
+        return arrayMove(sections, idx, targetIdx);
+      });
+    },
+    [updateActivePageSections]
+  );
+
+  const handleDuplicateSection = useCallback(
+    (sectionId: string) => {
+      updateActivePageSections((sections) => {
+        const idx = sections.findIndex((s) => s.id === sectionId);
+        if (idx < 0) return sections;
+        const cloned = duplicateSectionNode(sections[idx]);
+        const copy = [...sections];
+        copy.splice(idx + 1, 0, cloned);
+        return copy;
+      });
+    },
+    [updateActivePageSections]
+  );
+
+  const handleToggleSectionHidden = useCallback(
+    (sectionId: string) => {
+      updateActivePageSections((sections) =>
+        sections.map((s) => (s.id === sectionId ? { ...s, hidden: !s.hidden } : s))
+      );
+    },
+    [updateActivePageSections]
+  );
+
+  const handleToggleSectionLocked = useCallback(
+    (sectionId: string) => {
+      updateActivePageSections((sections) =>
+        sections.map((s) => (s.id === sectionId ? { ...s, locked: !s.locked } : s))
+      );
+    },
+    [updateActivePageSections]
+  );
+
+  const handleDeleteSection = useCallback(
+    (sectionId: string) => {
+      updateActivePageSections((sections) => sections.filter((s) => s.id !== sectionId));
+      setSelection((sel) => (sel?.sectionId === sectionId ? null : sel));
+    },
+    [updateActivePageSections]
+  );
+
+  const handleDeleteElement = useCallback(
+    (sectionId: string, elementId: string) => {
+      updateActivePageSections((sections) =>
+        sections.map((s) =>
+          s.id === sectionId
+            ? { ...s, elements: s.elements.filter((el) => el.id !== elementId) }
+            : s
+        )
+      );
+      setSelection({ kind: 'section', pageId: activePage.id, sectionId });
+    },
+    [updateActivePageSections, activePage.id]
+  );
+
+  const handleUpdateSection = useCallback(
+    (sectionId: string, updater: (prev: BuilderSectionNode) => BuilderSectionNode) => {
+      updateActivePageSections((sections) =>
+        sections.map((s) => (s.id === sectionId ? updater(s) : s))
+      );
+    },
+    [updateActivePageSections]
+  );
+
+  const handleUpdateElement = useCallback(
+    (
+      sectionId: string,
+      elementId: string,
+      updater: (prev: BuilderElementNode) => BuilderElementNode
+    ) => {
+      updateActivePageSections((sections) =>
+        sections.map((s) =>
+          s.id === sectionId
+            ? {
+                ...s,
+                elements: s.elements.map((el) => (el.id === elementId ? updater(el) : el)),
+              }
+            : s
+        )
+      );
+    },
+    [updateActivePageSections]
+  );
+
+  const handleAddElementToSection = useCallback(
+    (sectionId: string, type: BuilderElementType) => {
+      const newEl = createElementNode(type);
+      updateActivePageSections((sections) =>
+        sections.map((s) =>
+          s.id === sectionId ? { ...s, elements: [...s.elements, newEl] } : s
+        )
+      );
+      setSelection({
+        kind: 'element',
+        pageId: activePage.id,
+        sectionId,
+        elementId: newEl.id,
+      });
+    },
+    [updateActivePageSections, activePage.id]
+  );
+
+  // Handlers de páginas
+  const handleCreatePage = (title: string, slug: string) => {
+    const existingSlugs = new Set(builderDoc.pages.map((p) => p.slug));
+    let finalSlug = slug;
+    let counter = 2;
+    while (existingSlugs.has(finalSlug)) {
+      finalSlug = `${slug}-${counter}`;
+      counter += 1;
+    }
+    const newPage = createCustomBuilderPage(title, finalSlug);
+    commitDocChange((prev) => ({
+      ...prev,
+      pages: [...prev.pages, newPage],
+    }));
+    setActivePageId(newPage.id);
+    setSelection(null);
+  };
+
+  const handleDuplicatePage = (pageId: string) => {
+    const source = builderDoc.pages.find((p) => p.id === pageId);
+    if (!source) return;
+    const copySlug = `${source.slug}-copia-${Date.now().toString(36).slice(-3)}`;
+    const cloned = {
+      ...JSON.parse(JSON.stringify(source)),
+      id: generateBuilderId('page'),
+      title: `${source.title} (cópia)`,
+      slug: copySlug,
+      isSystem: false,
+      systemKey: undefined,
+    };
+    commitDocChange((prev) => ({
+      ...prev,
+      pages: [...prev.pages, cloned],
+    }));
+    setActivePageId(cloned.id);
+  };
+
+  const handleRenamePage = (pageId: string, newTitle: string) => {
+    const cleaned = newTitle.trim();
+    if (cleaned.length < 2) return;
+    commitDocChange((prev) => ({
+      ...prev,
+      pages: prev.pages.map((p) =>
+        p.id === pageId && !p.isSystem
+          ? { ...p, title: cleaned, slug: normalizeSlug(cleaned) || p.slug }
+          : p
+      ),
+    }));
+  };
+
+  const handleDeletePage = (pageId: string) => {
+    const target = builderDoc.pages.find((p) => p.id === pageId);
+    if (!target || target.isSystem) return;
+    commitDocChange((prev) => ({
+      ...prev,
+      pages: prev.pages.filter((p) => p.id !== pageId),
+    }));
+    if (activePageId === pageId) {
+      setActivePageId(builderDoc.pages[0]?.id || 'page-home');
+    }
+  };
+
+  // Handlers de Design Tokens globais
+  const handleUpdateTokens = (updater: (prev: BuilderDesignTokens) => BuilderDesignTokens) => {
+    commitDocChange((prev) => ({
+      ...prev,
+      tokens: updater(prev.tokens),
+    }));
+  };
+
+  const handleResetTokensToTemplateDefault = () => {
+    const tpl = getBuilderTemplateById(builderDoc.templateId) || getBuilderTemplateById('default-zapstore');
+    if (!tpl) return;
+    const fresh = tpl.createDocument({ storeName });
+    commitDocChange((prev) => ({
+      ...prev,
+      tokens: fresh.tokens,
+    }));
+    showToast('success', 'Tokens globais restaurados para o padrão do template.');
+  };
+
+  // Drag-and-Drop handlers (@dnd-kit)
+  const handleDragStart = (event: DragStartEvent) => {
+    const data = event.active.data.current as
+      | { kind: 'catalog'; elementType: BuilderElementType; label: string }
+      | { kind: 'section'; sectionId: string }
+      | undefined;
+
+    if (data?.kind === 'catalog') {
+      setActiveDragInfo({ kind: 'catalog', label: data.label });
+    } else if (data?.kind === 'section') {
+      const sec = activePage.sections.find((s) => s.id === data.sectionId);
+      setActiveDragInfo({ kind: 'section', label: sec?.name || 'Seção' });
+    }
+  };
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    setActiveDragInfo(null);
+    if (!over) return;
+
+    const activeData = active.data.current as
+      | { kind: 'catalog'; elementType: BuilderElementType }
+      | { kind: 'section'; sectionId: string }
+      | undefined;
+
+    // 1) Arrastando novo elemento da Biblioteca para uma linha de inserção ou seção
+    if (activeData?.kind === 'catalog') {
+      const overId = String(over.id);
+      if (overId.startsWith('drop-index-')) {
+        const idx = Number(overId.replace('drop-index-', ''));
+        handleInsertElementAt(activeData.elementType, Number.isFinite(idx) ? idx : undefined);
+      } else {
+        const overSectionIdx = activePage.sections.findIndex((s) => s.id === overId);
+        handleInsertElementAt(
+          activeData.elementType,
+          overSectionIdx >= 0 ? overSectionIdx : undefined
+        );
+      }
+      return;
+    }
+
+    // 2) Reordenando seções existentes no canvas
+    if (activeData?.kind === 'section' && active.id !== over.id) {
+      updateActivePageSections((sections) => {
+        const oldIndex = sections.findIndex((s) => s.id === active.id);
+        const newIndex = sections.findIndex((s) => s.id === over.id);
+        if (oldIndex < 0 || newIndex < 0) return sections;
+        return arrayMove(sections, oldIndex, newIndex);
+      });
+    }
+  };
+
+  const handleBackToAdmin = () => {
+    if (hasUnsavedDraftChanges) {
+      setConfirmExitOpen(true);
+    } else {
+      navigate('/admin');
+    }
+  };
+
+  const handleDiscardToPublished = () => {
+    if (!publishedDoc) return;
+    setBuilderDoc(publishedDoc);
+    setActivePageId(publishedDoc.pages[0]?.id || 'page-home');
+    setSelection(null);
+    setHasUnsavedDraftChanges(false);
+    setHasUnpublishedChanges(false);
+    setSaveState('published');
+    setConfirmDiscardOpen(false);
+    showToast('success', 'Rascunho restaurado para a última versão publicada.');
+  };
+
+  const canvasWidthStyle =
+    device === 'mobile'
+      ? { width: '390px', maxWidth: '100%' }
+      : device === 'tablet'
+        ? { width: '768px', maxWidth: '100%' }
+        : { width: '100%', maxWidth: '1360px' };
+
+  const effectiveStore: typeof settings = useMemo(
+    () => ({
+      ...settings,
+      name: storeName,
+      primaryColor: builderDoc.tokens.colors.primary,
+    }),
+    [settings, storeName, builderDoc.tokens.colors.primary]
+  );
+
+  if (isLoading) {
+    return (
+      <div className="h-screen w-screen bg-slate-100 flex items-center justify-center">
+        <div className="text-center space-y-2.5">
+          <div className="w-8 h-8 border-2 border-blue-700 border-t-transparent rounded-full animate-spin mx-auto" />
+          <p className="text-sm font-semibold text-slate-600">
+            Carregando Editor Visual da Loja...
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="h-screen flex overflow-hidden bg-gray-100 font-sans">
-      {/* Sidebar de Edição */}
-      <div className="w-80 bg-white border-r shadow-xl flex flex-col z-50">
-        <header className="p-5 border-b flex items-center justify-between bg-blue-700 text-white">
-          <div className="flex items-center gap-3">
-            <span className="text-xl">🎨</span>
-            <h1 className="font-bold text-base tracking-tight">Editor visual</h1>
-          </div>
-          <button onClick={() => navigate('/admin')} className="text-xs font-semibold opacity-70 hover:opacity-100 transition-opacity">Fechar</button>
-        </header>
+    <DndContext
+      sensors={sensors}
+      collisionDetection={closestCenter}
+      onDragStart={handleDragStart}
+      onDragEnd={handleDragEnd}
+      onDragCancel={() => setActiveDragInfo(null)}
+    >
+      <div className="h-screen w-screen bg-slate-100 flex flex-col overflow-hidden select-none">
+        {/* Barra Superior */}
+        <BuilderTopBar
+          storeName={storeName}
+          logoUrl={settings.logoUrl}
+          activePage={activePage}
+          pages={builderDoc.pages}
+          onSelectPage={(id) => {
+            setActivePageId(id);
+            setSelection(null);
+          }}
+          saveState={saveState}
+          hasUnpublishedChanges={hasUnpublishedChanges}
+          canUndo={undoStack.length > 0}
+          canRedo={redoStack.length > 0}
+          onUndo={handleUndo}
+          onRedo={handleRedo}
+          device={device}
+          onDeviceChange={setDevice}
+          onSaveDraft={() => void handleSaveDraft(false)}
+          onPublish={() => void handlePublish()}
+          onOpenPreview={() => setIsPreviewOpen(true)}
+          onOpenTemplates={() => setIsTemplatesOpen(true)}
+          onOpenHistory={() => setIsHistoryOpen(true)}
+          onDiscardToPublished={() => setConfirmDiscardOpen(true)}
+          onBackToAdmin={handleBackToAdmin}
+          isBusy={isBusy}
+          hasPublishedVersion={Boolean(publishedDoc)}
+        />
 
-        <div className="flex-1 overflow-y-auto">
-          {/* Navegação de Seções */}
-          <div className="flex border-b bg-white sticky top-0 z-10">
-            {(['geral', 'estilo', 'banners', 'layout'] as const).map(s => (
-              <button 
-                key={s}
-                onClick={() => setActiveSection(s)}
-                className={`flex-1 py-4 text-[11px] font-bold transition-all ${activeSection === s ? 'text-blue-700 border-b-2 border-blue-700 bg-blue-50/30' : 'text-gray-400 hover:text-gray-600'}`}
-              >
-                {s.charAt(0).toUpperCase() + s.slice(1)}
-              </button>
-            ))}
-          </div>
-
-          <div className="p-6 space-y-8">
-            {activeSection === 'geral' && (
-              <div className="space-y-6">
-                <ControlGroup label="Nome da loja">
-                  <input 
-                    type="text" 
-                    value={draft.name} 
-                    onChange={e => updateDraft('name', e.target.value)}
-                    className="editor-input" 
-                  />
-                </ControlGroup>
-                <ControlGroup label="Logo URL">
-                  <input 
-                    type="text" 
-                    value={draft.logoUrl} 
-                    onChange={e => updateDraft('logoUrl', e.target.value)}
-                    className="editor-input" 
-                  />
-                </ControlGroup>
-                <ControlGroup label="WhatsApp">
-                  <input 
-                    type="text" 
-                    value={draft.whatsapp} 
-                    onChange={e => updateDraft('whatsapp', e.target.value)}
-                    className="editor-input" 
-                  />
-                </ControlGroup>
-              </div>
-            )}
-
-            {activeSection === 'estilo' && (
-              <div className="space-y-6">
-                <ControlGroup label="Fonte principal">
-                  <select 
-                    value={draft.fontFamily} 
-                    onChange={e => updateDraft('fontFamily', e.target.value)}
-                    className="editor-input"
-                  >
-                    {fonts.map(f => <option key={f} value={f}>{f}</option>)}
-                  </select>
-                </ControlGroup>
-                
-                <div className="grid grid-cols-2 gap-4">
-                  <ControlGroup label="Cor principal">
-                    <input 
-                      type="color" 
-                      value={draft.primaryColor} 
-                      onChange={e => updateDraft('primaryColor', e.target.value)}
-                      className="w-full h-10 rounded-lg cursor-pointer border-none p-0"
-                    />
-                  </ControlGroup>
-                  <ControlGroup label="Texto">
-                    <input 
-                      type="color" 
-                      value={draft.textColor} 
-                      onChange={e => updateDraft('textColor', e.target.value)}
-                      className="w-full h-10 rounded-lg cursor-pointer border-none p-0"
-                    />
-                  </ControlGroup>
-                </div>
-
-                <ControlGroup label={`Arredondamento botões (${draft.buttonRadius}px)`}>
-                  <input 
-                    type="range" min="0" max="30" 
-                    value={draft.buttonRadius} 
-                    onChange={e => updateDraft('buttonRadius', parseInt(e.target.value))}
-                    className="w-full h-1.5 bg-gray-100 rounded-lg appearance-none cursor-pointer accent-blue-700"
-                  />
-                </ControlGroup>
-
-                <ControlGroup label={`Arredondamento cards (${draft.cardRadius}px)`}>
-                  <input 
-                    type="range" min="0" max="40" 
-                    value={draft.cardRadius} 
-                    onChange={e => updateDraft('cardRadius', parseInt(e.target.value))}
-                    className="w-full h-1.5 bg-gray-100 rounded-lg appearance-none cursor-pointer accent-blue-700"
-                  />
-                </ControlGroup>
-              </div>
-            )}
-
-            {activeSection === 'banners' && (
-              <div className="space-y-6">
-                <input 
-                  type="file" 
-                  accept="image/*" 
-                  className="hidden" 
-                  ref={fileInputRef} 
-                  onChange={handleBannerUpload}
-                />
-                <button 
-                  onClick={() => fileInputRef.current?.click()}
-                  className="w-full py-3 bg-gray-100 rounded-lg text-xs font-bold hover:bg-gray-200 transition-colors flex items-center justify-center gap-2"
-                >
-                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><path d="M12 5v14M5 12h14"/></svg>
-                  Adicionar banner
-                </button>
-                <p className="text-center text-[9px] font-black uppercase text-gray-400 tracking-widest">Tamanho recomendado: 1920x640px (Wide)</p>
-                <div className="space-y-3">
-                  {draft.banners.map((b, i) => (
-                    <div key={b.id} className="relative group rounded-lg overflow-hidden border border-gray-100 shadow-sm">
-                      <img src={b.imageUrl} className="w-full h-20 object-cover" />
-                      <button 
-                        onClick={() => updateDraft('banners', draft.banners.filter((_, idx) => idx !== i))}
-                        className="absolute top-2 right-2 bg-red-500 text-white p-1.5 rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
-                      >
-                        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-                      </button>
-                    </div>
-                  ))}
-                  {draft.banners.length === 0 && (
-                    <div className="py-8 text-center text-gray-300 italic text-[11px]">
-                      Nenhum banner adicionado
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {activeSection === 'layout' && (
-              <div className="space-y-6">
-                <ControlGroup label="Tipo de visualização">
-                  <div className="grid grid-cols-2 gap-3">
-                    <button 
-                      onClick={() => updateDraft('layoutType', 'grid')}
-                      className={`p-4 border rounded-xl flex flex-col items-center gap-2.5 transition-all ${draft.layoutType === 'grid' ? 'bg-blue-50 border-blue-700 text-blue-700 shadow-sm' : 'bg-white text-gray-400 hover:border-gray-200'}`}
-                    >
-                      <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>
-                      <span className="text-[11px] font-bold">Grade</span>
-                    </button>
-                    <button 
-                      onClick={() => updateDraft('layoutType', 'list')}
-                      className={`p-4 border rounded-xl flex flex-col items-center gap-2.5 transition-all ${draft.layoutType === 'list' ? 'bg-blue-50 border-blue-700 text-blue-700 shadow-sm' : 'bg-white text-gray-400 hover:border-gray-200'}`}
-                    >
-                      <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="8" x2="21" y1="6" y2="6"/><line x1="8" x2="21" y1="12" y2="12"/><line x1="8" x2="21" y1="18" y2="18"/><line x1="3" x2="3.01" y1="6" y2="6"/><line x1="3" x2="3.01" y1="12" y2="12"/><line x1="3" x2="3.01" y1="18" y2="18"/></svg>
-                      <span className="text-[11px] font-bold">Lista</span>
-                    </button>
-                  </div>
-                </ControlGroup>
-              </div>
-            )}
-          </div>
-        </div>
-
-        <footer className="p-4 border-t bg-gray-50/50">
-          <button 
-            onClick={handleSave}
-            disabled={isSaving}
-            className="w-full bg-blue-700 text-white py-4 rounded-xl font-bold text-sm shadow-xl transition-all hover:scale-[1.02] active:scale-95 disabled:opacity-50"
+        {/* Toast flutuante */}
+        {toast && (
+          <div
+            className={`fixed bottom-5 left-1/2 -translate-x-1/2 z-[160] px-4 py-2.5 rounded-xl shadow-xl border text-xs font-semibold flex items-center gap-2 ${
+              toast.type === 'success'
+                ? 'bg-slate-900 text-white border-slate-800'
+                : 'bg-red-600 text-white border-red-700'
+            }`}
           >
-            {isSaving ? 'Publicando...' : 'Publicar alterações'}
-          </button>
-        </footer>
-      </div>
+            {toast.type === 'success' ? (
+              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+            ) : (
+              <AlertCircle className="w-4 h-4 text-white" />
+            )}
+            <span>{toast.message}</span>
+          </div>
+        )}
 
-      {/* Preview do Catálogo */}
-      <div className="flex-1 overflow-y-auto bg-gray-100 p-8 flex justify-center">
-        <div className="w-full max-w-4xl bg-white shadow-2xl rounded-[32px] overflow-hidden border-8 border-gray-900 h-fit min-h-screen origin-top transform scale-95 transition-transform duration-500">
-          <Storefront previewSettings={draft} />
+        {/* Controles mobile para abrir painéis laterais em telas estreitas */}
+        <div className="lg:hidden bg-white border-b border-slate-200 px-3 py-1.5 flex items-center justify-between text-xs shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              setMobileLeftOpen((o) => !o);
+              setMobileRightOpen(false);
+            }}
+            className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 font-semibold inline-flex items-center gap-1.5"
+          >
+            <PanelLeft className="w-3.5 h-3.5" />
+            Painel ({leftTab})
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMobileRightOpen((o) => !o);
+              setMobileLeftOpen(false);
+            }}
+            className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 font-semibold inline-flex items-center gap-1.5"
+          >
+            <PanelRight className="w-3.5 h-3.5" />
+            Propriedades
+          </button>
+        </div>
+
+        {/* Workspace principal 3 colunas */}
+        <div className="flex-1 flex min-h-0 relative overflow-hidden">
+          {/* Painel Esquerdo (Desktop fixo, Mobile drawer) */}
+          <div
+            className={`${
+              mobileLeftOpen ? 'fixed inset-y-14 left-0 z-50 shadow-2xl' : 'hidden'
+            } lg:static lg:block h-full`}
+          >
+            <BuilderLeftPanel
+              activeTab={leftTab}
+              onTabChange={setLeftTab}
+              document={builderDoc}
+              activePage={activePage}
+              selection={selection}
+              onSelect={(t) => {
+                setSelection(t);
+                setMobileLeftOpen(false);
+              }}
+              onInsertElement={(type) => {
+                handleInsertElementAt(type);
+                setMobileLeftOpen(false);
+              }}
+              onMoveSection={handleMoveSection}
+              onDuplicateSection={handleDuplicateSection}
+              onToggleSectionHidden={handleToggleSectionHidden}
+              onToggleSectionLocked={handleToggleSectionLocked}
+              onDeleteSection={handleDeleteSection}
+              onSelectPage={(id) => {
+                setActivePageId(id);
+                setSelection(null);
+              }}
+              onCreatePage={handleCreatePage}
+              onDuplicatePage={handleDuplicatePage}
+              onRenamePage={handleRenamePage}
+              onDeletePage={handleDeletePage}
+              onUpdateTokens={handleUpdateTokens}
+              onResetTokensToTemplateDefault={handleResetTokensToTemplateDefault}
+              onOpenTemplatesStore={() => setIsTemplatesOpen(true)}
+            />
+          </div>
+
+          {/* Canvas Visual Central */}
+          <main className="flex-1 overflow-auto bg-[#E8ECF2] p-4 sm:p-6 flex justify-center items-start">
+            <div
+              style={canvasWidthStyle}
+              className="bg-white rounded-2xl shadow-xl border border-slate-300/70 overflow-hidden transition-all duration-300 min-h-[760px]"
+            >
+              {/* Barra de endereço discreta do frame */}
+              <div className="h-8 bg-slate-50 border-b border-slate-200 px-3 flex items-center justify-between text-[11px] text-slate-500">
+                <div className="flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-full bg-slate-300" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-slate-300" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-slate-300" />
+                </div>
+                <span className="font-mono text-[10px] truncate max-w-[260px]">
+                  /{activeStore?.slug || 'sua-loja'}/{activePage.slug}
+                </span>
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  {device}
+                </span>
+              </div>
+
+              <BuilderRenderer
+                document={builderDoc}
+                storeOverride={effectiveStore}
+                mode="editor"
+                device={device}
+                activePageId={activePage.id}
+                onActivePageChange={(id) => {
+                  setActivePageId(id);
+                  setSelection(null);
+                }}
+                selection={selection}
+                onSelect={(target) => {
+                  setSelection(target);
+                }}
+                onMoveSection={handleMoveSection}
+                onDuplicateSection={handleDuplicateSection}
+                onToggleSectionHidden={handleToggleSectionHidden}
+                onDeleteSection={handleDeleteSection}
+                onDeleteElement={handleDeleteElement}
+                onInlineUpdateElementProps={(sectionId, elementId, patch) =>
+                  handleUpdateElement(sectionId, elementId, (prev) => ({
+                    ...prev,
+                    props: { ...prev.props, ...patch },
+                  }))
+                }
+                onResizeSectionHeight={(sectionId, elementId, nextHeight) =>
+                  handleUpdateElement(sectionId, elementId, (prev) => ({
+                    ...prev,
+                    style: { ...prev.style, height: nextHeight },
+                  }))
+                }
+                isDraggingFromCatalog={activeDragInfo?.kind === 'catalog'}
+              />
+            </div>
+          </main>
+
+          {/* Painel Direito Contextual (Desktop fixo, Mobile drawer) */}
+          <div
+            className={`${
+              mobileRightOpen ? 'fixed inset-y-14 right-0 z-50 shadow-2xl' : 'hidden'
+            } lg:static lg:block h-full`}
+          >
+            <BuilderInspectorPanel
+              activePage={activePage}
+              selection={selection}
+              store={effectiveStore}
+              products={products}
+              onUpdateSection={handleUpdateSection}
+              onUpdateElement={handleUpdateElement}
+              onAddElementToSection={handleAddElementToSection}
+              onUploadImage={handleUploadImage}
+            />
+          </div>
         </div>
       </div>
 
-      <style>{`
-        .editor-input {
-          width: 100%;
-          background: #fdfdfd;
-          border: 1px solid #e5e7eb;
-          padding: 10px 14px;
-          border-radius: 10px;
-          font-size: 13px;
-          font-weight: 500;
-          outline: none;
-          transition: all 0.2s;
-        }
-        .editor-input:focus {
-          border-color: #1d4ed8;
-          background: white;
-          box-shadow: 0 0 0 4px rgba(29, 78, 216, 0.04);
-        }
-      `}</style>
-    </div>
+      {/* DragOverlay visual suave durante o arraste */}
+      <DragOverlay>
+        {activeDragInfo && (
+          <div className="px-3.5 py-2 rounded-xl bg-blue-700 text-white text-xs font-bold shadow-2xl border border-blue-500 flex items-center gap-2 pointer-events-none">
+            <span>{activeDragInfo.label}</span>
+          </div>
+        )}
+      </DragOverlay>
+
+      {/* Modal: LOJA DE TEMPLATES */}
+      <TemplatesStoreModal
+        open={isTemplatesOpen}
+        onClose={() => setIsTemplatesOpen(false)}
+        activeTemplateId={builderDoc.templateId}
+        store={effectiveStore}
+        onApplyTemplate={handleApplyTemplate}
+      />
+
+      {/* Modal: HISTÓRICO DE VERSÕES */}
+      <BuilderVersionHistoryModal
+        open={isHistoryOpen}
+        onClose={() => setIsHistoryOpen(false)}
+        versions={versions}
+        onRestoreVersion={handleRestoreVersion}
+      />
+
+      {/* Modal: PRÉ-VISUALIZAÇÃO EM TEMPO REAL */}
+      {isPreviewOpen && (
+        <div className="fixed inset-0 z-[140] bg-slate-950/90 flex flex-col">
+          <header className="h-14 bg-slate-900 border-b border-slate-800 px-4 flex items-center justify-between text-white shrink-0">
+            <div className="flex items-center gap-2.5">
+              <Eye className="w-4 h-4 text-blue-400" />
+              <span className="text-sm font-bold">Prévia em tempo real — {storeName}</span>
+            </div>
+            <div className="flex items-center gap-1 bg-slate-800 p-1 rounded-lg">
+              {(
+                [
+                  { id: 'desktop', icon: Monitor },
+                  { id: 'tablet', icon: Tablet },
+                  { id: 'mobile', icon: Smartphone },
+                ] as const
+              ).map((d) => (
+                <button
+                  key={d.id}
+                  type="button"
+                  onClick={() => setDevice(d.id)}
+                  className={`p-1.5 rounded-md ${
+                    device === d.id ? 'bg-white text-slate-900' : 'text-slate-300'
+                  }`}
+                >
+                  <d.icon className="w-4 h-4" />
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsPreviewOpen(false)}
+              className="h-8 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold inline-flex items-center gap-1.5"
+            >
+              <X className="w-3.5 h-3.5" />
+              Fechar prévia
+            </button>
+          </header>
+
+          <div className="flex-1 overflow-auto p-4 sm:p-6 flex justify-center">
+            <div
+              style={canvasWidthStyle}
+              className="bg-white rounded-2xl shadow-2xl overflow-y-auto overflow-x-hidden"
+            >
+              <BuilderRenderer
+                document={builderDoc}
+                storeOverride={effectiveStore}
+                mode="preview"
+                device={device}
+                activePageId={activePage.id}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Confirmação ao sair com alterações não salvas */}
+      {confirmExitOpen && (
+        <div className="fixed inset-0 z-[155] bg-slate-950/70 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-sm w-full p-6 space-y-4">
+            <h3 className="text-base font-bold text-slate-900">Alterações não salvas</h3>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Você possui alterações pendentes no rascunho. Deseja salvar antes de voltar ao painel?
+            </p>
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  await handleSaveDraft(true);
+                  setConfirmExitOpen(false);
+                  navigate('/admin');
+                }}
+                className="w-full h-9 rounded-xl bg-blue-700 text-white text-xs font-bold"
+              >
+                Salvar rascunho e sair
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmExitOpen(false);
+                  navigate('/admin');
+                }}
+                className="w-full h-9 rounded-xl border border-red-200 text-red-600 text-xs font-semibold"
+              >
+                Sair sem salvar
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmExitOpen(false)}
+                className="w-full h-8 text-slate-500 text-xs font-semibold"
+              >
+                Continuar editando
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Confirmação ao descartar rascunho */}
+      {confirmDiscardOpen && (
+        <div className="fixed inset-0 z-[155] bg-slate-950/70 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-sm w-full p-6 space-y-4">
+            <h3 className="text-base font-bold text-slate-900">Descartar rascunho atual?</h3>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Todas as edições não publicadas serão substituídas pela última versão publicada da sua
+              loja.
+            </p>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmDiscardOpen(false)}
+                className="flex-1 h-9 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={handleDiscardToPublished}
+                className="flex-1 h-9 rounded-xl bg-amber-600 text-white text-xs font-bold"
+              >
+                Descartar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </DndContext>
   );
 };
-
-const ControlGroup: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
-  <div className="space-y-2.5">
-    <label className="block text-xs font-semibold text-gray-500 ml-1">{label}</label>
-    {children}
-  </div>
-);

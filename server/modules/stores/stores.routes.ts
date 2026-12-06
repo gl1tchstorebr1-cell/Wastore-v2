@@ -6,6 +6,7 @@ import { createStoreContextMiddleware } from '../../middleware/storeContextMiddl
 import type { AuthService } from '../../services/authService.ts';
 import type { AuthorizationService } from '../../services/authorizationService.ts';
 import type { StoreBrandingService } from '../../services/storeBrandingService.ts';
+import type { StoreBuilderService } from '../../services/storeBuilderService.ts';
 import type { StoreResolverService } from '../../services/storeResolverService.ts';
 
 export interface StoresRouterDeps {
@@ -13,6 +14,7 @@ export interface StoresRouterDeps {
   authorizationService: AuthorizationService;
   storeResolverService: StoreResolverService;
   storeBrandingService: StoreBrandingService;
+  storeBuilderService: StoreBuilderService;
 }
 
 function getParam(req: Request, key: string): string {
@@ -282,6 +284,146 @@ export function createStoresRouter(deps: StoresRouterDeps): Router {
         res.status(201).json({
           ok: true,
           data: result,
+          requestId: req.context?.requestId,
+        });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+
+  // =========================================================================
+  // VISUAL STORE BUILDER (Draft, Publicação, Templates e Histórico sob RLS)
+  // =========================================================================
+  router.get(
+    '/:storeId/builder',
+    requireAuth,
+    requireStoreContext,
+    requirePermission('settings:read'),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const state = await deps.storeBuilderService.getStoreBuilderState(
+          req.auth!,
+          req.storeContext!.storeId
+        );
+        res.status(200).json({
+          ok: true,
+          data: state,
+          requestId: req.context?.requestId,
+        });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+
+  router.put(
+    '/:storeId/builder/draft',
+    requireAuth,
+    requireStoreContext,
+    requirePermission('settings:write'),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const state = await deps.storeBuilderService.saveStoreBuilderDraft(
+          req.auth!,
+          req.storeContext!.storeId,
+          req.body
+        );
+        res.status(200).json({
+          ok: true,
+          data: state,
+          requestId: req.context?.requestId,
+        });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+
+  router.post(
+    '/:storeId/builder/publish',
+    requireAuth,
+    requireStoreContext,
+    requirePermission('settings:write'),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const state = await deps.storeBuilderService.publishStoreBuilder(
+          req.auth!,
+          req.storeContext!.storeId,
+          req.body
+        );
+        res.status(200).json({
+          ok: true,
+          data: state,
+          requestId: req.context?.requestId,
+        });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+
+  router.post(
+    '/:storeId/builder/apply-template',
+    requireAuth,
+    requireStoreContext,
+    requirePermission('settings:write'),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const state = await deps.storeBuilderService.applyStoreBuilderTemplate(
+          req.auth!,
+          req.storeContext!.storeId,
+          req.body
+        );
+        res.status(200).json({
+          ok: true,
+          data: state,
+          requestId: req.context?.requestId,
+        });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+
+  router.get(
+    '/:storeId/builder/versions',
+    requireAuth,
+    requireStoreContext,
+    requirePermission('settings:read'),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const versions = await deps.storeBuilderService.listStoreBuilderVersions(
+          req.auth!,
+          req.storeContext!.storeId
+        );
+        res.status(200).json({
+          ok: true,
+          data: versions,
+          requestId: req.context?.requestId,
+        });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+
+  router.post(
+    '/:storeId/builder/versions/:versionId/restore',
+    requireAuth,
+    requireStoreContext,
+    requirePermission('settings:write'),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const state = await deps.storeBuilderService.restoreStoreBuilderVersion(
+          req.auth!,
+          req.storeContext!.storeId,
+          getParam(req, 'versionId'),
+          req.body
+        );
+        res.status(200).json({
+          ok: true,
+          data: state,
           requestId: req.context?.requestId,
         });
       } catch (error) {

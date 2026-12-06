@@ -229,9 +229,15 @@ export type AllowedStoreFont =
   | 'Montserrat'
   | 'Open Sans'
   | 'Plus Jakarta Sans'
-  | 'Lato';
+  | 'Lato'
+  | 'Outfit'
+  | 'Manrope'
+  | 'Playfair Display'
+  | 'Lora'
+  | 'Space Grotesk'
+  | 'Cormorant Garamond';
 
-export type StoreAssetKind = 'logo' | 'favicon';
+export type StoreAssetKind = 'logo' | 'favicon' | 'builder_asset';
 
 export interface StoreAppearanceConfig {
   headerStyle?: 'solid' | 'minimal' | 'banner';
@@ -346,6 +352,7 @@ export interface PublicStoreResolutionResult {
   resolvedBy: PublicStoreResolutionMethod;
   hostname: string | null;
   identity: StoreVisualIdentity;
+  publishedBuilderConfig?: import('./builder.ts').StoreBuilderDocument | null;
 }
 
 export type StoreResolutionSource =

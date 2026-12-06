@@ -121,6 +121,9 @@ export interface ModifierOption {
   id: string;
   name: string;
   price: number;
+  colorHex?: string;
+  sku?: string;
+  inStock?: boolean;
 }
 
 export interface ModifierGroup {
@@ -128,6 +131,7 @@ export interface ModifierGroup {
   name: string;
   min: number;
   max: number;
+  displayType?: 'buttons' | 'color_swatch';
   options: ModifierOption[];
 }
 
@@ -143,6 +147,10 @@ export interface Product {
   category: string;
   modifiers: ModifierGroup[];
   ref?: string;
+  brand?: string;
+  manufacturer?: string;
+  inStock?: boolean;
+  badgeText?: string;
   onOffer?: boolean;
   isIntegrated?: boolean;
   galleryUrls?: string[];
@@ -152,6 +160,7 @@ export interface ChosenModifier {
   groupName: string;
   optionName: string;
   price: number;
+  colorHex?: string;
 }
 
 export interface CartItem extends Product {
@@ -186,6 +195,7 @@ export interface CheckoutData {
   complement: string;
   landmark: string;
   city: string;
+  state?: string;
   paymentMethod: string;
   changeFor?: string;
   couponCode?: string;

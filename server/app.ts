@@ -20,6 +20,7 @@ import {
   createStoreBrandingService,
   type StoreBrandingServiceOptions,
 } from './services/storeBrandingService.ts';
+import { createStoreBuilderService } from './services/storeBuilderService.ts';
 import {
   createStoreOnboardingService,
   type StoreOnboardingServiceOptions,
@@ -79,6 +80,7 @@ export function createApiApp(options: CreateApiAppOptions = {}): ApiAppBundle {
 
   const defaultJsonParser = express.json({ limit: env.bodyLimit });
   const brandingAssetJsonParser = express.json({ limit: '4mb' });
+  const builderJsonParser = express.json({ limit: '1mb' });
   const defaultUrlEncodedParser = express.urlencoded({ extended: false, limit: env.bodyLimit });
 
   const apiMiddlewareStack = [corsMiddleware, defaultJsonParser, defaultUrlEncodedParser];
@@ -88,6 +90,9 @@ export function createApiApp(options: CreateApiAppOptions = {}): ApiAppBundle {
     (req, res, next) => {
       if (req.method === 'POST' && /^\/[^/]+\/branding\/assets\/?$/.test(req.path)) {
         return brandingAssetJsonParser(req, res, next);
+      }
+      if (/^\/[^/]+\/builder(\/.*)?$/.test(req.path)) {
+        return builderJsonParser(req, res, next);
       }
       return defaultJsonParser(req, res, next);
     },
@@ -113,6 +118,10 @@ export function createApiApp(options: CreateApiAppOptions = {}): ApiAppBundle {
     storageUploader: options.brandingOptions?.storageUploader,
     dnsTxtResolver: options.brandingOptions?.dnsTxtResolver,
   });
+  const storeBuilderService = createStoreBuilderService({
+    env,
+    db: options.db,
+  });
   const storeOnboardingService = createStoreOnboardingService({
     env,
     db: options.db,
@@ -131,6 +140,7 @@ export function createApiApp(options: CreateApiAppOptions = {}): ApiAppBundle {
     authorizationService,
     storeResolverService,
     storeBrandingService,
+    storeBuilderService,
   });
   const publicStoresRouter = createPublicStoresRouter({
     env,

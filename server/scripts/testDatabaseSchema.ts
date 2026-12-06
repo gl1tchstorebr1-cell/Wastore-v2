@@ -32,7 +32,8 @@ function run(): void {
   assert.ok(versions.includes('0008'), 'Migration 0008 deve existir');
   assert.ok(versions.includes('0009'), 'Migration 0009 deve existir');
   assert.ok(versions.includes('0010'), 'Migration 0010 deve existir');
-  checksPassed.push('migrations_0001_to_0010_discovered_and_non_destructive');
+  assert.ok(versions.includes('0011'), 'Migration 0011 deve existir');
+  checksPassed.push('migrations_0001_to_0011_discovered_and_non_destructive');
 
   const m0003 = migrations.find((m) => m.version === '0003')!;
   const m0004 = migrations.find((m) => m.version === '0004')!;
@@ -42,6 +43,7 @@ function run(): void {
   const m0008 = migrations.find((m) => m.version === '0008')!;
   const m0009 = migrations.find((m) => m.version === '0009')!;
   const m0010 = migrations.find((m) => m.version === '0010')!;
+  const m0011 = migrations.find((m) => m.version === '0011')!;
   const sql0003 = stripSqlComments(m0003.sql);
   const sql0004 = stripSqlComments(m0004.sql);
   const sql0005 = stripSqlComments(m0005.sql);
@@ -50,6 +52,7 @@ function run(): void {
   const sql0008 = stripSqlComments(m0008.sql);
   const sql0009 = stripSqlComments(m0009.sql);
   const sql0010 = stripSqlComments(m0010.sql);
+  const sql0011 = stripSqlComments(m0011.sql);
   assert.match(sql0005, /store_owner[\s\S]*store_admin[\s\S]*manager[\s\S]*attendant[\s\S]*cashier/i);
   assert.match(sql0005, /platform_owner[\s\S]*platform_support/i);
   assert.match(sql0006, /CREATE\s+OR\s+REPLACE\s+FUNCTION\s+public\.is_store_operational/i);
@@ -62,6 +65,16 @@ function run(): void {
   assert.match(sql0010, /CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s+public\.platform_settings/i);
   assert.match(sql0010, /CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s+public\.platform_audit_logs/i);
   assert.match(sql0010, /prevent_platform_audit_log_mutation/i);
+  assert.match(sql0011, /CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s+public\.store_builder_configs/i);
+  assert.match(sql0011, /CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s+public\.store_builder_versions/i);
+  assert.match(sql0011, /prevent_builder_store_id_change/i);
+  assert.match(sql0011, /REVOKE\s+ALL\s+ON\s+public\.store_builder_configs\s+FROM\s+anon/i);
+  assert.match(sql0011, /REVOKE\s+ALL\s+ON\s+public\.store_builder_versions\s+FROM\s+anon/i);
+  assert.match(sql0011, /ALTER\s+TABLE\s+public\.store_builder_configs\s+ENABLE\s+ROW\s+LEVEL\s+SECURITY/i);
+  assert.match(sql0011, /ALTER\s+TABLE\s+public\.store_builder_configs\s+FORCE\s+ROW\s+LEVEL\s+SECURITY/i);
+  assert.match(sql0011, /ALTER\s+TABLE\s+public\.store_builder_versions\s+ENABLE\s+ROW\s+LEVEL\s+SECURITY/i);
+  assert.match(sql0011, /ALTER\s+TABLE\s+public\.store_builder_versions\s+FORCE\s+ROW\s+LEVEL\s+SECURITY/i);
+  assert.match(sql0011, /Playfair Display[\s\S]*Space Grotesk[\s\S]*Cormorant Garamond/i);
 
   // 2. Verifica existência dos rollbacks reversíveis em supabase/rollbacks/
   const rollbacksDir = path.resolve(process.cwd(), 'supabase', 'rollbacks');
@@ -73,6 +86,7 @@ function run(): void {
   const rollback0008 = path.join(rollbacksDir, '0008_visual_identity_and_storage_rls.down.sql');
   const rollback0009 = path.join(rollbacksDir, '0009_security_hardening_grants.down.sql');
   const rollback0010 = path.join(rollbacksDir, '0010_super_admin_audit_and_platform_settings.down.sql');
+  const rollback0011 = path.join(rollbacksDir, '0011_visual_store_builder.down.sql');
   assert.ok(fs.existsSync(rollback0003), 'Rollback reversível da 0003 deve existir');
   assert.ok(fs.existsSync(rollback0004), 'Rollback reversível da 0004 deve existir');
   assert.ok(fs.existsSync(rollback0005), 'Rollback reversível da 0005 deve existir');
@@ -81,6 +95,7 @@ function run(): void {
   assert.ok(fs.existsSync(rollback0008), 'Rollback reversível da 0008 deve existir');
   assert.ok(fs.existsSync(rollback0009), 'Rollback reversível da 0009 deve existir');
   assert.ok(fs.existsSync(rollback0010), 'Rollback reversível da 0010 deve existir');
+  assert.ok(fs.existsSync(rollback0011), 'Rollback reversível da 0011 deve existir');
   checksPassed.push('reversible_rollback_scripts_present');
 
   // 3. Verifica presença de todas as tabelas exigidas + tabela global isolada
@@ -187,6 +202,7 @@ function run(): void {
           '0008_visual_identity_and_storage_rls.down.sql',
           '0009_security_hardening_grants.down.sql',
           '0010_super_admin_audit_and_platform_settings.down.sql',
+          '0011_visual_store_builder.down.sql',
         ],
       },
       null,
