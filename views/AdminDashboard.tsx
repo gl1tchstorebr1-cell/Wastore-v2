@@ -40,7 +40,7 @@ import {
   Flame,
   Boxes,
 } from 'lucide-react';
-import { useAppContext } from '../store';
+import { sanitizeStoreLogoUrl, useAppContext } from '../store';
 import { Order, OrderItem, OrderStatus } from '../types';
 import { useTheme } from '../src/contexts/ThemeContext';
 import { useStoreContext } from '../src/contexts/StoreContext';
@@ -352,7 +352,9 @@ export const AdminDashboard: React.FC = () => {
 
   const storeName = activeStore?.commercial_name || activeStore?.name || settings.name || 'Minha Loja';
   const storeSlug = activeStore?.slug || settings.subdomain || 'loja';
-  const storeLogoUrl = storeSettings?.logo_url || settings.logoUrl || '';
+  const storeLogoUrl = sanitizeStoreLogoUrl(
+    activeStore ? storeSettings?.logo_url : settings.logoUrl
+  );
 
   useEffect(() => {
     setLogoError(false);
@@ -942,12 +944,12 @@ export const AdminDashboard: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto relative z-10">
+        <div className="flex flex-col xs:flex-row flex-wrap items-stretch xs:items-center gap-2 w-full sm:w-auto relative z-10">
           <select
             aria-label="Filtrar dashboard por cliente"
             value={selectedCustomerFilter}
             onChange={(e) => setSelectedCustomerFilter(e.target.value)}
-            className="bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 hover:border-blue-500/50 rounded-xl px-3.5 py-2 text-xs text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-colors cursor-pointer max-w-[260px]"
+            className="w-full xs:w-auto xs:max-w-[260px] min-h-[42px] sm:min-h-[38px] bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 hover:border-blue-500/50 rounded-xl px-3.5 py-2 text-xs text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-colors cursor-pointer"
           >
             <option value="ALL">Visão Consolidada (Todos os Clientes)</option>
             {customersList.map((cust) => (
@@ -961,7 +963,7 @@ export const AdminDashboard: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate('/admin/editor')}
-            className="px-3.5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-xs text-white font-semibold transition-all active:scale-[0.98] cursor-pointer shadow-sm whitespace-nowrap shrink-0 inline-flex items-center gap-1.5"
+            className="min-h-[42px] sm:min-h-[38px] px-3.5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-xs text-white font-semibold transition-all active:scale-[0.98] cursor-pointer shadow-sm whitespace-nowrap shrink-0 inline-flex items-center justify-center gap-1.5"
           >
             <Palette className="w-3.5 h-3.5" />
             <span>Editor Visual</span>
@@ -1440,7 +1442,7 @@ export const AdminDashboard: React.FC = () => {
             </div>
 
             {/* 7-Day Mini KPI Strip */}
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 xs:grid-cols-3 gap-2">
               <div className="rounded-lg bg-gray-50 dark:bg-gray-900/70 border border-gray-200/80 dark:border-gray-700/70 px-3 py-2">
                 <span className="text-[10px] text-gray-500 dark:text-gray-400 block">Total 7d</span>
                 <span className="text-sm font-bold text-gray-900 dark:text-white font-mono tabular-nums">
@@ -1842,16 +1844,16 @@ export const AdminDashboard: React.FC = () => {
           </div>
 
           {/* Filters Toolbar */}
-          <div className="p-3 bg-gray-50/70 dark:bg-gray-900/40 border-b border-gray-200 dark:border-gray-700 flex flex-wrap items-center justify-between gap-3 text-xs">
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative">
-                <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-gray-400 dark:text-gray-500" />
+          <div className="p-3 bg-gray-50/70 dark:bg-gray-900/40 border-b border-gray-200 dark:border-gray-700 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+            <div className="flex flex-col xs:flex-row flex-wrap items-stretch xs:items-center gap-2 flex-1">
+              <div className="relative flex-1 sm:flex-none">
+                <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500" />
                 <input
                   type="text"
                   placeholder="Buscar cliente ou WhatsApp..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-8 pr-3 py-1.5 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg text-xs text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 w-48 sm:w-64"
+                  className="w-full sm:w-64 min-h-[42px] sm:min-h-[36px] pl-9 pr-3 py-1.5 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl text-sm sm:text-xs text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                 />
               </div>
 
@@ -1859,7 +1861,7 @@ export const AdminDashboard: React.FC = () => {
                 aria-label="Filtrar clientes por status"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value as 'All' | 'Completed' | 'Open')}
-                className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg px-3 py-1.5 text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 cursor-pointer"
+                className="min-h-[42px] sm:min-h-[36px] bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl px-3 py-1.5 text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 cursor-pointer"
               >
                 <option value="All">Status: Todos</option>
                 <option value="Completed">Com pedidos concluídos</option>
@@ -1871,7 +1873,7 @@ export const AdminDashboard: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setSortAsc(!sortAsc)}
-                className="flex items-center gap-1.5 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 px-3 py-1.5 rounded-lg text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer"
+                className="w-full sm:w-auto min-h-[42px] sm:min-h-[36px] flex items-center justify-center gap-1.5 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 px-3 py-1.5 rounded-xl text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer"
               >
                 <ArrowUpDown className="w-3.5 h-3.5" /> Ordenar {sortAsc ? 'A-Z' : 'Z-A'}
               </button>
@@ -1908,81 +1910,133 @@ export const AdminDashboard: React.FC = () => {
               )}
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-gray-50/90 dark:bg-gray-900/60 border-b border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 font-medium">
-                  <tr>
-                    <th className="p-3.5">Cliente</th>
-                    <th className="p-3.5">Pedidos</th>
-                    {tableCategories.map((cat) => (
-                      <th key={cat} className="p-3.5 whitespace-nowrap">
-                        {cat}
-                      </th>
-                    ))}
-                    <th className="p-3.5 whitespace-nowrap">Em Andamento</th>
-                    <th className="p-3.5 whitespace-nowrap">Total Gasto</th>
-                    <th className="p-3.5 text-right">Ação</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-200/80 dark:divide-gray-700/80">
-                  {filteredCustomers.map((cust) => (
-                    <tr
-                      key={cust.key}
-                      onClick={() => setSelectedCustomerFilter(cust.key)}
-                      className="hover:bg-gray-50/90 dark:hover:bg-gray-800/50 transition-colors group cursor-pointer"
-                      title="Clique para filtrar o dashboard pelos pedidos deste cliente"
-                    >
-                      <td className="p-3.5">
-                        <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 rounded-full bg-blue-50 dark:bg-blue-500/15 border border-blue-200 dark:border-blue-500/30 text-blue-700 dark:text-blue-300 font-bold text-[11px] flex items-center justify-center shrink-0">
-                            {getInitials(cust.name)}
+            <>
+              {/* MOBILE (< md): Cards de clientes */}
+              <div className="md:hidden divide-y divide-gray-200/80 dark:divide-gray-700/80">
+                {filteredCustomers.map((cust) => (
+                  <button
+                    key={cust.key}
+                    type="button"
+                    onClick={() => setSelectedCustomerFilter(cust.key)}
+                    className="w-full text-left p-4 hover:bg-gray-50/90 dark:hover:bg-gray-800/50 transition-colors space-y-2.5"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-9 h-9 rounded-full bg-blue-50 dark:bg-blue-500/15 border border-blue-200 dark:border-blue-500/30 text-blue-700 dark:text-blue-300 font-bold text-xs flex items-center justify-center shrink-0">
+                          {getInitials(cust.name)}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="font-semibold text-sm text-gray-900 dark:text-white truncate">
+                            {cust.name}
                           </div>
-                          <div className="min-w-0">
-                            <div className="font-semibold text-gray-900 dark:text-white group-hover:text-blue-700 dark:group-hover:text-blue-400 transition-colors truncate max-w-[180px]">
-                              {cust.name}
-                            </div>
-                            <div className="text-[11px] text-gray-500 dark:text-gray-400 font-mono tabular-nums">
-                              {cust.phone || 'Sem WhatsApp'}
-                            </div>
+                          <div className="text-[11px] text-gray-500 dark:text-gray-400 font-mono truncate">
+                            {cust.phone || 'Sem WhatsApp'}
                           </div>
                         </div>
-                      </td>
-                      <td className="p-3.5">
-                        <span className="px-2 py-0.5 rounded-md border border-gray-200 dark:border-gray-700 bg-gray-100/80 dark:bg-gray-800 text-gray-700 dark:text-gray-300 font-mono text-[11px] tabular-nums">
+                      </div>
+                      <ChevronRight className="w-4 h-4 text-gray-400 shrink-0" />
+                    </div>
+                    <div className="grid grid-cols-3 gap-2 pt-1 text-[11px]">
+                      <div className="rounded-lg bg-gray-50 dark:bg-gray-900/70 px-2.5 py-1.5">
+                        <span className="text-gray-500 block">Pedidos</span>
+                        <span className="font-bold text-gray-900 dark:text-white font-mono tabular-nums">
                           {cust.ordersCount}
                         </span>
-                      </td>
+                      </div>
+                      <div className="rounded-lg bg-gray-50 dark:bg-gray-900/70 px-2.5 py-1.5">
+                        <span className="text-gray-500 block">Aberto</span>
+                        <span className="font-semibold text-indigo-600 dark:text-indigo-400 font-mono tabular-nums">
+                          {formatCurrency(cust.openValue)}
+                        </span>
+                      </div>
+                      <div className="rounded-lg bg-blue-50/80 dark:bg-blue-500/15 px-2.5 py-1.5">
+                        <span className="text-blue-700/80 dark:text-blue-300 block">Total</span>
+                        <span className="font-bold text-blue-700 dark:text-blue-300 font-mono tabular-nums">
+                          {formatCurrency(cust.totalSpent)}
+                        </span>
+                      </div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+
+              {/* TABLET & DESKTOP (md+): Tabela completa com rolagem interna */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-gray-50/90 dark:bg-gray-900/60 border-b border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 font-medium">
+                    <tr>
+                      <th className="p-3.5">Cliente</th>
+                      <th className="p-3.5">Pedidos</th>
                       {tableCategories.map((cat) => (
-                        <td
-                          key={`${cust.key}-${cat}`}
-                          className="p-3.5 font-mono tabular-nums text-gray-600 dark:text-gray-300 whitespace-nowrap"
-                        >
-                          {formatCurrency(cust.byCategory[cat] || 0)}
-                        </td>
+                        <th key={cat} className="p-3.5 whitespace-nowrap">
+                          {cat}
+                        </th>
                       ))}
-                      <td className="p-3.5 text-indigo-600 dark:text-indigo-400 font-semibold font-mono tabular-nums whitespace-nowrap">
-                        {formatCurrency(cust.openValue)}
-                      </td>
-                      <td className="p-3.5 text-blue-700 dark:text-blue-400 font-bold font-mono tabular-nums whitespace-nowrap">
-                        {formatCurrency(cust.totalSpent)}
-                      </td>
-                      <td className="p-3.5 text-right">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setSelectedCustomerFilter(cust.key);
-                          }}
-                          className="text-blue-700 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 px-2.5 py-1 rounded-md bg-blue-50 dark:bg-blue-500/15 border border-blue-200 dark:border-blue-500/30 text-[11px] font-medium cursor-pointer whitespace-nowrap"
-                        >
-                          Ver Gasto
-                        </button>
-                      </td>
+                      <th className="p-3.5 whitespace-nowrap">Em Andamento</th>
+                      <th className="p-3.5 whitespace-nowrap">Total Gasto</th>
+                      <th className="p-3.5 text-right">Ação</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-gray-200/80 dark:divide-gray-700/80">
+                    {filteredCustomers.map((cust) => (
+                      <tr
+                        key={cust.key}
+                        onClick={() => setSelectedCustomerFilter(cust.key)}
+                        className="hover:bg-gray-50/90 dark:hover:bg-gray-800/50 transition-colors group cursor-pointer"
+                        title="Clique para filtrar o dashboard pelos pedidos deste cliente"
+                      >
+                        <td className="p-3.5">
+                          <div className="flex items-center gap-3">
+                            <div className="w-8 h-8 rounded-full bg-blue-50 dark:bg-blue-500/15 border border-blue-200 dark:border-blue-500/30 text-blue-700 dark:text-blue-300 font-bold text-[11px] flex items-center justify-center shrink-0">
+                              {getInitials(cust.name)}
+                            </div>
+                            <div className="min-w-0">
+                              <div className="font-semibold text-gray-900 dark:text-white group-hover:text-blue-700 dark:group-hover:text-blue-400 transition-colors truncate max-w-[180px]">
+                                {cust.name}
+                              </div>
+                              <div className="text-[11px] text-gray-500 dark:text-gray-400 font-mono tabular-nums">
+                                {cust.phone || 'Sem WhatsApp'}
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="p-3.5">
+                          <span className="px-2 py-0.5 rounded-md border border-gray-200 dark:border-gray-700 bg-gray-100/80 dark:bg-gray-800 text-gray-700 dark:text-gray-300 font-mono text-[11px] tabular-nums">
+                            {cust.ordersCount}
+                          </span>
+                        </td>
+                        {tableCategories.map((cat) => (
+                          <td
+                            key={`${cust.key}-${cat}`}
+                            className="p-3.5 font-mono tabular-nums text-gray-600 dark:text-gray-300 whitespace-nowrap"
+                          >
+                            {formatCurrency(cust.byCategory[cat] || 0)}
+                          </td>
+                        ))}
+                        <td className="p-3.5 text-indigo-600 dark:text-indigo-400 font-semibold font-mono tabular-nums whitespace-nowrap">
+                          {formatCurrency(cust.openValue)}
+                        </td>
+                        <td className="p-3.5 text-blue-700 dark:text-blue-400 font-bold font-mono tabular-nums whitespace-nowrap">
+                          {formatCurrency(cust.totalSpent)}
+                        </td>
+                        <td className="p-3.5 text-right">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedCustomerFilter(cust.key);
+                            }}
+                            className="text-blue-700 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 px-2.5 py-1 rounded-md bg-blue-50 dark:bg-blue-500/15 border border-blue-200 dark:border-blue-500/30 text-[11px] font-medium cursor-pointer whitespace-nowrap"
+                          >
+                            Ver Gasto
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
 
           {/* Footer */}

@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useMemo, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
   ArrowLeft,
@@ -8,12 +8,20 @@ import {
   Store,
   UserPlus,
 } from 'lucide-react';
-import type { StoreOnboardingInput, StoreOnboardingResult } from '@shared';
+import type { PlanCode, StoreOnboardingInput, StoreOnboardingResult } from '@shared';
 import { Button, Card, Field, Input } from '../components/admin/AdminUI';
 import { StoreOnboardingForm } from '../components/onboarding/StoreOnboardingForm';
 import { useAuth } from '../src/contexts/AuthContext';
 import { useStoreContext } from '../src/contexts/StoreContext';
 import { frontendOnboardingService } from '../src/services/onboarding/onboardingService';
+
+const VALID_PLAN_CODES: readonly PlanCode[] = ['free', 'starter', 'pro', 'enterprise'];
+const PLAN_LABELS: Record<PlanCode, string> = {
+  free: 'Gratuito (R$ 0/mês)',
+  starter: 'Starter (14 dias de avaliação)',
+  pro: 'Pro (14 dias de avaliação)',
+  enterprise: 'Enterprise (implantação assistida)',
+};
 
 /**
  * MODELO 2 — CADASTRO AUTOMÁTICO (Self-Service).
@@ -21,6 +29,13 @@ import { frontendOnboardingService } from '../src/services/onboarding/onboarding
  */
 export const StoreSignup: React.FC = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const requestedPlanCode = useMemo<PlanCode | null>(() => {
+    const raw = searchParams.get('plano')?.trim().toLowerCase();
+    if (!raw) return null;
+    return (VALID_PLAN_CODES as readonly string[]).includes(raw) ? (raw as PlanCode) : null;
+  }, [searchParams]);
+  const initialPlanCode: PlanCode = requestedPlanCode ?? 'starter';
   const {
     authMode,
     accessContext,
@@ -88,20 +103,31 @@ export const StoreSignup: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] py-8 px-4">
-      <div className="max-w-3xl mx-auto space-y-6">
-        <div className="flex items-center justify-between">
+    <div className="min-h-screen bg-[#F8FAFC] py-5 sm:py-8 px-3 sm:px-4">
+      <div className="max-w-3xl mx-auto space-y-5 sm:space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
-            onClick={() => navigate('/admin/login')}
+            onClick={() => navigate('/')}
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-500 hover:text-gray-900 transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
-            Voltar ao login
+            Voltar à página inicial
           </button>
-          <span className="text-xs font-semibold text-blue-700 bg-blue-50 px-2.5 py-1 rounded-md">
-            Cadastro Automático de Estabelecimento
-          </span>
+          <div className="flex items-center gap-4 text-xs">
+            <Link
+              to="/admin/login"
+              className="font-semibold text-gray-600 hover:text-blue-700 transition-colors"
+            >
+              Já tenho conta
+            </Link>
+            <Link
+              to="/suporte"
+              className="font-semibold text-gray-500 hover:text-gray-900 transition-colors"
+            >
+              Suporte
+            </Link>
+          </div>
         </div>
 
         <div className="text-center space-y-1.5">
@@ -113,12 +139,17 @@ export const StoreSignup: React.FC = () => {
             Crie sua conta e configure sua loja em poucos minutos. O servidor valida o slug, cria as
             configurações iniciais e vincula você como proprietário com total isolamento de dados.
           </p>
+          {requestedPlanCode && (
+            <p className="pt-2 text-xs font-medium text-blue-700">
+              Plano selecionado: <strong>{PLAN_LABELS[requestedPlanCode]}</strong> — você pode confirmar ou alterar na etapa 2.
+            </p>
+          )}
         </div>
 
         {/* Stepper visual */}
-        <div className="grid grid-cols-2 gap-3 max-w-md mx-auto">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 max-w-md mx-auto">
           <div
-            className={`rounded-xl border px-3.5 py-2.5 text-xs font-semibold flex items-center gap-2 ${
+            className={`rounded-xl border px-2.5 sm:px-3.5 py-2.5 text-xs font-semibold flex items-center gap-1.5 sm:gap-2 ${
               isSignedInSupabase
                 ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
                 : 'border-blue-300 bg-blue-50 text-blue-800'
@@ -129,10 +160,10 @@ export const StoreSignup: React.FC = () => {
             ) : (
               <UserPlus className="w-4 h-4 text-blue-600 shrink-0" />
             )}
-            <span>1. Sua conta</span>
+            <span className="truncate">1. Sua conta</span>
           </div>
           <div
-            className={`rounded-xl border px-3.5 py-2.5 text-xs font-semibold flex items-center gap-2 ${
+            className={`rounded-xl border px-2.5 sm:px-3.5 py-2.5 text-xs font-semibold flex items-center gap-1.5 sm:gap-2 ${
               createdResult
                 ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
                 : isSignedInSupabase
@@ -145,7 +176,7 @@ export const StoreSignup: React.FC = () => {
             ) : (
               <Store className="w-4 h-4 shrink-0" />
             )}
-            <span>2. Dados da loja</span>
+            <span className="truncate">2. Dados da loja</span>
           </div>
         </div>
 
@@ -173,7 +204,7 @@ export const StoreSignup: React.FC = () => {
             </div>
           </Card>
         ) : !isSignedInSupabase ? (
-          <Card className="p-6 sm:p-8 max-w-lg mx-auto space-y-5">
+          <Card className="p-4 sm:p-8 max-w-lg mx-auto space-y-5">
             {!isSupabaseAuthAvailable && (
               <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 flex items-start gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -188,7 +219,7 @@ export const StoreSignup: React.FC = () => {
                   setAccountTab('signup');
                   setAuthError(null);
                 }}
-                className={`py-2 rounded-lg text-xs font-semibold transition-colors ${
+                className={`min-h-[42px] py-2 rounded-lg text-xs font-semibold transition-colors ${
                   accountTab === 'signup'
                     ? 'bg-white text-gray-900 shadow-sm'
                     : 'text-gray-500 hover:text-gray-800'
@@ -202,7 +233,7 @@ export const StoreSignup: React.FC = () => {
                   setAccountTab('signin');
                   setAuthError(null);
                 }}
-                className={`py-2 rounded-lg text-xs font-semibold transition-colors ${
+                className={`min-h-[42px] py-2 rounded-lg text-xs font-semibold transition-colors ${
                   accountTab === 'signin'
                     ? 'bg-white text-gray-900 shadow-sm'
                     : 'text-gray-500 hover:text-gray-800'
@@ -283,7 +314,7 @@ export const StoreSignup: React.FC = () => {
             </form>
           </Card>
         ) : (
-          <Card className="p-6 sm:p-8 space-y-5">
+          <Card className="p-4 sm:p-8 space-y-5">
             <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs text-emerald-800 flex items-center justify-between flex-wrap gap-2">
               <span>
                 Autenticado como <strong>{user?.fullName || user?.email}</strong> ({user?.email}).
@@ -296,10 +327,31 @@ export const StoreSignup: React.FC = () => {
               defaultEmail={user?.email || ''}
               defaultResponsibleName={user?.fullName || fullName}
               defaultPhone={user?.phone || phone}
+              defaultPlanCode={initialPlanCode}
               onSubmit={handleCreateStore}
             />
           </Card>
         )}
+
+        <footer className="pt-2 text-center text-xs text-gray-500 space-y-1.5">
+          <p>
+            Ao prosseguir com o cadastro, você concorda com os{' '}
+            <Link to="/termos" className="font-semibold text-gray-700 hover:text-blue-700 underline underline-offset-2">
+              Termos de Uso
+            </Link>{' '}
+            e a{' '}
+            <Link to="/privacidade" className="font-semibold text-gray-700 hover:text-blue-700 underline underline-offset-2">
+              Política de Privacidade (LGPD)
+            </Link>
+            .
+          </p>
+          <p className="text-[11px] text-gray-400">
+            Dúvidas no cadastro?{' '}
+            <Link to="/suporte" className="font-medium text-gray-600 hover:text-blue-700">
+              Acesse a Central de Suporte
+            </Link>
+          </p>
+        </footer>
       </div>
     </div>
   );

@@ -19,19 +19,25 @@ interface PageHeaderProps {
 }
 
 export const PageHeader: React.FC<PageHeaderProps> = ({ title, description, actions, icon }) => (
-  <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
-    <div className="flex items-center gap-3 min-w-0">
+  <header className="flex flex-col md:flex-row md:items-center md:justify-between gap-3.5 sm:gap-4 mb-5 sm:mb-7">
+    <div className="flex items-start sm:items-center gap-3 min-w-0">
       {icon && (
         <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center shrink-0">
           {icon}
         </div>
       )}
       <div className="min-w-0">
-        <h1 className="text-2xl font-bold text-gray-900 tracking-tight truncate">{title}</h1>
-        {description && <p className="text-sm text-gray-500 mt-0.5 truncate">{description}</p>}
+        <h1 className="zs-title-page font-bold text-gray-900 break-words">{title}</h1>
+        {description && (
+          <p className="text-xs sm:text-sm text-gray-500 mt-0.5 leading-relaxed">{description}</p>
+        )}
       </div>
     </div>
-    {actions && <div className="flex items-center gap-2 shrink-0">{actions}</div>}
+    {actions && (
+      <div className="flex flex-wrap items-center gap-2 shrink-0 w-full md:w-auto [&>*]:max-w-full">
+        {actions}
+      </div>
+    )}
   </header>
 );
 
@@ -51,8 +57,8 @@ const variantStyles: Record<ButtonVariant, string> = {
 };
 
 const sizeStyles: Record<ButtonSize, string> = {
-  sm: 'px-3 py-1.5 text-xs',
-  md: 'px-4 py-2.5 text-sm',
+  sm: 'min-h-[40px] sm:min-h-[34px] px-3 py-1.5 text-xs',
+  md: 'min-h-[44px] sm:min-h-[40px] px-4 py-2.5 text-sm',
 };
 
 export const Button: React.FC<ButtonProps> = ({
@@ -63,7 +69,7 @@ export const Button: React.FC<ButtonProps> = ({
   ...props
 }) => (
   <button
-    className={`inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-all active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none ${variantStyles[variant]} ${sizeStyles[size]} ${className}`}
+    className={`inline-flex items-center justify-center gap-2 rounded-xl font-semibold whitespace-nowrap transition-all active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 ${variantStyles[variant]} ${sizeStyles[size]} ${className}`}
     {...props}
   >
     {children}
@@ -74,7 +80,12 @@ interface IconButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> 
   tone?: 'neutral' | 'danger' | 'primary';
 }
 
-export const IconButton: React.FC<IconButtonProps> = ({ tone = 'neutral', className = '', children, ...props }) => {
+export const IconButton: React.FC<IconButtonProps> = ({
+  tone = 'neutral',
+  className = '',
+  children,
+  ...props
+}) => {
   const tones = {
     neutral: 'text-gray-500 hover:text-gray-900 hover:bg-gray-100',
     danger: 'text-gray-500 hover:text-red-600 hover:bg-red-50',
@@ -82,7 +93,8 @@ export const IconButton: React.FC<IconButtonProps> = ({ tone = 'neutral', classN
   };
   return (
     <button
-      className={`w-9 h-9 inline-flex items-center justify-center rounded-lg transition-colors ${tones[tone]} ${className}`}
+      type={props.type ?? 'button'}
+      className={`w-11 h-11 sm:w-9 sm:h-9 inline-flex items-center justify-center rounded-xl sm:rounded-lg transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 ${tones[tone]} ${className}`}
       {...props}
     >
       {children}
@@ -105,39 +117,60 @@ export const Badge: React.FC<BadgeProps> = ({ children, tone = 'neutral', classN
     info: 'bg-blue-50 text-blue-700',
   };
   return (
-    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${tones[tone]} ${className}`}>
+    <span
+      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap ${tones[tone]} ${className}`}
+    >
       {children}
     </span>
   );
 };
 
-export const Input: React.FC<React.InputHTMLAttributes<HTMLInputElement>> = ({ className = '', ...props }) => (
+export const Input: React.FC<React.InputHTMLAttributes<HTMLInputElement>> = ({
+  className = '',
+  ...props
+}) => (
   <input
-    className={`w-full bg-white border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all ${className}`}
+    className={`w-full min-h-[44px] sm:min-h-[40px] bg-white border border-gray-200 rounded-xl sm:rounded-lg px-3.5 py-2.5 text-base sm:text-sm text-gray-900 placeholder:text-gray-400 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all ${className}`}
     {...props}
   />
 );
 
-export const Textarea: React.FC<React.TextareaHTMLAttributes<HTMLTextAreaElement>> = ({ className = '', ...props }) => (
+export const Textarea: React.FC<React.TextareaHTMLAttributes<HTMLTextAreaElement>> = ({
+  className = '',
+  ...props
+}) => (
   <textarea
-    className={`w-full bg-white border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all resize-none ${className}`}
+    className={`w-full bg-white border border-gray-200 rounded-xl sm:rounded-lg px-3.5 py-2.5 text-base sm:text-sm text-gray-900 placeholder:text-gray-400 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all resize-none ${className}`}
     {...props}
   />
 );
 
-export const Select: React.FC<React.SelectHTMLAttributes<HTMLSelectElement>> = ({ className = '', children, ...props }) => (
+export const Select: React.FC<React.SelectHTMLAttributes<HTMLSelectElement>> = ({
+  className = '',
+  children,
+  ...props
+}) => (
   <select
-    className={`w-full bg-white border border-gray-200 rounded-lg px-3.5 py-2.5 text-sm text-gray-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all cursor-pointer ${className}`}
+    className={`w-full min-h-[44px] sm:min-h-[40px] bg-white border border-gray-200 rounded-xl sm:rounded-lg px-3.5 py-2.5 text-base sm:text-sm text-gray-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all cursor-pointer ${className}`}
     {...props}
   >
     {children}
   </select>
 );
 
-export const Field: React.FC<{ label: string; hint?: string; children: React.ReactNode }> = ({ label, hint, children }) => (
-  <div className="space-y-1.5">
+export const Field: React.FC<{ label: string; hint?: string; error?: string; children: React.ReactNode }> = ({
+  label,
+  hint,
+  error,
+  children,
+}) => (
+  <div className="space-y-1.5 min-w-0">
     <label className="block text-xs font-semibold text-gray-700">{label}</label>
     {children}
-    {hint && <p className="text-xs text-gray-400">{hint}</p>}
+    {error ? (
+      <p className="text-xs font-medium text-red-600">{error}</p>
+    ) : (
+      hint && <p className="text-xs text-gray-400 leading-relaxed">{hint}</p>
+    )}
   </div>
 );

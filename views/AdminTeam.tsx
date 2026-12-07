@@ -11,7 +11,8 @@ import {
 import type { StoreMemberRole, StoreMemberWithProfile } from '@shared';
 import { useAuth } from '../src/contexts/AuthContext';
 import { frontendAuthorizationService } from '../src/services/auth/authorizationService';
-import { Button, Card, Field, Input } from '../components/admin/AdminUI';
+import { Button, Card, Field, Input, PageHeader, Select, IconButton } from '../components/admin/AdminUI';
+import { ResponsiveModal } from '../components/ui/ResponsiveModal';
 
 export const AdminTeam: React.FC = () => {
   const {
@@ -34,6 +35,7 @@ export const AdminTeam: React.FC = () => {
   const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; text: string } | null>(
     null
   );
+  const [removeTarget, setRemoveTarget] = useState<StoreMemberWithProfile | null>(null);
 
   const canManageTeam = hasPermission('team:manage');
   const manageableRoles = frontendAuthorizationService.getManageableRoles(
@@ -142,12 +144,12 @@ export const AdminTeam: React.FC = () => {
 
   if (authMode === 'legacy') {
     return (
-      <div className="p-6 max-w-4xl mx-auto">
-        <Card className="p-6">
+      <div className="p-4 sm:p-6 lg:p-8 max-w-4xl mx-auto">
+        <Card className="p-5 sm:p-6">
           <div className="flex items-start gap-3">
             <Shield className="w-6 h-6 text-amber-600 shrink-0 mt-0.5" />
             <div>
-              <h2 className="text-lg font-bold text-gray-900">
+              <h2 className="text-base sm:text-lg font-bold text-gray-900">
                 Gestão de Equipe requer autenticação Supabase Auth
               </h2>
               <p className="text-sm text-gray-600 mt-1">
@@ -163,20 +165,49 @@ export const AdminTeam: React.FC = () => {
   }
 
   return (
-    <div className="p-6 max-w-5xl mx-auto space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
-            <Users className="w-6 h-6 text-blue-600" />
-            Equipe e Acessos
-          </h1>
-          <p className="text-sm text-gray-500 mt-1">
-            {activeMembership
-              ? `Estabelecimento ativo: ${activeMembership.storeName} (${frontendAuthorizationService.getRoleLabel(activeMembership.role)})`
-              : 'Crie ou selecione um estabelecimento para gerenciar acessos.'}
+    <div className="p-4 sm:p-6 lg:p-8 max-w-5xl mx-auto space-y-5 sm:space-y-6">
+      <ResponsiveModal
+        open={Boolean(removeTarget)}
+        onClose={() => setRemoveTarget(null)}
+        title="Remover membro da equipe?"
+        size="sm"
+        footer={
+          removeTarget && (
+            <div className="flex flex-col-reverse sm:flex-row justify-end gap-2">
+              <Button variant="secondary" onClick={() => setRemoveTarget(null)}>
+                Cancelar
+              </Button>
+              <Button
+                variant="danger"
+                onClick={() => {
+                  const id = removeTarget.id;
+                  setRemoveTarget(null);
+                  void handleRemoveMember(id);
+                }}
+              >
+                Remover acesso
+              </Button>
+            </div>
+          )
+        }
+      >
+        {removeTarget && (
+          <p className="text-sm text-gray-600">
+            Deseja remover <span className="font-semibold text-gray-900">{removeTarget.full_name}</span> deste
+            estabelecimento?
           </p>
-        </div>
-      </div>
+        )}
+      </ResponsiveModal>
+
+      <PageHeader
+        title="Equipe e Acessos"
+        description={
+          activeMembership
+            ? `Estabelecimento ativo: ${activeMembership.storeName} (${frontendAuthorizationService.getRoleLabel(activeMembership.role)})`
+            : 'Crie ou selecione um estabelecimento para gerenciar acessos.'
+        }
+        icon={<Users className="w-5 h-5" />}
+      />
 
       {feedback && (
         <div
@@ -196,7 +227,7 @@ export const AdminTeam: React.FC = () => {
       )}
 
       {activeStoreId && canManageTeam && manageableRoles.length > 0 && (
-        <Card className="p-6">
+        <Card className="p-4 sm:p-6">
           <h2 className="text-base font-bold text-gray-900 mb-4 flex items-center gap-2">
             <UserPlus className="w-4 h-4 text-blue-600" />
             Associar usuário ao estabelecimento
@@ -215,17 +246,16 @@ export const AdminTeam: React.FC = () => {
             </div>
             <div className="md:col-span-3">
               <Field label="Papel no estabelecimento">
-                <select
+                <Select
                   value={inviteRole}
                   onChange={(e) => setInviteRole(e.target.value as StoreMemberRole)}
-                  className="w-full h-10 px-3 rounded-lg border border-gray-200 bg-white text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
                 >
                   {manageableRoles.map((r) => (
                     <option key={r} value={r}>
                       {frontendAuthorizationService.getRoleLabel(r)}
                     </option>
                   ))}
-                </select>
+                </Select>
               </Field>
             </div>
             <div className="md:col-span-3">
@@ -238,7 +268,7 @@ export const AdminTeam: React.FC = () => {
       )}
 
       {activeStoreId && (
-        <Card className="p-6">
+        <Card className="p-4 sm:p-6">
           <h2 className="text-base font-bold text-gray-900 mb-4">Membros associados</h2>
           {loading ? (
             <p className="text-sm text-gray-500">Carregando membros...</p>
@@ -268,36 +298,35 @@ export const AdminTeam: React.FC = () => {
                         {member.email || member.user_id} · Status: {member.status}
                       </p>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 shrink-0">
                       {canModifyRow ? (
-                        <select
+                        <Select
                           value={member.role}
                           onChange={(e) =>
                             void handleRoleChange(member.id, e.target.value as StoreMemberRole)
                           }
-                          className="h-9 px-2.5 rounded-lg border border-gray-200 bg-white text-xs font-medium text-gray-800"
+                          className="w-auto min-w-[140px]"
                         >
                           {manageableRoles.map((r) => (
                             <option key={r} value={r}>
                               {frontendAuthorizationService.getRoleLabel(r)}
                             </option>
                           ))}
-                        </select>
+                        </Select>
                       ) : (
-                        <span className="px-2.5 py-1 rounded-md bg-gray-100 text-xs font-semibold text-gray-700">
+                        <span className="px-2.5 py-1.5 rounded-lg bg-gray-100 text-xs font-semibold text-gray-700">
                           {frontendAuthorizationService.getRoleLabel(member.role)}
                         </span>
                       )}
 
                       {canModifyRow && (
-                        <button
-                          type="button"
-                          onClick={() => void handleRemoveMember(member.id)}
+                        <IconButton
+                          tone="danger"
+                          onClick={() => setRemoveTarget(member)}
                           title="Remover associação"
-                          className="p-2 rounded-lg text-red-600 hover:bg-red-50 transition-colors"
                         >
                           <Trash2 className="w-4 h-4" />
-                        </button>
+                        </IconButton>
                       )}
                     </div>
                   </div>
@@ -308,7 +337,7 @@ export const AdminTeam: React.FC = () => {
         </Card>
       )}
 
-      <Card className="p-6">
+      <Card className="p-4 sm:p-6">
         <h2 className="text-base font-bold text-gray-900 mb-4 flex items-center gap-2">
           <Store className="w-4 h-4 text-blue-600" />
           Criar novo estabelecimento

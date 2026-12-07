@@ -128,7 +128,7 @@ export const SuperAdminSettings: React.FC = () => {
         </div>
       )}
 
-      <Card className="p-6">
+      <Card className="p-4 sm:p-6">
         <form onSubmit={handleSubmit} className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Field label="Nome da plataforma *">
@@ -258,7 +258,7 @@ export const SuperAdminSettings: React.FC = () => {
             <p className="text-xs text-gray-400">
               {record ? `Última atualização: ${formatDateTimeBr(record.updated_at)}` : ''}
             </p>
-            <Button type="submit" disabled={saving || loading}>
+            <Button type="submit" disabled={saving || loading} className="w-full sm:w-auto">
               <Save className="w-4 h-4" />
               {saving ? 'Salvando...' : 'Salvar configurações globais'}
             </Button>

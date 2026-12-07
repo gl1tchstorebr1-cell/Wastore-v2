@@ -1,91 +1,89 @@
-
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Star, Check, ArrowUpRight, ShieldCheck } from 'lucide-react';
+import { Card, PageHeader, Badge, Button } from '../components/admin/AdminUI';
 
 export const AdminPlan: React.FC = () => {
   const navigate = useNavigate();
 
   const funcionalidades = [
-    { label: 'Limite de produtos:', value: '999' },
-    { label: 'Pedidos ilimitados:', value: 'Sim' },
-    { label: 'Categorias ilimitadas:', value: 'Sim' },
-    { label: 'Marketplace:', value: 'Sim' },
-    { label: 'Variação de produtos:', value: 'Sim' },
-    { label: 'Banners:', value: 'Sim' },
+    { label: 'Limite de produtos', value: '999' },
+    { label: 'Pedidos ilimitados', value: 'Incluso' },
+    { label: 'Categorias ilimitadas', value: 'Incluso' },
+    { label: 'Editor visual e templates', value: 'Incluso' },
+    { label: 'Variação e cores de produtos', value: 'Incluso' },
+    { label: 'Banners e cupons', value: 'Incluso' },
   ];
 
   return (
-    <div className="p-8 max-w-5xl mx-auto animate-in fade-in slide-in-from-bottom-4 duration-500">
-      {/* Page Header */}
-      <header className="flex items-center justify-between mb-8">
-        <div className="flex items-center gap-4">
-          <div className="w-12 h-12 bg-blue-700 rounded-xl flex items-center justify-center text-white text-2xl shadow-lg">
-             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+    <div className="p-4 sm:p-6 lg:p-8 max-w-4xl mx-auto animate-in fade-in duration-300">
+      <PageHeader
+        title="Meu plano"
+        description="Acompanhe o status da sua assinatura e os recursos liberados na loja."
+        icon={<Star className="w-5 h-5" />}
+        actions={
+          <Button onClick={() => navigate('/suporte#contato')} className="w-full sm:w-auto">
+            Fazer upgrade <ArrowUpRight className="w-4 h-4" />
+          </Button>
+        }
+      />
+
+      <Card className="overflow-hidden mb-6">
+        <div className="bg-blue-700 px-5 py-5 sm:px-6 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-blue-100">Assinatura vigente</p>
+            <h2 className="text-white font-bold text-lg sm:text-xl mt-0.5">Plano Profissional</h2>
           </div>
-          <h1 className="text-2xl font-bold text-gray-800 tracking-tight">Meu plano</h1>
-        </div>
-        <div className="flex items-center gap-2 text-[10px] text-gray-400 font-bold uppercase tracking-widest">
-           <span className="cursor-pointer hover:text-blue-700" onClick={() => navigate('/admin')}>🏠</span>
-           <span>/</span>
-           <span className="text-gray-600">Meu plano</span>
-        </div>
-      </header>
-
-      {/* Plan Card */}
-      <div className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden mb-12">
-        <div className="bg-blue-700 p-6 flex items-center justify-between">
-           <h2 className="text-white font-black text-lg uppercase tracking-wider">Plano atual</h2>
-           <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/15 text-white text-xs font-semibold">
+            <ShieldCheck className="w-4 h-4" /> Ativo
+          </span>
         </div>
 
-        <div className="p-8 space-y-12">
-           {/* Situacao Section */}
-           <section>
-              <div className="flex items-center gap-3 mb-6 border-b pb-4">
-                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1d4ed8" strokeWidth="2.5"><line x1="21" x2="3" y1="6" y2="6"/><line x1="21" x2="3" y1="12" y2="12"/><line x1="21" x2="3" y1="18" y2="18"/></svg>
-                 <h3 className="font-black text-sm text-gray-800 uppercase tracking-widest">Situação:</h3>
+        <div className="p-4 sm:p-6 space-y-6">
+          <section>
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-3">Situação</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="p-3.5 rounded-xl bg-gray-50 border border-gray-100 flex items-center justify-between gap-2">
+                <span className="text-sm font-medium text-gray-600">Status</span>
+                <Badge tone="success">Ativo</Badge>
               </div>
-              <div className="space-y-4 px-4">
-                 <div className="flex justify-between items-center py-2 border-b border-gray-50">
-                    <span className="text-sm font-bold text-gray-400 uppercase tracking-wide">Status:</span>
-                    <span className="bg-green-500 text-white text-[10px] font-black uppercase px-4 py-1.5 rounded-full shadow-sm shadow-green-100">Ativo</span>
-                 </div>
-                 <div className="flex justify-between items-center py-2 border-b border-gray-50">
-                    <span className="text-sm font-bold text-gray-400 uppercase tracking-wide">Expiração:</span>
-                    <span className="text-gray-600 font-bold text-sm uppercase">30 dias</span>
-                 </div>
+              <div className="p-3.5 rounded-xl bg-gray-50 border border-gray-100 flex items-center justify-between gap-2">
+                <span className="text-sm font-medium text-gray-600">Renovação</span>
+                <span className="text-sm font-bold text-gray-900">Ciclo de 30 dias</span>
               </div>
-           </section>
+            </div>
+          </section>
 
-           {/* Funcionalidades Section */}
-           <section>
-              <div className="flex items-center gap-3 mb-6 border-b pb-4">
-                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1d4ed8" strokeWidth="2.5"><line x1="21" x2="3" y1="6" y2="6"/><line x1="21" x2="3" y1="12" y2="12"/><line x1="21" x2="3" y1="18" y2="18"/></svg>
-                 <h3 className="font-black text-sm text-gray-800 uppercase tracking-widest">Funcionalidades:</h3>
-              </div>
-              <div className="space-y-2 px-4">
-                 {funcionalidades.map((item, idx) => (
-                    <div key={idx} className="flex justify-between items-center py-3 border-b border-gray-50 last:border-0">
-                       <span className="text-sm font-bold text-gray-400 uppercase tracking-wide">{item.label}</span>
-                       <span className="bg-green-500 text-white text-[10px] font-black uppercase px-4 py-1.5 rounded-lg min-w-[60px] text-center">
-                          {item.value}
-                       </span>
-                    </div>
-                 ))}
-              </div>
-           </section>
+          <section>
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-3">
+              Recursos incluídos
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {funcionalidades.map((item, idx) => (
+                <div
+                  key={idx}
+                  className="flex items-center justify-between gap-3 p-3 rounded-xl border border-gray-100 bg-white"
+                >
+                  <span className="text-sm text-gray-700 font-medium inline-flex items-center gap-2 min-w-0">
+                    <Check className="w-4 h-4 text-blue-700 shrink-0" />
+                    <span className="truncate">{item.label}</span>
+                  </span>
+                  <Badge tone="info">{item.value}</Badge>
+                </div>
+              ))}
+            </div>
+          </section>
         </div>
-      </div>
+      </Card>
 
-      <div className="flex flex-col items-center gap-6">
-         <p className="text-xs text-gray-400 font-medium text-center max-w-lg">
-           Ao contratar um novo plano, os dias e funcionalidades contratados nos seus planos atuais serão mantidos.
-         </p>
-         <button className="bg-gray-100 hover:bg-gray-200 text-gray-600 px-10 py-4 rounded-xl font-bold text-xs uppercase tracking-widest flex items-center gap-3 transition-all active:scale-95 shadow-sm">
-            Contratar novo
-            <span className="text-xl">+</span>
-         </button>
-      </div>
+      <Card className="p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <p className="text-xs sm:text-sm text-gray-600 leading-relaxed">
+          Ao migrar de plano, todos os seus produtos, pedidos, personalizações e dias restantes são preservados automaticamente.
+        </p>
+        <Button variant="secondary" onClick={() => navigate('/suporte#contato')} className="shrink-0 w-full sm:w-auto">
+          Falar com comercial
+        </Button>
+      </Card>
     </div>
   );
 };

@@ -110,7 +110,56 @@ export const SuperAdminAuditLogs: React.FC = () => {
         </div>
       </Card>
 
-      <Card className="overflow-hidden">
+      {/* MOBILE & TABLET (< lg): Cards de auditoria */}
+      <div className="lg:hidden space-y-2.5">
+        {logs.map((log) => (
+          <Card key={log.id} className="p-4 space-y-2.5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-gray-900">
+                  {AUDIT_ACTION_LABELS[log.action] || log.action}
+                </p>
+                <p className="text-[11px] font-mono text-gray-400 truncate">{log.action}</p>
+              </div>
+              <span className="text-[11px] text-gray-500 shrink-0 tabular-nums">
+                {formatDateTimeBr(log.created_at)}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <Badge tone="neutral">
+                {AUDIT_TARGET_LABELS[log.target_type] || log.target_type}
+              </Badge>
+              <span className="font-medium text-gray-800 break-all">
+                {log.target_label || log.target_id || '—'}
+              </span>
+            </div>
+
+            <p className="text-xs text-gray-500 truncate">
+              Por: <span className="font-medium text-gray-800">{log.actor_email || log.actor_user_id}</span>
+              {log.ip_address ? ` · IP ${log.ip_address}` : ''}
+            </p>
+
+            <details className="text-xs">
+              <summary className="cursor-pointer font-semibold text-blue-700 hover:underline py-1">
+                Ver detalhes JSON
+              </summary>
+              <pre className="mt-1.5 text-[11px] font-mono text-gray-600 bg-gray-50 border border-gray-100 rounded-lg p-2.5 overflow-x-auto whitespace-pre-wrap break-words">
+                {JSON.stringify(log.details ?? {}, null, 2)}
+              </pre>
+            </details>
+          </Card>
+        ))}
+
+        {!loading && logs.length === 0 && (
+          <Card className="py-10 px-4 text-center text-sm text-gray-400">
+            Nenhuma ação administrativa registrada ainda.
+          </Card>
+        )}
+      </div>
+
+      {/* DESKTOP (lg+): Tabela completa */}
+      <Card className="hidden lg:block overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>

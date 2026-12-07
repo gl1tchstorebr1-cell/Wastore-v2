@@ -15,11 +15,13 @@ import {
 import { arrayMove, sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import {
   AlertCircle,
+  Box,
   CheckCircle2,
   Eye,
+  Layers,
   Monitor,
-  PanelLeft,
-  PanelRight,
+  Palette,
+  Sliders,
   Smartphone,
   Tablet,
   X,
@@ -54,7 +56,7 @@ import { createDefaultBuilderDocument, getBuilderTemplateById } from '../src/bui
 import { useAuth } from '../src/contexts/AuthContext';
 import { useStoreContext } from '../src/contexts/StoreContext';
 import { frontendBuilderService, localBuilderStorage } from '../src/services/builder/builderService';
-import { useAppContext } from '../store';
+import { sanitizeStoreLogoUrl, useAppContext } from '../store';
 
 const MAX_UNDO_HISTORY = 35;
 
@@ -62,16 +64,19 @@ export const VisualEditor: React.FC = () => {
   const navigate = useNavigate();
   const { settings, products, saveSettings, replaceCatalogFromTemplate } = useAppContext();
   const { authMode, accessToken, activeStoreId } = useAuth();
-  const { activeStore } = useStoreContext();
+  const { activeStore, storeSettings } = useStoreContext();
 
   const isRemoteMode = authMode === 'supabase' && Boolean(accessToken) && Boolean(activeStoreId);
   const storeName = activeStore?.commercial_name || activeStore?.name || settings.name;
+  const effectiveLogoUrl = sanitizeStoreLogoUrl(
+    isRemoteMode ? storeSettings?.logo_url : settings.logoUrl
+  );
 
   // Estado principal do documento + histórico Undo/Redo
   const [builderDoc, setBuilderDoc] = useState<StoreBuilderDocument>(() =>
     createDefaultBuilderDocument({
       storeName,
-      logoUrl: settings.logoUrl,
+      logoUrl: effectiveLogoUrl,
       tagline: settings.description,
     })
   );
@@ -83,7 +88,9 @@ export const VisualEditor: React.FC = () => {
   // Estado de navegação, seleção, viewport e painéis
   const [activePageId, setActivePageId] = useState<string>('page-home');
   const [leftTab, setLeftTab] = useState<BuilderLeftTab>('elements');
-  const [device, setDevice] = useState<BuilderDeviceMode>('desktop');
+  const [device, setDevice] = useState<BuilderDeviceMode>(() =>
+    typeof window !== 'undefined' && window.innerWidth < 640 ? 'mobile' : 'desktop'
+  );
   const [selection, setSelection] = useState<BuilderSelectionTarget>(null);
   const [mobileLeftOpen, setMobileLeftOpen] = useState(false);
   const [mobileRightOpen, setMobileRightOpen] = useState(false);
@@ -141,7 +148,7 @@ export const VisualEditor: React.FC = () => {
           state.publishedConfig ??
           createDefaultBuilderDocument({
             storeName,
-            logoUrl: settings.logoUrl,
+            logoUrl: effectiveLogoUrl,
             tagline: settings.description,
           });
 
@@ -174,7 +181,7 @@ export const VisualEditor: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [isRemoteMode, accessToken, activeStoreId, settings.id, settings.logoUrl, settings.description, storeName, showToast]);
+  }, [isRemoteMode, accessToken, activeStoreId, settings.id, effectiveLogoUrl, settings.description, storeName, showToast]);
 
   // Aviso ao tentar fechar a aba com alterações pendentes
   useEffect(() => {
@@ -278,6 +285,11 @@ export const VisualEditor: React.FC = () => {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMobileLeftOpen(false);
+        setMobileRightOpen(false);
+        return;
+      }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
         const tag = (e.target as HTMLElement)?.tagName;
         if (tag === 'INPUT' || tag === 'TEXTAREA') return;
@@ -799,9 +811,10 @@ export const VisualEditor: React.FC = () => {
     () => ({
       ...settings,
       name: storeName,
+      logoUrl: effectiveLogoUrl,
       primaryColor: builderDoc.tokens.colors.primary,
     }),
-    [settings, storeName, builderDoc.tokens.colors.primary]
+    [settings, storeName, effectiveLogoUrl, builderDoc.tokens.colors.primary]
   );
 
   if (isLoading) {
@@ -829,7 +842,7 @@ export const VisualEditor: React.FC = () => {
         {/* Barra Superior */}
         <BuilderTopBar
           storeName={storeName}
-          logoUrl={settings.logoUrl}
+          logoUrl={effectiveLogoUrl}
           activePage={activePage}
           pages={builderDoc.pages}
           onSelectPage={(id) => {
@@ -859,105 +872,116 @@ export const VisualEditor: React.FC = () => {
         {/* Toast flutuante */}
         {toast && (
           <div
-            className={`fixed bottom-5 left-1/2 -translate-x-1/2 z-[160] px-4 py-2.5 rounded-xl shadow-xl border text-xs font-semibold flex items-center gap-2 ${
+            className={`fixed bottom-20 lg:bottom-5 left-1/2 -translate-x-1/2 z-[160] max-w-[calc(100vw-1.5rem)] px-4 py-2.5 rounded-xl shadow-xl border text-xs font-semibold flex items-center gap-2 ${
               toast.type === 'success'
                 ? 'bg-slate-900 text-white border-slate-800'
                 : 'bg-red-600 text-white border-red-700'
             }`}
           >
             {toast.type === 'success' ? (
-              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
             ) : (
-              <AlertCircle className="w-4 h-4 text-white" />
+              <AlertCircle className="w-4 h-4 text-white shrink-0" />
             )}
-            <span>{toast.message}</span>
+            <span className="truncate">{toast.message}</span>
           </div>
         )}
 
-        {/* Controles mobile para abrir painéis laterais em telas estreitas */}
-        <div className="lg:hidden bg-white border-b border-slate-200 px-3 py-1.5 flex items-center justify-between text-xs shrink-0">
-          <button
-            type="button"
+        {/* Backdrop para sheets/drawers em mobile e tablet (< lg) */}
+        {(mobileLeftOpen || mobileRightOpen) && (
+          <div
+            aria-hidden="true"
             onClick={() => {
-              setMobileLeftOpen((o) => !o);
+              setMobileLeftOpen(false);
               setMobileRightOpen(false);
             }}
-            className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 font-semibold inline-flex items-center gap-1.5"
-          >
-            <PanelLeft className="w-3.5 h-3.5" />
-            Painel ({leftTab})
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMobileRightOpen((o) => !o);
-              setMobileLeftOpen(false);
-            }}
-            className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 font-semibold inline-flex items-center gap-1.5"
-          >
-            <PanelRight className="w-3.5 h-3.5" />
-            Propriedades
-          </button>
-        </div>
+            className="lg:hidden fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-[2px]"
+          />
+        )}
 
-        {/* Workspace principal 3 colunas */}
+        {/* Workspace principal 3 colunas (Desktop fixo | Tablet drawer | Mobile bottom sheet) */}
         <div className="flex-1 flex min-h-0 relative overflow-hidden">
-          {/* Painel Esquerdo (Desktop fixo, Mobile drawer) */}
+          {/* Painel Esquerdo */}
           <div
             className={`${
-              mobileLeftOpen ? 'fixed inset-y-14 left-0 z-50 shadow-2xl' : 'hidden'
-            } lg:static lg:block h-full`}
+              mobileLeftOpen
+                ? 'fixed inset-x-0 bottom-0 z-[55] h-[82dvh] md:inset-y-14 md:left-0 md:right-auto md:h-auto md:w-[360px] bg-white rounded-t-3xl md:rounded-none shadow-2xl border-t md:border-t-0 md:border-r border-slate-200 flex flex-col overflow-hidden'
+                : 'hidden'
+            } lg:static lg:block lg:h-full lg:w-auto lg:rounded-none lg:shadow-none lg:border-0`}
           >
-            <BuilderLeftPanel
-              activeTab={leftTab}
-              onTabChange={setLeftTab}
-              document={builderDoc}
-              activePage={activePage}
-              selection={selection}
-              onSelect={(t) => {
-                setSelection(t);
-                setMobileLeftOpen(false);
-              }}
-              onInsertElement={(type) => {
-                handleInsertElementAt(type);
-                setMobileLeftOpen(false);
-              }}
-              onMoveSection={handleMoveSection}
-              onDuplicateSection={handleDuplicateSection}
-              onToggleSectionHidden={handleToggleSectionHidden}
-              onToggleSectionLocked={handleToggleSectionLocked}
-              onDeleteSection={handleDeleteSection}
-              onSelectPage={(id) => {
-                setActivePageId(id);
-                setSelection(null);
-              }}
-              onCreatePage={handleCreatePage}
-              onDuplicatePage={handleDuplicatePage}
-              onRenamePage={handleRenamePage}
-              onDeletePage={handleDeletePage}
-              onUpdateTokens={handleUpdateTokens}
-              onResetTokensToTemplateDefault={handleResetTokensToTemplateDefault}
-              onOpenTemplatesStore={() => setIsTemplatesOpen(true)}
-            />
+            {/* Cabeçalho do bottom sheet / drawer (< lg) */}
+            <div className="lg:hidden px-4 pt-2 pb-2.5 border-b border-slate-200 bg-white shrink-0">
+              <div className="md:hidden w-10 h-1 rounded-full bg-slate-300 mx-auto mb-2" />
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-800">
+                  Construir & Estilizar
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setMobileLeftOpen(false)}
+                  aria-label="Fechar painel"
+                  className="w-9 h-9 rounded-lg border border-slate-200 hover:bg-slate-50 flex items-center justify-center text-slate-600"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+            <div className="flex-1 min-h-0 overflow-hidden lg:h-full">
+              <BuilderLeftPanel
+                activeTab={leftTab}
+                onTabChange={setLeftTab}
+                document={builderDoc}
+                activePage={activePage}
+                selection={selection}
+                onSelect={(t) => {
+                  setSelection(t);
+                  setMobileLeftOpen(false);
+                }}
+                onInsertElement={(type) => {
+                  handleInsertElementAt(type);
+                  setMobileLeftOpen(false);
+                }}
+                onMoveSection={handleMoveSection}
+                onDuplicateSection={handleDuplicateSection}
+                onToggleSectionHidden={handleToggleSectionHidden}
+                onToggleSectionLocked={handleToggleSectionLocked}
+                onDeleteSection={handleDeleteSection}
+                onSelectPage={(id) => {
+                  setActivePageId(id);
+                  setSelection(null);
+                  setMobileLeftOpen(false);
+                }}
+                onCreatePage={handleCreatePage}
+                onDuplicatePage={handleDuplicatePage}
+                onRenamePage={handleRenamePage}
+                onDeletePage={handleDeletePage}
+                onUpdateTokens={handleUpdateTokens}
+                onResetTokensToTemplateDefault={handleResetTokensToTemplateDefault}
+                onOpenTemplatesStore={() => {
+                  setMobileLeftOpen(false);
+                  setIsTemplatesOpen(true);
+                }}
+              />
+            </div>
           </div>
 
           {/* Canvas Visual Central */}
-          <main className="flex-1 overflow-auto bg-[#E8ECF2] p-4 sm:p-6 flex justify-center items-start">
+          <main className="flex-1 overflow-auto bg-[#E8ECF2] p-2 sm:p-4 lg:p-6 pb-[84px] lg:pb-6 flex justify-center items-start">
             <div
               style={canvasWidthStyle}
-              className="bg-white rounded-2xl shadow-xl border border-slate-300/70 overflow-hidden transition-all duration-300 min-h-[760px]"
+              className="bg-white rounded-xl sm:rounded-2xl shadow-xl border border-slate-300/70 overflow-hidden transition-all duration-300 min-h-[640px] sm:min-h-[760px]"
             >
               {/* Barra de endereço discreta do frame */}
-              <div className="h-8 bg-slate-50 border-b border-slate-200 px-3 flex items-center justify-between text-[11px] text-slate-500">
-                <div className="flex items-center gap-1.5">
+              <div className="h-8 bg-slate-50 border-b border-slate-200 px-3 flex items-center justify-between gap-2 text-[11px] text-slate-500">
+                <div className="flex items-center gap-1.5 shrink-0">
                   <span className="w-2.5 h-2.5 rounded-full bg-slate-300" />
                   <span className="w-2.5 h-2.5 rounded-full bg-slate-300" />
                   <span className="w-2.5 h-2.5 rounded-full bg-slate-300" />
                 </div>
-                <span className="font-mono text-[10px] truncate max-w-[260px]">
+                <span className="font-mono text-[10px] truncate max-w-[180px] sm:max-w-[260px]">
                   /{activeStore?.slug || 'sua-loja'}/{activePage.slug}
                 </span>
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 shrink-0">
                   {device}
                 </span>
               </div>
@@ -998,24 +1022,116 @@ export const VisualEditor: React.FC = () => {
             </div>
           </main>
 
-          {/* Painel Direito Contextual (Desktop fixo, Mobile drawer) */}
+          {/* Painel Direito Contextual (Propriedades) */}
           <div
             className={`${
-              mobileRightOpen ? 'fixed inset-y-14 right-0 z-50 shadow-2xl' : 'hidden'
-            } lg:static lg:block h-full`}
+              mobileRightOpen
+                ? 'fixed inset-x-0 bottom-0 z-[55] h-[82dvh] md:inset-y-14 md:right-0 md:left-auto md:h-auto md:w-[360px] bg-white rounded-t-3xl md:rounded-none shadow-2xl border-t md:border-t-0 md:border-l border-slate-200 flex flex-col overflow-hidden'
+                : 'hidden'
+            } lg:static lg:block lg:h-full lg:w-auto lg:rounded-none lg:shadow-none lg:border-0`}
           >
-            <BuilderInspectorPanel
-              activePage={activePage}
-              selection={selection}
-              store={effectiveStore}
-              products={products}
-              onUpdateSection={handleUpdateSection}
-              onUpdateElement={handleUpdateElement}
-              onAddElementToSection={handleAddElementToSection}
-              onUploadImage={handleUploadImage}
-            />
+            {/* Cabeçalho do bottom sheet / drawer (< lg) */}
+            <div className="lg:hidden px-4 pt-2 pb-2.5 border-b border-slate-200 bg-white shrink-0">
+              <div className="md:hidden w-10 h-1 rounded-full bg-slate-300 mx-auto mb-2" />
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-800">
+                  Propriedades
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setMobileRightOpen(false)}
+                  aria-label="Fechar propriedades"
+                  className="w-9 h-9 rounded-lg border border-slate-200 hover:bg-slate-50 flex items-center justify-center text-slate-600"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+            <div className="flex-1 min-h-0 overflow-hidden lg:h-full">
+              <BuilderInspectorPanel
+                activePage={activePage}
+                selection={selection}
+                store={effectiveStore}
+                products={products}
+                onUpdateSection={handleUpdateSection}
+                onUpdateElement={handleUpdateElement}
+                onAddElementToSection={handleAddElementToSection}
+                onUploadImage={handleUploadImage}
+              />
+            </div>
           </div>
         </div>
+
+        {/* Barra inferior fixa (Thumb-Zone) para Mobile & Tablet (< lg) */}
+        <nav
+          aria-label="Controles do editor visual"
+          className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-4px_20px_rgba(15,23,42,0.08)] pb-safe"
+        >
+          <div className="grid grid-cols-5 h-[60px] max-w-2xl mx-auto px-1">
+            {(
+              [
+                { id: 'elements', label: 'Elementos', icon: Box },
+                { id: 'sections', label: 'Seções', icon: Layers },
+                { id: 'design', label: 'Design', icon: Palette },
+              ] as const
+            ).map((btn) => {
+              const isOpenHere = mobileLeftOpen && leftTab === btn.id;
+              return (
+                <button
+                  key={btn.id}
+                  type="button"
+                  onClick={() => {
+                    if (isOpenHere) {
+                      setMobileLeftOpen(false);
+                    } else {
+                      setLeftTab(btn.id);
+                      setMobileLeftOpen(true);
+                      setMobileRightOpen(false);
+                    }
+                  }}
+                  className={`flex flex-col items-center justify-center gap-0.5 rounded-xl transition-colors ${
+                    isOpenHere ? 'text-blue-700 font-bold' : 'text-slate-600 font-medium'
+                  }`}
+                >
+                  <btn.icon className="w-5 h-5" />
+                  <span className="text-[10px] leading-none">{btn.label}</span>
+                </button>
+              );
+            })}
+
+            <button
+              type="button"
+              onClick={() => {
+                setMobileRightOpen((o) => !o);
+                setMobileLeftOpen(false);
+              }}
+              className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl transition-colors ${
+                mobileRightOpen ? 'text-blue-700 font-bold' : 'text-slate-600 font-medium'
+              }`}
+            >
+              <span className="relative">
+                <Sliders className="w-5 h-5" />
+                {selection && !mobileRightOpen && (
+                  <span className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-blue-600 ring-2 ring-white" />
+                )}
+              </span>
+              <span className="text-[10px] leading-none">Editar</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setMobileLeftOpen(false);
+                setMobileRightOpen(false);
+                setIsPreviewOpen(true);
+              }}
+              className="flex flex-col items-center justify-center gap-0.5 rounded-xl text-slate-600 font-medium hover:text-blue-700 transition-colors"
+            >
+              <Eye className="w-5 h-5" />
+              <span className="text-[10px] leading-none">Prévia</span>
+            </button>
+          </div>
+        </nav>
       </div>
 
       {/* DragOverlay visual suave durante o arraste */}
@@ -1047,10 +1163,10 @@ export const VisualEditor: React.FC = () => {
       {/* Modal: PRÉ-VISUALIZAÇÃO EM TEMPO REAL */}
       {isPreviewOpen && (
         <div className="fixed inset-0 z-[140] bg-slate-950/90 flex flex-col">
-          <header className="h-14 bg-slate-900 border-b border-slate-800 px-4 flex items-center justify-between text-white shrink-0">
-            <div className="flex items-center gap-2.5">
-              <Eye className="w-4 h-4 text-blue-400" />
-              <span className="text-sm font-bold">Prévia em tempo real — {storeName}</span>
+          <header className="min-h-14 py-2 bg-slate-900 border-b border-slate-800 px-3 sm:px-4 flex flex-wrap items-center justify-between gap-2 text-white shrink-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <Eye className="w-4 h-4 text-blue-400 shrink-0" />
+              <span className="text-xs sm:text-sm font-bold truncate">Prévia — {storeName}</span>
             </div>
             <div className="flex items-center gap-1 bg-slate-800 p-1 rounded-lg">
               {(
@@ -1064,7 +1180,7 @@ export const VisualEditor: React.FC = () => {
                   key={d.id}
                   type="button"
                   onClick={() => setDevice(d.id)}
-                  className={`p-1.5 rounded-md ${
+                  className={`p-2 sm:p-1.5 rounded-md ${
                     device === d.id ? 'bg-white text-slate-900' : 'text-slate-300'
                   }`}
                 >
@@ -1075,17 +1191,17 @@ export const VisualEditor: React.FC = () => {
             <button
               type="button"
               onClick={() => setIsPreviewOpen(false)}
-              className="h-8 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold inline-flex items-center gap-1.5"
+              className="h-9 sm:h-8 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold inline-flex items-center gap-1.5"
             >
               <X className="w-3.5 h-3.5" />
-              Fechar prévia
+              <span>Fechar</span>
             </button>
           </header>
 
-          <div className="flex-1 overflow-auto p-4 sm:p-6 flex justify-center">
+          <div className="flex-1 overflow-auto p-2 sm:p-6 flex justify-center">
             <div
               style={canvasWidthStyle}
-              className="bg-white rounded-2xl shadow-2xl overflow-y-auto overflow-x-hidden"
+              className="bg-white rounded-xl sm:rounded-2xl shadow-2xl overflow-y-auto overflow-x-hidden"
             >
               <BuilderRenderer
                 document={builderDoc}
@@ -1101,8 +1217,8 @@ export const VisualEditor: React.FC = () => {
 
       {/* Confirmação ao sair com alterações não salvas */}
       {confirmExitOpen && (
-        <div className="fixed inset-0 z-[155] bg-slate-950/70 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-sm w-full p-6 space-y-4">
+        <div className="fixed inset-0 z-[155] bg-slate-950/70 flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-white rounded-t-3xl sm:rounded-2xl border border-slate-200 shadow-2xl max-w-sm w-full p-5 sm:p-6 pb-safe space-y-4">
             <h3 className="text-base font-bold text-slate-900">Alterações não salvas</h3>
             <p className="text-xs text-slate-600 leading-relaxed">
               Você possui alterações pendentes no rascunho. Deseja salvar antes de voltar ao painel?
@@ -1115,7 +1231,7 @@ export const VisualEditor: React.FC = () => {
                   setConfirmExitOpen(false);
                   navigate('/admin');
                 }}
-                className="w-full h-9 rounded-xl bg-blue-700 text-white text-xs font-bold"
+                className="w-full min-h-[44px] sm:h-9 rounded-xl bg-blue-700 text-white text-xs font-bold"
               >
                 Salvar rascunho e sair
               </button>
@@ -1125,14 +1241,14 @@ export const VisualEditor: React.FC = () => {
                   setConfirmExitOpen(false);
                   navigate('/admin');
                 }}
-                className="w-full h-9 rounded-xl border border-red-200 text-red-600 text-xs font-semibold"
+                className="w-full min-h-[44px] sm:h-9 rounded-xl border border-red-200 text-red-600 text-xs font-semibold"
               >
                 Sair sem salvar
               </button>
               <button
                 type="button"
                 onClick={() => setConfirmExitOpen(false)}
-                className="w-full h-8 text-slate-500 text-xs font-semibold"
+                className="w-full min-h-[40px] sm:h-8 text-slate-500 text-xs font-semibold"
               >
                 Continuar editando
               </button>
@@ -1143,8 +1259,8 @@ export const VisualEditor: React.FC = () => {
 
       {/* Confirmação ao descartar rascunho */}
       {confirmDiscardOpen && (
-        <div className="fixed inset-0 z-[155] bg-slate-950/70 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-sm w-full p-6 space-y-4">
+        <div className="fixed inset-0 z-[155] bg-slate-950/70 flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-white rounded-t-3xl sm:rounded-2xl border border-slate-200 shadow-2xl max-w-sm w-full p-5 sm:p-6 pb-safe space-y-4">
             <h3 className="text-base font-bold text-slate-900">Descartar rascunho atual?</h3>
             <p className="text-xs text-slate-600 leading-relaxed">
               Todas as edições não publicadas serão substituídas pela última versão publicada da sua
@@ -1154,14 +1270,14 @@ export const VisualEditor: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setConfirmDiscardOpen(false)}
-                className="flex-1 h-9 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700"
+                className="flex-1 min-h-[44px] sm:h-9 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700"
               >
                 Cancelar
               </button>
               <button
                 type="button"
                 onClick={handleDiscardToPublished}
-                className="flex-1 h-9 rounded-xl bg-amber-600 text-white text-xs font-bold"
+                className="flex-1 min-h-[44px] sm:h-9 rounded-xl bg-amber-600 text-white text-xs font-bold"
               >
                 Descartar
               </button>

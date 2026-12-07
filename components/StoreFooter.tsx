@@ -62,23 +62,23 @@ export const StoreFooter: React.FC<StoreFooterProps> = ({ store, onOpenHours }) 
             <div className="space-y-5">
               <h4 className="text-xs font-semibold text-gray-900 tracking-wider">Atendimento ao Cliente</h4>
               <div className="space-y-3">
-                <a href={`https://wa.me/${store.whatsapp}`} className="flex items-center gap-3 text-sm font-medium text-gray-600 hover:text-green-600 transition-colors group">
-                  <div className="w-8 h-8 rounded-lg bg-gray-50 flex items-center justify-center group-hover:bg-green-50 transition-colors">
+                <a href={`https://wa.me/${store.whatsapp}`} className="flex items-center gap-3 text-sm font-medium text-gray-600 hover:text-green-600 transition-colors group min-h-[40px] min-w-0">
+                  <div className="w-8 h-8 rounded-lg bg-gray-50 flex items-center justify-center shrink-0 group-hover:bg-green-50 transition-colors">
                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
                   </div>
-                  {store.whatsapp}
+                  <span className="break-all">{store.whatsapp}</span>
                 </a>
-                <a href={`mailto:${store.contactEmail}`} className="flex items-center gap-3 text-sm font-medium text-gray-600 hover:text-blue-700 transition-colors group">
-                  <div className="w-8 h-8 rounded-lg bg-gray-50 flex items-center justify-center group-hover:bg-blue-50 transition-colors">
+                <a href={`mailto:${store.contactEmail}`} className="flex items-center gap-3 text-sm font-medium text-gray-600 hover:text-blue-700 transition-colors group min-h-[40px] min-w-0">
+                  <div className="w-8 h-8 rounded-lg bg-gray-50 flex items-center justify-center shrink-0 group-hover:bg-blue-50 transition-colors">
                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
                   </div>
-                  {store.contactEmail}
+                  <span className="break-all">{store.contactEmail}</span>
                 </a>
-                <div className="flex items-center gap-3 text-sm font-medium text-gray-600 group">
-                  <div className="w-8 h-8 rounded-lg bg-gray-50 flex items-center justify-center">
+                <div className="flex items-center gap-3 text-sm font-medium text-gray-600 group min-h-[40px] min-w-0">
+                  <div className="w-8 h-8 rounded-lg bg-gray-50 flex items-center justify-center shrink-0">
                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><circle cx="12" cy="12" r="10"/><line x1="2" x2="22" y1="12" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
                   </div>
-                  {store.subdomain}.lojazap.com
+                  <span className="break-all">{store.subdomain}.lojazap.com</span>
                 </div>
               </div>
             </div>
@@ -136,7 +136,16 @@ export const StoreFooter: React.FC<StoreFooterProps> = ({ store, onOpenHours }) 
              
              <div className="pt-8">
                 <div className="inline-flex items-center gap-3 grayscale opacity-40 hover:grayscale-0 hover:opacity-100 transition-all cursor-pointer">
-                  <img src={store.logoUrl} alt="Logo Footer" className="w-10 h-10 object-contain" />
+                  {store.logoUrl ? (
+                    <img src={store.logoUrl} alt={store.name} className="w-10 h-10 rounded-xl object-cover" />
+                  ) : (
+                    <div
+                      style={{ backgroundColor: store.primaryColor || '#1D4ED8' }}
+                      className="w-10 h-10 rounded-xl flex items-center justify-center text-white font-bold text-sm"
+                    >
+                      {(store.name || 'L').trim().charAt(0).toUpperCase()}
+                    </div>
+                  )}
                   <div className="text-left">
                     <p className="text-sm font-bold text-gray-900 tracking-tight leading-none">{store.name}</p>
                     <p className="text-[11px] font-medium text-gray-500 tracking-wider mt-1">Qualidade Premium</p>
@@ -154,9 +163,9 @@ export const StoreFooter: React.FC<StoreFooterProps> = ({ store, onOpenHours }) 
               <p className="text-xs font-medium text-gray-400">CNPJ: {store.adminDocNumber}</p>
            </div>
            
-           <div className="flex items-center gap-2 text-gray-500 group cursor-pointer hover:text-blue-700 transition-colors">
-              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
-              <p className="text-xs font-medium tracking-wide text-center">{store.address}, {store.number} - {store.neighborhood}, {store.city} - {store.state}</p>
+           <div className="flex items-center gap-2 text-gray-500 group cursor-pointer hover:text-blue-700 transition-colors max-w-full px-2">
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="shrink-0"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+              <p className="text-xs font-medium tracking-wide text-center break-words">{store.address}, {store.number} - {store.neighborhood}, {store.city} - {store.state}</p>
            </div>
 
            <div className="pt-6 w-full flex flex-col items-center gap-4">

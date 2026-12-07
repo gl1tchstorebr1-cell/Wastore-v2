@@ -8,8 +8,8 @@ interface TenantContextValue {
 
 const DEFAULT_TENANT: TenantSummary = {
   id: '1',
-  slug: 'burgerlab',
-  name: 'Burger Lab',
+  slug: 'minha-loja',
+  name: 'Minha Loja',
   status: 'active',
   customDomain: null,
 };

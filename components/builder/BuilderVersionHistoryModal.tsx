@@ -37,32 +37,33 @@ export const BuilderVersionHistoryModal: React.FC<BuilderVersionHistoryModalProp
   };
 
   return (
-    <div className="fixed inset-0 z-[135] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-xl max-h-[85vh] flex flex-col overflow-hidden">
-        <header className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center">
+    <div className="fixed inset-0 z-[135] bg-slate-950/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div className="bg-white rounded-t-3xl sm:rounded-2xl border border-slate-200 shadow-2xl w-full max-w-xl max-h-[90dvh] sm:max-h-[85vh] flex flex-col overflow-hidden pb-safe">
+        <header className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-200 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center shrink-0">
               <History className="w-4 h-4" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h3 className="text-sm font-bold text-slate-900">Histórico de Versões</h3>
-              <p className="text-xs text-slate-500">
-                Restaure qualquer publicação anterior ou backup automático de template.
+              <p className="text-xs text-slate-500 truncate sm:whitespace-normal">
+                Restaure qualquer publicação anterior ou backup automático.
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-lg border border-slate-200 hover:bg-slate-50 flex items-center justify-center text-slate-500"
+            aria-label="Fechar histórico de versões"
+            className="w-10 h-10 sm:w-8 sm:h-8 rounded-lg border border-slate-200 hover:bg-slate-50 flex items-center justify-center text-slate-500 shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </header>
 
-        <div className="flex-1 overflow-y-auto p-4 space-y-2.5">
+        <div className="flex-1 overflow-y-auto p-3.5 sm:p-4 space-y-2.5">
           {versions.length === 0 ? (
-            <div className="py-14 text-center space-y-2">
+            <div className="py-12 text-center space-y-2">
               <Clock className="w-8 h-8 mx-auto text-slate-300" />
               <p className="text-sm font-semibold text-slate-700">Nenhuma versão registrada ainda</p>
               <p className="text-xs text-slate-500 max-w-xs mx-auto">
@@ -86,26 +87,26 @@ export const BuilderVersionHistoryModal: React.FC<BuilderVersionHistoryModalProp
                     </span>
                   </div>
                   <p className="text-xs font-bold text-slate-900 mt-1 truncate">{v.label}</p>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
+                  <p className="text-[11px] text-slate-500 mt-0.5 break-words">
                     {new Date(v.createdAt).toLocaleString('pt-BR')} • Template: {v.templateId}
                   </p>
                 </div>
 
-                <div className="flex items-center gap-1.5 shrink-0">
+                <div className="flex items-center gap-2 sm:gap-1.5 shrink-0">
                   <button
                     type="button"
                     disabled={restoringId !== null}
                     onClick={() => void handleRestore(v.id, false)}
-                    className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold inline-flex items-center gap-1 disabled:opacity-50"
+                    className="flex-1 sm:flex-initial min-h-[40px] sm:h-8 px-3 sm:px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-[11px] font-semibold inline-flex items-center justify-center gap-1 disabled:opacity-50"
                   >
-                    <RotateCcw className="w-3 h-3" />
+                    <RotateCcw className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
                     Rascunho
                   </button>
                   <button
                     type="button"
                     disabled={restoringId !== null}
                     onClick={() => void handleRestore(v.id, true)}
-                    className="h-8 px-2.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-[11px] font-bold disabled:opacity-50"
+                    className="flex-1 sm:flex-initial min-h-[40px] sm:h-8 px-3 sm:px-2.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs sm:text-[11px] font-bold disabled:opacity-50"
                   >
                     {restoringId === v.id ? 'Restaurando...' : 'Publicar'}
                   </button>

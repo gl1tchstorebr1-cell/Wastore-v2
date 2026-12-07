@@ -30,6 +30,7 @@ export interface StoreOnboardingFormProps {
   defaultEmail?: string;
   defaultResponsibleName?: string;
   defaultPhone?: string;
+  defaultPlanCode?: PlanCode;
   submitLabel?: string;
   onSubmit: (payload: StoreOnboardingInput) => Promise<void>;
 }
@@ -83,6 +84,7 @@ export const StoreOnboardingForm: React.FC<StoreOnboardingFormProps> = ({
   defaultEmail = '',
   defaultResponsibleName = '',
   defaultPhone = '',
+  defaultPlanCode = 'starter',
   submitLabel,
   onSubmit,
 }) => {
@@ -96,7 +98,7 @@ export const StoreOnboardingForm: React.FC<StoreOnboardingFormProps> = ({
   const [storeName, setStoreName] = useState('');
   const [slug, setSlug] = useState('');
   const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
-  const [selectedPlanCode, setSelectedPlanCode] = useState<PlanCode>('starter');
+  const [selectedPlanCode, setSelectedPlanCode] = useState<PlanCode>(defaultPlanCode);
   const [initialStatus, setInitialStatus] = useState<'pending_setup' | 'trial'>(
     mode === 'manual' ? 'pending_setup' : 'trial'
   );
@@ -131,6 +133,10 @@ export const StoreOnboardingForm: React.FC<StoreOnboardingFormProps> = ({
   useEffect(() => {
     if (defaultPhone && !phone) setPhone(defaultPhone);
   }, [defaultPhone, phone]);
+
+  useEffect(() => {
+    if (defaultPlanCode) setSelectedPlanCode(defaultPlanCode);
+  }, [defaultPlanCode]);
 
   // Verifica disponibilidade do slug em tempo real com debounce
   useEffect(() => {
@@ -258,7 +264,7 @@ export const StoreOnboardingForm: React.FC<StoreOnboardingFormProps> = ({
                 setCommercialName(e.target.value);
                 if (!storeName) handleStoreNameChange(e.target.value);
               }}
-              placeholder="Ex.: Burger Lab Alimentos LTDA"
+              placeholder="Ex.: Loja Exemplo Comércio LTDA"
             />
           </Field>
 
@@ -336,7 +342,7 @@ export const StoreOnboardingForm: React.FC<StoreOnboardingFormProps> = ({
               required
               value={storeName}
               onChange={(e) => handleStoreNameChange(e.target.value)}
-              placeholder="Ex.: Burger Lab Centro"
+              placeholder="Ex.: Loja Exemplo Centro"
             />
           </Field>
 
@@ -346,7 +352,7 @@ export const StoreOnboardingForm: React.FC<StoreOnboardingFormProps> = ({
                 required
                 value={slug}
                 onChange={(e) => handleSlugChange(e.target.value)}
-                placeholder="burger-lab-centro"
+                placeholder="loja-exemplo-centro"
                 className="pr-10 font-mono text-xs"
               />
               <div className="absolute right-3 top-1/2 -translate-y-1/2">
@@ -473,7 +479,7 @@ export const StoreOnboardingForm: React.FC<StoreOnboardingFormProps> = ({
         <Button
           type="submit"
           disabled={submitting || checkingSlug}
-          className="inline-flex items-center gap-2 px-6"
+          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6"
         >
           {submitting ? (
             <>

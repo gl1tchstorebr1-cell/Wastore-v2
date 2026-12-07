@@ -27,6 +27,7 @@ import {
   Field,
 } from '../components/admin/AdminUI';
 import { ProductVariationsEditor } from '../components/admin/ProductVariationsEditor';
+import { ResponsiveModal } from '../components/ui/ResponsiveModal';
 
 const EMPTY_PRODUCT: Partial<Product> = {
   name: '',
@@ -86,6 +87,17 @@ export const AdminProducts: React.FC = () => {
     }, 3000);
   };
 
+  const openEditForm = (p: Product) => {
+    setEditingProduct({
+      ...EMPTY_PRODUCT,
+      ...p,
+      modifiers: p.modifiers || [],
+      galleryUrls: p.galleryUrls || [],
+    });
+    setFormError(null);
+    setView('form');
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
@@ -105,16 +117,17 @@ export const AdminProducts: React.FC = () => {
       return;
     }
 
-    // Limpa variações/opções sem nome antes de salvar
     const cleanedModifiers = (editingProduct.modifiers || [])
       .map((g) => ({
         ...g,
         name: g.name.trim() || 'Variação',
-        options: g.options.filter((o) => o.name.trim().length > 0).map((o) => ({
-          ...o,
-          name: o.name.trim(),
-          price: Number.isFinite(o.price) && o.price >= 0 ? o.price : 0,
-        })),
+        options: g.options
+          .filter((o) => o.name.trim().length > 0)
+          .map((o) => ({
+            ...o,
+            name: o.name.trim(),
+            price: Number.isFinite(o.price) && o.price >= 0 ? o.price : 0,
+          })),
       }))
       .filter((g) => g.options.length > 0);
 
@@ -193,8 +206,8 @@ export const AdminProducts: React.FC = () => {
     return (
       <div className="p-4 sm:p-6 lg:p-8 max-w-5xl mx-auto animate-in fade-in duration-300">
         {isSaving && (
-          <div className="fixed inset-0 z-[200] bg-black/60 backdrop-blur-sm flex flex-col items-center justify-center">
-            <div className="bg-white rounded-2xl p-8 shadow-2xl flex flex-col items-center gap-3">
+          <div className="fixed inset-0 z-[200] bg-black/60 backdrop-blur-sm flex flex-col items-center justify-center p-4">
+            <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-2xl flex flex-col items-center gap-3">
               <svg className="animate-spin h-10 w-10 text-blue-700" viewBox="0 0 24 24" fill="none">
                 <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
@@ -204,21 +217,21 @@ export const AdminProducts: React.FC = () => {
           </div>
         )}
 
-        <div className="mb-6">
+        <div className="mb-5 sm:mb-6">
           <button
             type="button"
             onClick={() => {
               setView('list');
               navigate('/admin/products');
             }}
-            className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-900 mb-3"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-gray-500 hover:text-gray-900 min-h-[40px] mb-1"
           >
             <ChevronLeft className="w-4 h-4" /> Voltar para produtos
           </button>
-          <h1 className="text-2xl font-bold text-gray-900 tracking-tight">
+          <h1 className="zs-title-page text-gray-900">
             {editingProduct.id ? 'Editar produto' : 'Novo produto'}
           </h1>
-          <p className="text-sm text-gray-500 mt-0.5">
+          <p className="text-sm text-gray-500 mt-1">
             Cadastre imagens, preço, marca, variações e cores disponíveis para sua loja.
           </p>
         </div>
@@ -233,7 +246,7 @@ export const AdminProducts: React.FC = () => {
         <form onSubmit={handleSave} className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
           {/* Coluna lateral: Imagens e Status */}
           <div className="lg:col-span-1 space-y-4">
-            <Card className="p-5">
+            <Card className="p-4 sm:p-5">
               <h3 className="text-sm font-semibold text-gray-900 mb-3">Capa do produto</h3>
               <input
                 type="file"
@@ -242,9 +255,10 @@ export const AdminProducts: React.FC = () => {
                 ref={coverInputRef}
                 onChange={handleCoverUpload}
               />
-              <div
+              <button
+                type="button"
                 onClick={() => coverInputRef.current?.click()}
-                className="aspect-square bg-gray-50 rounded-xl border-2 border-dashed border-gray-200 flex items-center justify-center cursor-pointer overflow-hidden group hover:border-blue-300 transition-colors"
+                className="w-full max-w-[260px] lg:max-w-none mx-auto aspect-square bg-gray-50 rounded-xl border-2 border-dashed border-gray-200 flex items-center justify-center cursor-pointer overflow-hidden group hover:border-blue-300 transition-colors"
               >
                 {editingProduct.imageUrl ? (
                   <img
@@ -255,14 +269,14 @@ export const AdminProducts: React.FC = () => {
                 ) : (
                   <div className="flex flex-col items-center gap-2 text-gray-400">
                     <ImagePlus className="w-8 h-8" />
-                    <span className="text-xs font-medium">Clique para enviar</span>
+                    <span className="text-xs font-medium">Toque para enviar</span>
                   </div>
                 )}
-              </div>
-              <p className="mt-2 text-xs text-gray-400">Recomendado: 800×800px (fundo limpo)</p>
+              </button>
+              <p className="mt-2 text-xs text-gray-400 text-center lg:text-left">Recomendado: 800×800px</p>
             </Card>
 
-            <Card className="p-5">
+            <Card className="p-4 sm:p-5">
               <h3 className="text-sm font-semibold text-gray-900 mb-3">Galeria de fotos</h3>
               <input
                 type="file"
@@ -272,7 +286,7 @@ export const AdminProducts: React.FC = () => {
                 ref={galleryInputRef}
                 onChange={handleGalleryUpload}
               />
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-3 gap-2">
                 {editingProduct.galleryUrls?.map((url, i) => (
                   <div
                     key={i}
@@ -282,7 +296,8 @@ export const AdminProducts: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => removeGalleryImage(i)}
-                      className="absolute top-1 right-1 bg-red-600 text-white w-5 h-5 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity text-xs"
+                      aria-label="Remover imagem"
+                      className="absolute top-1 right-1 bg-red-600 text-white w-6 h-6 rounded-full flex items-center justify-center opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity text-xs shadow"
                     >
                       ×
                     </button>
@@ -291,6 +306,7 @@ export const AdminProducts: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => galleryInputRef.current?.click()}
+                  aria-label="Adicionar fotos na galeria"
                   className="aspect-square bg-gray-50 border-2 border-dashed border-gray-200 rounded-lg flex items-center justify-center text-gray-400 hover:text-blue-500 hover:border-blue-300 transition-colors"
                 >
                   <Plus className="w-5 h-5" />
@@ -298,28 +314,30 @@ export const AdminProducts: React.FC = () => {
               </div>
             </Card>
 
-            <Card className="p-5 space-y-3">
+            <Card className="p-4 sm:p-5 space-y-3">
               <h3 className="text-sm font-semibold text-gray-900">Disponibilidade & Destaque</h3>
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-3">
                 <div>
                   <p className="text-xs font-semibold text-gray-800">Em estoque</p>
                   <p className="text-[11px] text-gray-400">Aparece no filtro “Em estoque”</p>
                 </div>
                 <button
                   type="button"
+                  role="switch"
+                  aria-checked={editingProduct.inStock !== false}
                   onClick={() =>
                     setEditingProduct({
                       ...editingProduct,
                       inStock: editingProduct.inStock === false ? true : false,
                     })
                   }
-                  className={`w-11 h-6 rounded-full transition-colors relative ${
-                    editingProduct.inStock !== false ? 'bg-emerald-600' : 'bg-gray-300'
+                  className={`w-12 h-7 rounded-full transition-colors relative shrink-0 ${
+                    editingProduct.inStock !== false ? 'bg-blue-700' : 'bg-gray-300'
                   }`}
                 >
                   <div
-                    className={`absolute top-0.5 w-5 h-5 bg-white rounded-full transition-all ${
-                      editingProduct.inStock !== false ? 'left-5' : 'left-0.5'
+                    className={`absolute top-1 w-5 h-5 bg-white rounded-full transition-all ${
+                      editingProduct.inStock !== false ? 'left-6' : 'left-1'
                     }`}
                   />
                 </button>
@@ -340,7 +358,8 @@ export const AdminProducts: React.FC = () => {
 
           {/* Coluna principal: Dados, Oferta e Variações/Cores */}
           <div className="lg:col-span-2 space-y-4">
-            <Card className="p-5 sm:p-6 space-y-4">
+            <Card className="p-4 sm:p-6 space-y-4">
+              <h3 className="text-sm font-semibold text-gray-900">Informações gerais</h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Field label="Nome do produto *">
                   <Input
@@ -433,7 +452,7 @@ export const AdminProducts: React.FC = () => {
             </Card>
 
             {/* Oferta especial */}
-            <Card className="p-5">
+            <Card className="p-4 sm:p-5">
               <div className="flex items-start sm:items-center justify-between gap-4 flex-col sm:flex-row">
                 <div className="flex items-start gap-3">
                   <div
@@ -452,7 +471,7 @@ export const AdminProducts: React.FC = () => {
                     </p>
                   </div>
                 </div>
-                <div className="flex items-center gap-3 self-end sm:self-auto">
+                <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
                   {editingProduct.onOffer && (
                     <Input
                       type="number"
@@ -467,15 +486,17 @@ export const AdminProducts: React.FC = () => {
                           promotionPrice: Number.isFinite(val) ? val : 0,
                         });
                       }}
-                      className="w-32"
+                      className="flex-1 sm:w-32"
                     />
                   )}
                   <button
                     type="button"
+                    role="switch"
+                    aria-checked={Boolean(editingProduct.onOffer)}
                     onClick={() =>
                       setEditingProduct({ ...editingProduct, onOffer: !editingProduct.onOffer })
                     }
-                    className={`w-12 h-7 rounded-full transition-colors relative ${
+                    className={`w-12 h-7 rounded-full transition-colors relative shrink-0 ${
                       editingProduct.onOffer ? 'bg-blue-600' : 'bg-gray-300'
                     }`}
                   >
@@ -497,7 +518,7 @@ export const AdminProducts: React.FC = () => {
               }
             />
 
-            <div className="flex items-center justify-end gap-2 pt-2">
+            <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 pt-2">
               <Button
                 type="button"
                 variant="secondary"
@@ -519,46 +540,52 @@ export const AdminProducts: React.FC = () => {
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto animate-in fade-in duration-300">
       {feedbackToast && (
-        <div className="fixed bottom-5 right-5 z-[140] px-4 py-3 rounded-xl bg-emerald-700 text-white shadow-xl text-xs font-semibold flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4" />
+        <div className="fixed bottom-20 md:bottom-5 right-4 left-4 sm:left-auto z-[140] px-4 py-3 rounded-xl bg-slate-900 text-white shadow-xl text-xs font-semibold flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
           <span>{feedbackToast}</span>
         </div>
       )}
 
-      {deleteTarget && (
-        <div className="fixed inset-0 z-[150] bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-sm w-full p-6 space-y-4">
-            <h3 className="text-base font-bold text-gray-900">Excluir produto?</h3>
-            <p className="text-xs text-gray-600 leading-relaxed">
-              O produto <span className="font-semibold text-gray-900">“{deleteTarget.name}”</span>{' '}
-              será removido do catálogo da loja.
-            </p>
-            <div className="flex justify-end gap-2 pt-2">
+      <ResponsiveModal
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        title="Excluir produto?"
+        size="sm"
+        footer={
+          deleteTarget && (
+            <div className="flex flex-col-reverse sm:flex-row justify-end gap-2">
               <Button type="button" variant="secondary" onClick={() => setDeleteTarget(null)}>
                 Cancelar
               </Button>
               <Button
                 type="button"
+                variant="danger"
                 onClick={async () => {
                   await apiDeleteProduct(deleteTarget.id);
                   setDeleteTarget(null);
                   showSuccess('Produto excluído.');
                 }}
-                className="bg-red-600 hover:bg-red-700 text-white"
               >
-                Excluir
+                Excluir produto
               </Button>
             </div>
-          </div>
-        </div>
-      )}
+          )
+        }
+      >
+        {deleteTarget && (
+          <p className="text-sm text-gray-600 leading-relaxed">
+            O produto <span className="font-semibold text-gray-900">“{deleteTarget.name}”</span> será
+            removido permanentemente do catálogo da loja.
+          </p>
+        )}
+      </ResponsiveModal>
 
       <PageHeader
         title="Produtos"
         description={`${products.length} item(s) no catálogo`}
         icon={<Package className="w-5 h-5" />}
         actions={
-          <Button onClick={() => navigate('/admin/products?action=new')}>
+          <Button onClick={() => navigate('/admin/products?action=new')} className="w-full sm:w-auto">
             <Plus className="w-4 h-4" /> Novo produto
           </Button>
         }
@@ -584,16 +611,104 @@ export const AdminProducts: React.FC = () => {
         </Select>
       </Card>
 
-      <Card className="overflow-hidden">
+      {/* MOBILE (< md): Cards responsivos de produtos */}
+      <div className="md:hidden space-y-2.5">
+        {filteredProducts.map((p) => {
+          const swatches = (p.modifiers || [])
+            .flatMap((g) => g.options)
+            .filter((o) => Boolean(o.colorHex));
+          return (
+            <Card key={p.id} className="p-3.5 space-y-3">
+              <div className="flex items-start gap-3">
+                <div className="w-16 h-16 rounded-xl bg-gray-100 overflow-hidden shrink-0 border border-gray-100">
+                  {p.imageUrl ? (
+                    <img src={p.imageUrl} loading="lazy" className="w-full h-full object-cover" alt="" />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-gray-300">
+                      <Package className="w-6 h-6" />
+                    </div>
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="font-semibold text-sm text-gray-900 line-clamp-2 leading-snug">{p.name}</p>
+                    {p.inStock === false ? (
+                      <Badge tone="neutral">Esgotado</Badge>
+                    ) : p.onOffer ? (
+                      <Badge tone="danger">Oferta</Badge>
+                    ) : (
+                      <Badge tone="success">Ativo</Badge>
+                    )}
+                  </div>
+                  <p className="text-xs text-gray-500 mt-1 truncate">
+                    {[p.category, p.brand, p.ref ? `SKU: ${p.ref}` : ''].filter(Boolean).join(' · ')}
+                  </p>
+                  <div className="flex items-center justify-between gap-2 mt-2">
+                    <div className="tabular-nums">
+                      {p.onOffer && p.promotionPrice ? (
+                        <div className="flex items-baseline gap-1.5">
+                          <span className="font-bold text-sm text-emerald-700">
+                            R$ {p.promotionPrice.toFixed(2).replace('.', ',')}
+                          </span>
+                          <span className="text-[11px] text-gray-400 line-through">
+                            R$ {p.price.toFixed(2).replace('.', ',')}
+                          </span>
+                        </div>
+                      ) : (
+                        <span className="font-bold text-sm text-gray-900">
+                          R$ {p.price.toFixed(2).replace('.', ',')}
+                        </span>
+                      )}
+                    </div>
+                    {swatches.length > 0 && (
+                      <div className="flex items-center -space-x-1">
+                        {swatches.slice(0, 5).map((sw) => (
+                          <span
+                            key={sw.id}
+                            title={sw.name}
+                            style={{ backgroundColor: sw.colorHex }}
+                            className="w-4 h-4 rounded-full border border-white ring-1 ring-black/15"
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 pt-2.5 border-t border-gray-100">
+                <Button variant="secondary" size="sm" onClick={() => openEditForm(p)} className="flex-1">
+                  <Pencil className="w-3.5 h-3.5" /> Editar
+                </Button>
+                <IconButton tone="danger" onClick={() => setDeleteTarget(p)} title="Excluir">
+                  <Trash2 className="w-4 h-4" />
+                </IconButton>
+              </div>
+            </Card>
+          );
+        })}
+
+        {filteredProducts.length === 0 && (
+          <Card className="py-12 px-4 text-center">
+            <div className="flex flex-col items-center gap-2 text-gray-400">
+              <Package className="w-8 h-8 opacity-40" />
+              <p className="text-sm">Nenhum produto encontrado</p>
+            </div>
+          </Card>
+        )}
+      </div>
+
+      {/* TABLET & DESKTOP (md+): Tabela completa com rolagem interna */}
+      <Card className="hidden md:block overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-gray-50/80 border-b border-gray-100">
               <tr className="text-left text-xs font-semibold text-gray-500">
                 <th className="px-4 py-3">Produto</th>
-                <th className="px-4 py-3 hidden md:table-cell">Categoria</th>
+                <th className="px-4 py-3">Categoria</th>
                 <th className="px-4 py-3 hidden lg:table-cell">Variações / Cores</th>
                 <th className="px-4 py-3 text-right">Preço</th>
-                <th className="px-4 py-3 hidden sm:table-cell text-center">Status</th>
+                <th className="px-4 py-3 text-center">Status</th>
                 <th className="px-4 py-3 text-right">Ações</th>
               </tr>
             </thead>
@@ -613,7 +728,7 @@ export const AdminProducts: React.FC = () => {
                       <div className="flex items-center gap-3 min-w-0">
                         <div className="w-10 h-10 rounded-lg bg-gray-100 overflow-hidden shrink-0">
                           {p.imageUrl && (
-                            <img src={p.imageUrl} className="w-full h-full object-cover" alt="" />
+                            <img src={p.imageUrl} loading="lazy" className="w-full h-full object-cover" alt="" />
                           )}
                         </div>
                         <div className="min-w-0">
@@ -625,9 +740,7 @@ export const AdminProducts: React.FC = () => {
                         </div>
                       </div>
                     </td>
-                    <td className="px-4 py-3 hidden md:table-cell text-gray-600">
-                      {p.category || '—'}
-                    </td>
+                    <td className="px-4 py-3 text-gray-600">{p.category || '—'}</td>
                     <td className="px-4 py-3 hidden lg:table-cell">
                       {totalOptions > 0 ? (
                         <div className="flex items-center gap-2">
@@ -668,7 +781,7 @@ export const AdminProducts: React.FC = () => {
                         </span>
                       )}
                     </td>
-                    <td className="px-4 py-3 hidden sm:table-cell text-center">
+                    <td className="px-4 py-3 text-center">
                       {p.inStock === false ? (
                         <Badge tone="neutral">Esgotado</Badge>
                       ) : p.onOffer ? (
@@ -679,27 +792,10 @@ export const AdminProducts: React.FC = () => {
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex justify-end gap-1">
-                        <IconButton
-                          tone="primary"
-                          onClick={() => {
-                            setEditingProduct({
-                              ...EMPTY_PRODUCT,
-                              ...p,
-                              modifiers: p.modifiers || [],
-                              galleryUrls: p.galleryUrls || [],
-                            });
-                            setFormError(null);
-                            setView('form');
-                          }}
-                          title="Editar"
-                        >
+                        <IconButton tone="primary" onClick={() => openEditForm(p)} title="Editar">
                           <Pencil className="w-4 h-4" />
                         </IconButton>
-                        <IconButton
-                          tone="danger"
-                          onClick={() => setDeleteTarget(p)}
-                          title="Excluir"
-                        >
+                        <IconButton tone="danger" onClick={() => setDeleteTarget(p)} title="Excluir">
                           <Trash2 className="w-4 h-4" />
                         </IconButton>
                       </div>

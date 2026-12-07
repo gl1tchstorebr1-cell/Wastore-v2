@@ -25,7 +25,7 @@ import {
   buildWhatsAppSendUrl,
   formatCurrencyBrl,
 } from '@rules';
-import { useAppContext } from '../store';
+import { sanitizeStoreLogoUrl, useAppContext } from '../store';
 import { OrderStatus } from '../types';
 import { frontendBrandingService } from '../src/services/branding/brandingService';
 import {
@@ -116,7 +116,9 @@ export const OrderTracking: React.FC = () => {
     const resolved = storeResolution?.identity;
     return {
       name: resolved?.commercialName || resolved?.storeName || order?.storeName || settings.name || 'ZapStore',
-      logoUrl: resolved?.logoUrl || order?.storeLogoUrl || settings.logoUrl || '',
+      logoUrl: sanitizeStoreLogoUrl(
+        resolved ? resolved.logoUrl : order?.storeLogoUrl || settings.logoUrl
+      ),
       primaryColor: resolved?.primaryColor || order?.storePrimaryColor || settings.primaryColor || '#1D4ED8',
       whatsapp: resolved?.publicContact.whatsapp || order?.storeWhatsapp || settings.whatsapp || '',
       slug: resolved?.slug || effectiveSlug,
@@ -202,8 +204,8 @@ export const OrderTracking: React.FC = () => {
     return (
       <div className="min-h-screen bg-[#F8FAFC] flex flex-col">
         <header className="bg-white border-b border-slate-200">
-          <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
-            <div className="flex items-center gap-2.5 whitespace-nowrap shrink-0">
+          <div className="max-w-5xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-3 sm:gap-8">
+            <div className="flex items-center gap-2.5 min-w-0">
               <div
                 className="w-8 h-8 rounded-lg flex items-center justify-center overflow-hidden shrink-0"
                 style={{ backgroundColor: storeIdentity.primaryColor }}
@@ -219,13 +221,13 @@ export const OrderTracking: React.FC = () => {
                   <Store className="w-4 h-4 text-white" />
                 )}
               </div>
-              <span className="text-base font-bold tracking-tight text-slate-900">
+              <span className="text-base font-bold tracking-tight text-slate-900 truncate">
                 {storeIdentity.name}
               </span>
             </div>
             <Link
               to={backToStoreHref}
-              className="text-sm font-semibold text-slate-600 hover:text-slate-950 transition-colors whitespace-nowrap shrink-0"
+              className="text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-950 transition-colors whitespace-nowrap shrink-0"
             >
               {backToStoreLabel}
             </Link>
@@ -305,10 +307,10 @@ export const OrderTracking: React.FC = () => {
     <div className="min-h-screen bg-[#F8FAFC] text-slate-900 flex flex-col">
       {/* Top Bar clean — 3 zonas equilibradas */}
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-6">
+        <div className="max-w-5xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-3 sm:gap-6">
           <Link
             to={backToStoreHref}
-            className="flex items-center gap-2.5 whitespace-nowrap shrink-0"
+            className="flex items-center gap-2 sm:gap-2.5 min-w-0"
           >
             <div
               className="w-8 h-8 rounded-lg flex items-center justify-center overflow-hidden shrink-0"
@@ -325,7 +327,7 @@ export const OrderTracking: React.FC = () => {
                 <Store className="w-4 h-4 text-white" />
               )}
             </div>
-            <span className="text-base font-bold tracking-tight text-slate-900">
+            <span className="text-sm sm:text-base font-bold tracking-tight text-slate-900 truncate">
               {storeIdentity.name}
             </span>
           </Link>
@@ -352,10 +354,12 @@ export const OrderTracking: React.FC = () => {
               target="_blank"
               rel="noopener noreferrer"
               style={{ backgroundColor: storeIdentity.primaryColor }}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold text-white hover:brightness-95 transition-all whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 min-h-[40px] rounded-xl text-xs font-semibold text-white hover:brightness-95 transition-all whitespace-nowrap shrink-0"
             >
-              <MessageCircle className="w-3.5 h-3.5" />
-              <span>Falar no WhatsApp</span>
+              <MessageCircle className="w-3.5 h-3.5 shrink-0" />
+              <span>
+                <span className="hidden xs:inline">Falar no </span>WhatsApp
+              </span>
             </a>
           </div>
         </div>
@@ -387,7 +391,7 @@ export const OrderTracking: React.FC = () => {
             <button
               type="button"
               onClick={handleCopyTrackingLink}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 self-start sm:self-auto"
+              className="inline-flex items-center justify-center gap-2 px-4 min-h-[42px] rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 self-start sm:self-auto"
             >
               {copiedLink ? (
                 <Check className="w-3.5 h-3.5 text-emerald-600" />
@@ -400,11 +404,11 @@ export const OrderTracking: React.FC = () => {
         </section>
 
         {/* Grid principal equilibrado (2 colunas no desktop) */}
-        <div className="grid grid-cols-1 lg:grid-cols-[1.35fr_0.95fr] gap-6 lg:gap-8 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-[1.35fr_0.95fr] gap-5 sm:gap-6 lg:gap-8 items-start">
           {/* Coluna Esquerda: Linha do tempo + Itens + Avaliações */}
-          <div className="space-y-6">
+          <div className="space-y-5 sm:space-y-6">
             {/* Progresso e Etapas */}
-            <section className="bg-white rounded-2xl border border-slate-200 p-6 space-y-6">
+            <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 space-y-5 sm:space-y-6">
               <div className="flex items-center justify-between gap-4">
                 <h2 className="text-base font-bold text-slate-900">Acompanhamento</h2>
                 <span className="text-xs font-semibold text-slate-500 tabular-nums">
@@ -511,7 +515,7 @@ export const OrderTracking: React.FC = () => {
             </section>
 
             {/* Itens do Pedido */}
-            <section className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+            <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 space-y-4">
               <div className="flex items-center justify-between">
                 <h2 className="text-base font-bold text-slate-900">
                   {order.items.length === 1 ? 'Item do pedido' : 'Itens do pedido'}
@@ -629,14 +633,14 @@ export const OrderTracking: React.FC = () => {
                       return (
                         <div key={productId} className="py-4 space-y-3">
                           <p className="text-sm font-semibold text-slate-900">{productName}</p>
-                          <div className="flex gap-1.5">
+                          <div className="flex gap-1">
                             {[1, 2, 3, 4, 5].map((n) => (
                               <button
                                 key={n}
                                 type="button"
                                 onClick={() => setRating(n)}
                                 aria-label={`Nota ${n}`}
-                                className="p-1"
+                                className="p-2"
                               >
                                 <Star
                                   className={`w-6 h-6 ${
@@ -652,7 +656,7 @@ export const OrderTracking: React.FC = () => {
                             value={comment}
                             onChange={(e) => setComment(e.target.value)}
                             placeholder="Deixe um comentário sobre o produto (opcional)"
-                            className="w-full border border-slate-200 rounded-xl p-3 text-sm outline-none focus:border-slate-500"
+                            className="w-full border border-slate-200 rounded-xl p-3 text-base sm:text-sm outline-none focus:border-slate-500"
                             rows={2}
                           />
                           <div className="flex items-center gap-2">
@@ -660,14 +664,14 @@ export const OrderTracking: React.FC = () => {
                               type="button"
                               onClick={() => void submitReview(productId, productName)}
                               style={{ backgroundColor: storeIdentity.primaryColor }}
-                              className="px-4 py-2 rounded-lg text-white text-xs font-semibold hover:brightness-95 transition-all"
+                              className="px-4 min-h-[42px] rounded-xl text-white text-xs font-semibold hover:brightness-95 transition-all"
                             >
                               Enviar avaliação
                             </button>
                             <button
                               type="button"
                               onClick={() => setReviewProduct(null)}
-                              className="px-3 py-2 text-xs font-medium text-slate-600 hover:text-slate-900"
+                              className="px-3 min-h-[42px] text-xs font-medium text-slate-600 hover:text-slate-900"
                             >
                               Cancelar
                             </button>
@@ -716,7 +720,7 @@ export const OrderTracking: React.FC = () => {
           </div>
 
           {/* Coluna Direita (sticky): Dados do Cliente, Entrega, Pagamento e Totais */}
-          <aside className="lg:sticky lg:top-24 bg-white rounded-2xl border border-slate-200 p-6 space-y-5">
+          <aside className="lg:sticky lg:top-24 bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 space-y-5">
             <h2 className="text-base font-bold text-slate-900">Resumo do pedido</h2>
 
             {/* Cliente */}

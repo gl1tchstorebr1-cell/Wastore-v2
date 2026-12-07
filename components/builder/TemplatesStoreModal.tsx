@@ -17,6 +17,7 @@ import type {
 } from '@shared';
 import { getTemplateDemoCatalog } from '../../src/builder/templateCatalogs';
 import { BUILDER_TEMPLATES } from '../../src/builder/templates';
+import { sanitizeStoreLogoUrl } from '../../store';
 import type { StoreSettings } from '../../types';
 import { BuilderRenderer } from './BuilderRenderer';
 
@@ -362,25 +363,35 @@ export const TemplatesStoreModal: React.FC<TemplatesStoreModalProps> = ({
   );
 
   const demoStoreOverride = useMemo<StoreSettings>(() => {
+    const cleanStoreLogo = sanitizeStoreLogoUrl(store.logoUrl);
     if (!demoTemplate || !demoCatalog || previewDataMode === 'store') {
-      return store;
+      return {
+        ...store,
+        logoUrl: cleanStoreLogo,
+      };
     }
+    const cleanSlug = demoTemplate.id.replace(/[^a-z0-9]/gi, '').toLowerCase();
     return {
       ...store,
       name: demoCatalog.demoStoreName,
       description: demoCatalog.demoTagline,
       segment: demoCatalog.nicheLabel,
+      subdomain: demoTemplate.id,
+      logoUrl: '',
+      coverImageUrl: '',
+      contactEmail: `contato@${cleanSlug}.com.br`,
       primaryColor: demoTemplate.previewAccent,
-      banners: demoCatalog.banners.length > 0 ? demoCatalog.banners : store.banners,
+      banners: demoCatalog.banners.length > 0 ? demoCatalog.banners : [],
     };
   }, [demoTemplate, demoCatalog, previewDataMode, store]);
 
   const demoDocument = useMemo(() => {
     if (!demoTemplate) return null;
     const isDemo = previewDataMode === 'demo' && Boolean(demoCatalog);
+    const cleanStoreLogo = sanitizeStoreLogoUrl(store.logoUrl);
     return demoTemplate.createDocument({
       storeName: isDemo && demoCatalog ? demoCatalog.demoStoreName : store.name,
-      logoUrl: store.logoUrl,
+      logoUrl: isDemo ? null : cleanStoreLogo || null,
       tagline: isDemo && demoCatalog ? demoCatalog.demoTagline : store.description,
     });
   }, [demoTemplate, demoCatalog, previewDataMode, store.name, store.logoUrl, store.description]);
@@ -406,35 +417,36 @@ export const TemplatesStoreModal: React.FC<TemplatesStoreModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[130] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-6xl max-h-[92vh] flex flex-col overflow-hidden">
+    <div className="fixed inset-0 z-[130] bg-slate-950/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 lg:p-6">
+      <div className="bg-white rounded-t-3xl sm:rounded-2xl border border-slate-200 shadow-2xl w-full max-w-6xl h-[94dvh] sm:h-auto sm:max-h-[92vh] flex flex-col overflow-hidden">
         {/* Cabeçalho da Loja de Templates */}
-        <header className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-4 shrink-0">
-          <div>
-            <p className="text-xs font-semibold text-blue-700">
-              Loja de Templates · {BUILDER_TEMPLATES.length} modelos multi-nicho completos
+        <header className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-200 flex items-center justify-between gap-3 shrink-0">
+          <div className="min-w-0">
+            <p className="text-[11px] sm:text-xs font-semibold text-blue-700 truncate">
+              Loja de Templates · {BUILDER_TEMPLATES.length} modelos multi-nicho
             </p>
-            <h2 className="text-lg font-bold text-slate-900 mt-0.5">
-              Escolha o modelo ideal para o seu segmento de loja
+            <h2 className="text-base sm:text-lg font-bold text-slate-900 mt-0.5 leading-snug">
+              Escolha o modelo ideal para o seu segmento
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="w-9 h-9 rounded-xl border border-slate-200 hover:bg-slate-50 flex items-center justify-center text-slate-600"
+            aria-label="Fechar Loja de Templates"
+            className="w-10 h-10 sm:w-9 sm:h-9 rounded-xl border border-slate-200 hover:bg-slate-50 flex items-center justify-center text-slate-600 shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </header>
 
         {/* Filtros por nicho */}
-        <div className="px-6 py-3 bg-slate-50 border-b border-slate-200 flex items-center gap-2 overflow-x-auto scrollbar-hide shrink-0">
+        <div className="px-4 sm:px-6 py-2.5 sm:py-3 bg-slate-50 border-b border-slate-200 flex items-center gap-2 overflow-x-auto scrollbar-hide shrink-0">
           {TEMPLATE_FILTER_TABS.map((cat) => (
             <button
               key={cat}
               type="button"
               onClick={() => setSelectedCategory(cat)}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+              className={`min-h-[38px] sm:min-h-[32px] px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
                 selectedCategory === cat
                   ? 'bg-blue-700 text-white shadow-xs'
                   : 'bg-white border border-slate-200 text-slate-600 hover:text-slate-900 hover:border-slate-300'
@@ -446,8 +458,8 @@ export const TemplatesStoreModal: React.FC<TemplatesStoreModalProps> = ({
         </div>
 
         {/* Grade de templates */}
-        <div className="flex-1 overflow-y-auto p-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
             {orderedTemplates.map((tpl) => {
               const isCurrent = tpl.id === activeTemplateId;
               return (
@@ -504,10 +516,14 @@ export const TemplatesStoreModal: React.FC<TemplatesStoreModalProps> = ({
                       type="button"
                       onClick={() => {
                         setDemoTemplate(tpl);
-                        setDemoDevice('desktop');
+                        setDemoDevice(
+                          typeof window !== 'undefined' && window.innerWidth < 640
+                            ? 'mobile'
+                            : 'desktop'
+                        );
                         setPreviewDataMode('demo');
                       }}
-                      className="h-9 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center justify-center gap-1.5"
+                      className="min-h-[42px] sm:h-9 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center justify-center gap-1.5"
                     >
                       <Eye className="w-3.5 h-3.5" />
                       Visualizar
@@ -515,9 +531,9 @@ export const TemplatesStoreModal: React.FC<TemplatesStoreModalProps> = ({
                     <button
                       type="button"
                       onClick={() => openConfirmModal(tpl)}
-                      className="h-9 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5"
+                      className="min-h-[42px] sm:h-9 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5"
                     >
-                      Aplicar template
+                      Aplicar
                     </button>
                   </div>
                 </article>
@@ -611,7 +627,7 @@ export const TemplatesStoreModal: React.FC<TemplatesStoreModalProps> = ({
             </div>
           </header>
 
-          <div className="flex-1 overflow-auto p-4 sm:p-6 flex justify-center bg-slate-950">
+          <div className="flex-1 overflow-auto p-2 sm:p-6 flex justify-center bg-slate-950">
             <div
               style={{
                 width:
@@ -620,9 +636,9 @@ export const TemplatesStoreModal: React.FC<TemplatesStoreModalProps> = ({
                     : demoDevice === 'tablet'
                       ? '768px'
                       : '100%',
-                maxWidth: '1380px',
+                maxWidth: demoDevice === 'desktop' ? '1380px' : '100%',
               }}
-              className="bg-white rounded-2xl shadow-2xl overflow-y-auto overflow-x-hidden transition-all duration-300"
+              className="bg-white rounded-xl sm:rounded-2xl shadow-2xl overflow-y-auto overflow-x-hidden transition-all duration-300"
             >
               <BuilderRenderer
                 document={demoDocument}
@@ -646,8 +662,8 @@ export const TemplatesStoreModal: React.FC<TemplatesStoreModalProps> = ({
 
       {/* Modal de Confirmação ao Aplicar Template */}
       {confirmTemplate && (
-        <div className="fixed inset-0 z-[150] bg-slate-950/75 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md p-6 space-y-4">
+        <div className="fixed inset-0 z-[150] bg-slate-950/75 flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-white rounded-t-3xl sm:rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md max-h-[92dvh] overflow-y-auto p-5 sm:p-6 pb-safe space-y-4">
             <div className="flex items-start gap-3">
               <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center shrink-0">
                 <AlertTriangle className="w-5 h-5" />

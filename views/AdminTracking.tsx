@@ -48,14 +48,14 @@ export const AdminTracking: React.FC = () => {
         description="Compartilhe o link da página de status para o cliente acompanhar o pedido em tempo real."
         icon={<Link2 className="w-5 h-5" />}
         actions={
-          <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-gray-100 dark:bg-gray-800">
+          <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-gray-100 w-full sm:w-auto">
             <button
               type="button"
               onClick={() => setFilterMode('active')}
-              className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${
+              className={`flex-1 sm:flex-none min-h-[38px] px-3 rounded-lg text-xs font-semibold transition-colors ${
                 filterMode === 'active'
-                  ? 'bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 shadow-sm'
-                  : 'text-gray-600 dark:text-gray-400 hover:text-gray-900'
+                  ? 'bg-white text-gray-900 shadow-sm'
+                  : 'text-gray-600 hover:text-gray-900'
               }`}
             >
               Em andamento
@@ -63,10 +63,10 @@ export const AdminTracking: React.FC = () => {
             <button
               type="button"
               onClick={() => setFilterMode('all')}
-              className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${
+              className={`flex-1 sm:flex-none min-h-[38px] px-3 rounded-lg text-xs font-semibold transition-colors ${
                 filterMode === 'all'
-                  ? 'bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 shadow-sm'
-                  : 'text-gray-600 dark:text-gray-400 hover:text-gray-900'
+                  ? 'bg-white text-gray-900 shadow-sm'
+                  : 'text-gray-600 hover:text-gray-900'
               }`}
             >
               Todos ({orders.length})
@@ -75,8 +75,8 @@ export const AdminTracking: React.FC = () => {
         }
       />
 
-      <Card className="p-5 sm:p-6">
-        <div className="space-y-2.5">
+      <Card className="p-4 sm:p-6">
+        <div className="space-y-3">
           {visible.length === 0 && (
             <p className="text-sm text-gray-400 py-8 text-center">
               {filterMode === 'active'
@@ -96,32 +96,36 @@ export const AdminTracking: React.FC = () => {
             return (
               <div
                 key={o.id}
-                className="flex flex-col sm:flex-row sm:items-center justify-between p-3.5 rounded-xl border border-gray-100 hover:bg-gray-50 gap-3"
+                className="flex flex-col md:flex-row md:items-center justify-between p-3.5 rounded-xl border border-gray-100 hover:bg-gray-50/70 gap-3"
               >
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2 mb-1">
-                    <span className="text-xs font-mono font-bold text-gray-500">#{o.id}</span>
-                    <p className="font-semibold text-sm text-gray-900 truncate">
-                      {o.customerName}
-                    </p>
+                    <span className="text-xs font-mono font-bold text-gray-500">#{o.id.slice(0, 10)}</span>
+                    <p className="font-semibold text-sm text-gray-900 truncate">{o.customerName}</p>
                     <Badge tone={STATUS_TONE[o.status] || 'neutral'}>{o.status}</Badge>
                   </div>
                   <p className="text-[11px] text-gray-500 truncate font-mono">{link}</p>
                 </div>
-                <div className="flex items-center gap-1.5 shrink-0">
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-gray-100">
                   {o.customerPhone && (
                     <a
                       href={whatsappCustomerLink}
                       target="_blank"
                       rel="noopener noreferrer"
                       title="Enviar status atualizado no WhatsApp do cliente"
-                      className="inline-flex items-center gap-1.5 px-3 h-9 rounded-lg text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 transition-colors"
+                      className="flex-1 md:flex-none inline-flex items-center justify-center gap-1.5 px-3 min-h-[42px] sm:min-h-[38px] rounded-xl text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 transition-colors"
                     >
-                      <MessageCircle className="w-3.5 h-3.5" />
-                      <span className="hidden md:inline">Enviar WhatsApp</span>
+                      <MessageCircle className="w-4 h-4" />
+                      <span>WhatsApp</span>
                     </a>
                   )}
-                  <Button size="sm" variant="secondary" onClick={() => void copy(o.id, o.storeSlug)}>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => void copy(o.id, o.storeSlug)}
+                    className="flex-1 md:flex-none"
+                  >
                     {copiedId === o.id ? (
                       <Check className="w-3.5 h-3.5" />
                     ) : (
@@ -134,7 +138,8 @@ export const AdminTracking: React.FC = () => {
                     target="_blank"
                     rel="noopener noreferrer"
                     title="Abrir página de status em nova guia"
-                    className="inline-flex items-center justify-center w-9 h-9 rounded-lg text-gray-500 hover:text-blue-700 hover:bg-blue-50 transition-colors"
+                    aria-label="Abrir página de rastreio"
+                    className="inline-flex items-center justify-center w-11 h-11 sm:w-9 sm:h-9 rounded-xl border border-gray-200 text-gray-500 hover:text-blue-700 hover:bg-blue-50 transition-colors shrink-0"
                   >
                     <ExternalLink className="w-4 h-4" />
                   </a>

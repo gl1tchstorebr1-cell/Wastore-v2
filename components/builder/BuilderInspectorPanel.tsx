@@ -91,7 +91,7 @@ export const BuilderInspectorPanel: React.FC<BuilderInspectorPanelProps> = ({
 
   if (!selection || !selectedSection) {
     return (
-      <aside className="w-[300px] bg-white border-l border-slate-200 p-5 flex flex-col items-center justify-center text-center shrink-0">
+      <aside className="w-full lg:w-[300px] h-full bg-white lg:border-l border-slate-200 p-5 flex flex-col items-center justify-center text-center shrink-0">
         <div className="w-11 h-11 rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center mb-3">
           <Sliders className="w-5 h-5" />
         </div>
@@ -112,7 +112,7 @@ export const BuilderInspectorPanel: React.FC<BuilderInspectorPanelProps> = ({
   if (selection.kind === 'section' || !selectedElement) {
     const { settings } = selectedSection;
     return (
-      <aside className="w-[300px] bg-white border-l border-slate-200 flex flex-col h-full shrink-0 overflow-hidden">
+      <aside className="w-full lg:w-[300px] bg-white lg:border-l border-slate-200 flex flex-col h-full shrink-0 overflow-hidden">
         <div className="px-4 py-3 border-b border-slate-100 flex items-center gap-2">
           <Layers className="w-4 h-4 text-blue-600 shrink-0" />
           <div className="min-w-0">
@@ -479,7 +479,7 @@ export const BuilderInspectorPanel: React.FC<BuilderInspectorPanelProps> = ({
   );
 
   return (
-    <aside className="w-[300px] bg-white border-l border-slate-200 flex flex-col h-full shrink-0 overflow-hidden">
+    <aside className="w-full lg:w-[300px] bg-white lg:border-l border-slate-200 flex flex-col h-full shrink-0 overflow-hidden">
       <div className="px-4 py-3 border-b border-slate-100">
         <p className="text-[10px] font-bold uppercase tracking-wider text-blue-600">Elemento</p>
         <p className="text-xs font-bold text-slate-900 truncate">{selectedElement.label}</p>

@@ -29,7 +29,11 @@ import { AdminFinance } from './views/AdminFinance';
 import { AdminReviews } from './views/AdminReviews';
 import { AdminTracking } from './views/AdminTracking';
 import { OrderTracking } from './views/OrderTracking';
-import { AdminSidebar, MobileSidebar } from './components/admin/AdminSidebar';
+import { LandingPage } from './views/LandingPage';
+import { LegalTerms } from './views/LegalTerms';
+import { LegalPrivacy } from './views/LegalPrivacy';
+import { SupportCenter } from './views/SupportCenter';
+import { AdminSidebar, MobileSidebar, AdminMobileBottomNav } from './components/admin/AdminSidebar';
 import { AdminOrderToast } from './components/admin/AdminOrderToast';
 import { Button, Card } from './components/admin/AdminUI';
 import { StoreOnboardingForm } from './components/onboarding/StoreOnboardingForm';
@@ -416,6 +420,25 @@ const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { activeStore } = useStoreContext();
   const { theme } = useTheme();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('zap_admin_sidebar_collapsed') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const handleToggleSidebar = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem('zap_admin_sidebar_collapsed', String(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
 
   const currentLabel = ROUTE_LABELS[location.pathname] || 'Admin';
   const activeStoreSlug = activeStore?.slug || activeMembership?.storeSlug || '';
@@ -429,34 +452,43 @@ const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   return (
     <div className={theme === 'dark' ? 'dark' : ''}>
       <div className="min-h-screen bg-[#F8FAFC] dark:bg-gray-950 dark:text-gray-100 transition-colors">
-        <AdminSidebar />
+        <AdminSidebar
+          collapsed={sidebarCollapsed}
+          onToggleCollapse={handleToggleSidebar}
+          onOpenMobileDrawer={() => setMobileNavOpen(true)}
+        />
         <MobileSidebar open={mobileNavOpen} onClose={() => setMobileNavOpen(false)} />
 
-        <div className="lg:pl-[240px] flex flex-col min-h-screen">
-          <header className="sticky top-0 z-30 bg-white/80 dark:bg-gray-900/80 backdrop-blur-md border-b border-gray-100 dark:border-gray-800 h-14 flex items-center px-4 lg:px-6 gap-3">
+        <div
+          className={`flex flex-col min-h-screen transition-[padding] duration-200 md:pl-[76px] ${
+            sidebarCollapsed ? 'lg:pl-[76px]' : 'lg:pl-[248px]'
+          }`}
+        >
+          <header className="sticky top-0 z-30 bg-white/90 dark:bg-gray-900/90 backdrop-blur-md border-b border-gray-100 dark:border-gray-800 h-14 flex items-center px-3 sm:px-4 lg:px-6 gap-2 sm:gap-3">
             <button
+              type="button"
               onClick={() => setMobileNavOpen(true)}
-              className="lg:hidden p-2 -ml-2 text-gray-700 dark:text-gray-200 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800"
-              aria-label="Menu"
+              className="md:hidden w-11 h-11 -ml-1.5 inline-flex items-center justify-center text-gray-700 dark:text-gray-200 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 shrink-0"
+              aria-label="Abrir menu"
             >
               <Menu className="w-5 h-5" />
             </button>
             <div className="flex items-center gap-2 text-sm min-w-0 flex-1">
-              <span className="text-gray-400 hidden sm:inline">Admin</span>
-              <span className="text-gray-300 hidden sm:inline">/</span>
+              <span className="text-gray-400 hidden sm:inline shrink-0">Admin</span>
+              <span className="text-gray-300 hidden sm:inline shrink-0">/</span>
               <span className="font-semibold text-gray-900 dark:text-gray-100 truncate">
                 {currentLabel}
               </span>
               {authMode === 'supabase' && activeStore && (
                 <span
                   title={`Tenant validado pelo servidor (${activeStore.id})`}
-                  className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-200 text-[11px] font-mono"
+                  className="hidden md:inline-flex items-center px-2 py-0.5 rounded-md bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-200 text-[11px] font-mono shrink-0"
                 >
                   /{activeStore.slug}
                 </span>
               )}
               {authMode === 'supabase' && activeRoleLabel && (
-                <span className="hidden md:inline-flex items-center px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 text-[11px] font-semibold">
+                <span className="hidden xl:inline-flex items-center px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 text-[11px] font-semibold shrink-0">
                   {activeRoleLabel}
                 </span>
               )}
@@ -467,7 +499,7 @@ const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                 aria-label="Selecionar estabelecimento"
                 value={activeStoreId || ''}
                 onChange={(e) => selectActiveStore(e.target.value)}
-                className="h-8 px-2.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-xs font-semibold text-gray-700 dark:text-gray-200 max-w-[160px] truncate"
+                className="h-9 px-2.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-xs font-semibold text-gray-700 dark:text-gray-200 max-w-[120px] sm:max-w-[160px] truncate"
               >
                 {memberships.map((m) => (
                   <option key={m.storeId} value={m.storeId}>
@@ -478,6 +510,7 @@ const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
             )}
 
             <button
+              type="button"
               onClick={toggleOrderSound}
               title={
                 orderSoundEnabled
@@ -489,23 +522,23 @@ const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                   ? 'Silenciar alerta sonoro de pedidos'
                   : 'Ativar alerta sonoro de pedidos'
               }
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
+              className={`inline-flex items-center justify-center gap-1.5 min-w-[40px] h-10 sm:h-9 sm:px-2.5 rounded-xl sm:rounded-full text-xs font-semibold border transition-colors shrink-0 ${
                 orderSoundEnabled
-                  ? 'border-green-200 bg-green-50 text-green-700 dark:border-green-800/60 dark:bg-green-950/40 dark:text-green-400'
+                  ? 'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800/60 dark:bg-blue-950/40 dark:text-blue-300'
                   : 'border-gray-200 bg-white text-gray-400 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-500'
               }`}
             >
               {orderSoundEnabled ? (
-                <Volume2 className="w-3.5 h-3.5" />
+                <Volume2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
               ) : (
-                <VolumeX className="w-3.5 h-3.5" />
+                <VolumeX className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
               )}
-              <span className="hidden md:inline text-[10px] font-bold uppercase tracking-wider">
+              <span className="hidden lg:inline text-[11px] font-semibold">
                 {orderSoundEnabled ? 'Alerta ativo' : 'Silenciado'}
               </span>
             </button>
-            <div className="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-white px-3 py-1.5 shadow-sm dark:border-gray-700 dark:bg-gray-900">
-              <span className="hidden sm:inline text-[10px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+            <div className="inline-flex items-center gap-2 rounded-xl sm:rounded-full border border-gray-200 bg-white px-2 sm:px-3 py-1.5 shadow-sm dark:border-gray-700 dark:bg-gray-900 shrink-0">
+              <span className="hidden lg:inline text-[11px] font-semibold text-gray-500 dark:text-gray-400">
                 Tema
               </span>
               <ThemeToggle />
@@ -516,17 +549,20 @@ const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                 target="_blank"
                 rel="noopener noreferrer"
                 title={`Abrir loja em nova guia (${publicStoreUrl})`}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-gray-700 dark:text-gray-200 border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+                aria-label="Ver minha loja"
+                className="inline-flex items-center justify-center gap-1.5 min-w-[40px] h-10 sm:h-9 px-2.5 sm:px-3 rounded-xl sm:rounded-lg text-xs font-semibold text-gray-700 dark:text-gray-200 border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors shrink-0 whitespace-nowrap"
               >
-                <Store className="w-3.5 h-3.5" />
+                <Store className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                 <span className="hidden sm:inline">Ver minha loja</span>
                 <ExternalLink className="w-3 h-3 opacity-60 hidden sm:inline" />
               </a>
             )}
           </header>
 
-          <main className="flex-1">{children}</main>
+          <main className="flex-1 min-w-0 pb-[76px] md:pb-0">{children}</main>
         </div>
+
+        <AdminMobileBottomNav onOpenMenu={() => setMobileNavOpen(true)} />
       </div>
     </div>
   );
@@ -571,7 +607,7 @@ const RootEntry: React.FC = () => {
   if (!isPlatformInfrastructureHost(hostname)) {
     return <TenantStorefront mode="host" />;
   }
-  return <Navigate to="/admin/login" replace />;
+  return <LandingPage />;
 };
 
 const App: React.FC = () => {
@@ -587,6 +623,9 @@ const App: React.FC = () => {
               <Route path="/loja/:slug/pedido/:id" element={<OrderTracking />} />
               <Route path="/cadastrar-loja" element={<StoreSignup />} />
               <Route path="/ativar-loja" element={<ActivateStoreInvite />} />
+              <Route path="/termos" element={<LegalTerms />} />
+              <Route path="/privacidade" element={<LegalPrivacy />} />
+              <Route path="/suporte" element={<SupportCenter />} />
               <Route path="/admin/login" element={<Login />} />
               <Route path="/admin/reset-password" element={<ResetPassword />} />
               <Route

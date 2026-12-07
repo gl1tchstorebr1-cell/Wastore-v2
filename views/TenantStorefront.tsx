@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { AlertCircle, Globe, Home, Store } from 'lucide-react';
 import type { PublicStoreResolutionResult } from '@shared';
-import { useAppContext } from '../store';
+import { sanitizeStoreLogoUrl, useAppContext } from '../store';
 import type { StoreSettings } from '../types';
 import { Storefront } from './Storefront';
 import { BuilderRenderer } from '../components/builder/BuilderRenderer';
@@ -79,8 +79,10 @@ export const TenantStorefront: React.FC<TenantStorefrontProps> = ({
     return {
       ...baseSettings,
       name: id.commercialName || id.storeName,
-      description: id.appearance.tagline || id.publicContact.description || baseSettings.description,
-      logoUrl: id.logoUrl || baseSettings.logoUrl,
+      description: id.appearance.tagline || id.publicContact.description || '',
+      logoUrl: sanitizeStoreLogoUrl(id.logoUrl),
+      coverImageUrl: '',
+      contactEmail: '',
       primaryColor: id.primaryColor,
       secondaryColor: id.secondaryColor,
       layoutType: id.appearance.layoutType,

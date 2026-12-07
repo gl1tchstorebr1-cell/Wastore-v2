@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AlertCircle, CheckCircle2, KeyRound, Lock, Mail, ShieldCheck, Store, UserPlus } from 'lucide-react';
 import type { AuthAccessContext, PlatformRole } from '@shared';
 import { webEnv } from '../src/config/env';
@@ -204,8 +204,8 @@ export const Login: React.FC = () => {
   const displayedError = errorMessage || accessError;
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-4">
-      <Card className="p-8 w-full max-w-md shadow-xl animate-in zoom-in-95 duration-300">
+    <div className="min-h-screen bg-[#F8FAFC] flex flex-col items-center justify-center p-3 sm:p-4 gap-5">
+      <Card className="p-5 sm:p-8 w-full max-w-md shadow-xl animate-in zoom-in-95 duration-300">
         <div className="text-center mb-6">
           <div className="w-14 h-14 rounded-2xl mx-auto flex items-center justify-center mb-4 shadow-lg bg-blue-600">
             <Store className="w-7 h-7 text-white" />
@@ -276,18 +276,18 @@ export const Login: React.FC = () => {
                 placeholder="••••••••"
               />
             </Field>
-            <div className="flex items-center justify-between text-xs">
+            <div className="flex items-center justify-between gap-2 text-xs">
               <button
                 type="button"
                 onClick={() => switchMode('forgot')}
-                className="font-semibold text-blue-600 hover:text-blue-800 transition-colors"
+                className="min-h-[40px] inline-flex items-center font-semibold text-blue-600 hover:text-blue-800 transition-colors"
               >
                 Esqueci minha senha
               </button>
               <button
                 type="button"
                 onClick={() => switchMode('signup')}
-                className="font-semibold text-gray-600 hover:text-gray-900 transition-colors"
+                className="min-h-[40px] inline-flex items-center font-semibold text-gray-600 hover:text-gray-900 transition-colors"
               >
                 Criar conta
               </button>
@@ -436,11 +436,11 @@ export const Login: React.FC = () => {
           </form>
         )}
 
-        <div className="mt-6 pt-5 border-t border-gray-100 flex flex-col items-center gap-2.5">
+        <div className="mt-6 pt-5 border-t border-gray-100 flex flex-col items-center gap-1.5">
           <button
             type="button"
             onClick={() => navigate('/cadastrar-loja')}
-            className="text-xs font-semibold text-blue-600 hover:text-blue-800 transition-colors"
+            className="min-h-[40px] inline-flex items-center text-xs font-semibold text-blue-600 hover:text-blue-800 transition-colors"
           >
             Cadastrar novo estabelecimento
           </button>
@@ -448,7 +448,7 @@ export const Login: React.FC = () => {
             <button
               type="button"
               onClick={() => switchMode('legacy')}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-500 hover:text-gray-800 transition-colors"
+              className="min-h-[40px] inline-flex items-center gap-1.5 text-xs font-medium text-gray-500 hover:text-gray-800 transition-colors"
             >
               <KeyRound className="w-3.5 h-3.5" />
               Usar acesso local legado (temporário)
@@ -456,6 +456,27 @@ export const Login: React.FC = () => {
           )}
         </div>
       </Card>
+
+      <nav
+        aria-label="Links institucionais e legais"
+        className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-xs text-gray-500"
+      >
+        <Link to="/" className="hover:text-blue-700 transition-colors">
+          Página inicial
+        </Link>
+        <span aria-hidden="true" className="text-gray-300">·</span>
+        <Link to="/termos" className="hover:text-blue-700 transition-colors">
+          Termos de Uso
+        </Link>
+        <span aria-hidden="true" className="text-gray-300">·</span>
+        <Link to="/privacidade" className="hover:text-blue-700 transition-colors">
+          Privacidade
+        </Link>
+        <span aria-hidden="true" className="text-gray-300">·</span>
+        <Link to="/suporte" className="hover:text-blue-700 transition-colors">
+          Suporte
+        </Link>
+      </nav>
     </div>
   );
 };

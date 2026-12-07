@@ -365,17 +365,19 @@ export const AdminBranding: React.FC = () => {
   const managedSubdomainSuggestion = `${identity.slug}.zapstore.app`;
 
   return (
-    <div className="p-4 lg:p-6 max-w-7xl mx-auto space-y-6">
+    <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-5 sm:space-y-6">
       <PageHeader
         title="Identidade Visual e Domínios"
         description={`Personalize marca, cores, tipografia e endereços exclusivos de ${identity.commercialName}.`}
+        icon={<Palette className="w-5 h-5" />}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             <Button
               type="button"
               variant="secondary"
               onClick={() => void loadData()}
               disabled={loading || saving}
+              className="flex-1 sm:flex-none"
             >
               <RefreshCw className="w-4 h-4" />
               Recarregar
@@ -384,10 +386,10 @@ export const AdminBranding: React.FC = () => {
               href={publicSlugPath}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition-colors"
+              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-3.5 min-h-[44px] sm:min-h-[40px] rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition-colors"
             >
-              <ExternalLink className="w-3.5 h-3.5" />
-              Abrir loja (/loja/{identity.slug})
+              <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">Abrir loja (/loja/{identity.slug})</span>
             </a>
           </div>
         }
@@ -465,7 +467,7 @@ export const AdminBranding: React.FC = () => {
                     )}
                   </div>
                   <div className="flex-1 space-y-1.5">
-                    <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold cursor-pointer transition-colors">
+                    <label className="inline-flex items-center justify-center gap-1.5 px-3 min-h-[40px] rounded-xl bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold cursor-pointer transition-colors">
                       <Upload className="w-3.5 h-3.5" />
                       {uploadingKind === 'logo' ? 'Enviando...' : 'Enviar logo'}
                       <input
@@ -514,7 +516,7 @@ export const AdminBranding: React.FC = () => {
                     )}
                   </div>
                   <div className="flex-1 space-y-1.5">
-                    <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold cursor-pointer transition-colors">
+                    <label className="inline-flex items-center justify-center gap-1.5 px-3 min-h-[40px] rounded-xl bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold cursor-pointer transition-colors">
                       <Upload className="w-3.5 h-3.5" />
                       {uploadingKind === 'favicon' ? 'Enviando...' : 'Enviar favicon'}
                       <input
@@ -720,8 +722,8 @@ export const AdminBranding: React.FC = () => {
         </form>
 
         {/* Coluna de Preview em tempo real + Domínios */}
-        <div className="xl:col-span-5 space-y-6">
-          <Card className="p-5 space-y-4 sticky top-20">
+        <div className="xl:col-span-5 space-y-6 min-w-0">
+          <Card className="p-4 sm:p-5 space-y-4 xl:sticky xl:top-20">
             <div className="flex items-center justify-between border-b border-gray-100 pb-3">
               <h2 className="text-sm font-bold text-gray-900">Preview em Tempo Real</h2>
               <Badge tone="info">{identity.fontFamily}</Badge>

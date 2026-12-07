@@ -176,14 +176,106 @@ export const SuperAdminPlans: React.FC = () => {
 
       {/* Gestão manual por estabelecimento */}
       <Card className="overflow-hidden">
-        <div className="px-5 py-4 border-b border-gray-100">
+        <div className="px-4 sm:px-5 py-4 border-b border-gray-100">
           <h2 className="text-base font-bold text-gray-900">Status de Plano por Estabelecimento</h2>
           <p className="text-xs text-gray-500">
             Altere o plano ou confirme o pagamento manual de cada loja com registro automático em auditoria.
           </p>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* MOBILE & TABLET (< lg): Cards */}
+        <div className="lg:hidden divide-y divide-gray-100">
+          {(overview?.stores ?? []).map((store) => {
+            const draft = drafts[store.id] ?? {
+              selectedPlanCode: store.selected_plan_code,
+              planActivationStatus: store.plan_activation_status,
+            };
+            const isDirty =
+              draft.selectedPlanCode !== store.selected_plan_code ||
+              draft.planActivationStatus !== store.plan_activation_status;
+            const statusMeta = STORE_STATUS_META[store.status];
+            const currentPlanMeta = PLAN_ACTIVATION_META[store.plan_activation_status];
+
+            return (
+              <div key={store.id} className="p-4 space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <Link
+                      to={`/super-admin/stores/${store.id}`}
+                      className="font-semibold text-sm text-gray-900 hover:text-blue-700 block truncate"
+                    >
+                      {store.name}
+                    </Link>
+                    <span className="text-xs font-mono text-gray-400">/{store.slug}</span>
+                  </div>
+                  <div className="flex flex-wrap justify-end gap-1.5 shrink-0">
+                    <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
+                    <Badge tone={store.paid_features_enabled ? 'success' : currentPlanMeta.tone}>
+                      {store.paid_features_enabled ? 'Pagos ON' : 'Bloqueados'}
+                    </Badge>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <Select
+                    aria-label={`Plano de ${store.name}`}
+                    value={draft.selectedPlanCode}
+                    onChange={(e) =>
+                      setDrafts((prev) => ({
+                        ...prev,
+                        [store.id]: {
+                          ...draft,
+                          selectedPlanCode: e.target.value as PlanCode,
+                        },
+                      }))
+                    }
+                  >
+                    <option value="free">Gratuito</option>
+                    <option value="starter">Starter</option>
+                    <option value="pro">Pro</option>
+                    <option value="enterprise">Enterprise</option>
+                  </Select>
+
+                  <Select
+                    aria-label={`Status comercial de ${store.name}`}
+                    value={draft.planActivationStatus}
+                    onChange={(e) =>
+                      setDrafts((prev) => ({
+                        ...prev,
+                        [store.id]: {
+                          ...draft,
+                          planActivationStatus: e.target.value as PlanActivationStatus,
+                        },
+                      }))
+                    }
+                  >
+                    <option value="free">Gratuito</option>
+                    <option value="trial_limited">Trial limitado</option>
+                    <option value="pending_payment">Aguardando pagamento</option>
+                    <option value="active_paid">Pago ativo</option>
+                  </Select>
+                </div>
+
+                <Button
+                  size="sm"
+                  variant={isDirty ? 'primary' : 'secondary'}
+                  disabled={!isDirty || savingId === store.id}
+                  onClick={() => void handleSaveRow(store)}
+                  className="w-full sm:w-auto"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  {savingId === store.id ? 'Salvando...' : 'Salvar alterações'}
+                </Button>
+              </div>
+            );
+          })}
+          {!loading && (overview?.stores.length ?? 0) === 0 && (
+            <p className="py-8 text-center text-xs text-gray-400">Nenhum estabelecimento cadastrado.</p>
+          )}
+        </div>
+
+        {/* DESKTOP (lg+): Tabela */}
+        <div className="hidden lg:block overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-gray-50/80 border-b border-gray-100 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">

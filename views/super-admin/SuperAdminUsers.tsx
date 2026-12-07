@@ -232,9 +232,9 @@ export const SuperAdminUsers: React.FC = () => {
                 </div>
 
                 {/* Controle de papel global */}
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="flex items-center gap-1.5">
-                    <Shield className="w-3.5 h-3.5 text-gray-400" />
+                <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2 w-full lg:w-auto">
+                  <div className="flex items-center gap-1.5 flex-1 sm:flex-none">
+                    <Shield className="w-4 h-4 text-gray-400 shrink-0" />
                     <Select
                       aria-label={`Papel global de ${user.fullName}`}
                       value={activePlatformRole || ''}
@@ -246,7 +246,7 @@ export const SuperAdminUsers: React.FC = () => {
                           val === '' ? null : (val as PlatformRole)
                         );
                       }}
-                      className="h-9 py-1 text-xs w-auto min-w-[190px]"
+                      className="w-full sm:w-auto sm:min-w-[210px]"
                     >
                       <option value="">Sem papel global (lojista)</option>
                       <option value="platform_support">Suporte (platform_support)</option>
@@ -259,6 +259,7 @@ export const SuperAdminUsers: React.FC = () => {
                     size="sm"
                     disabled={isBusy || stores.length === 0}
                     onClick={() => setAssigningUserId(isAssigning ? null : user.id)}
+                    className="w-full sm:w-auto"
                   >
                     <Link2 className="w-3.5 h-3.5" />
                     {isAssigning ? 'Cancelar vínculo' : 'Vincular a loja'}

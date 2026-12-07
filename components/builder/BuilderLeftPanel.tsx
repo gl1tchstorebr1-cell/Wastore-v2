@@ -103,9 +103,9 @@ const DraggableCatalogCard: React.FC<{
           onInsert(item.type);
         }}
         title={`Adicionar ${item.name}`}
-        className="w-6 h-6 rounded-md bg-slate-100 group-hover:bg-blue-600 group-hover:text-white text-slate-600 flex items-center justify-center shrink-0 transition-colors"
+        className="w-8 h-8 lg:w-6 lg:h-6 rounded-lg lg:rounded-md bg-slate-100 group-hover:bg-blue-600 group-hover:text-white text-slate-600 flex items-center justify-center shrink-0 transition-colors"
       >
-        <Plus className="w-3.5 h-3.5" />
+        <Plus className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
       </button>
     </div>
   );
@@ -207,9 +207,36 @@ export const BuilderLeftPanel: React.FC<BuilderLeftPanelProps> = ({
   const { tokens } = builderDoc;
 
   return (
-    <aside className="w-[310px] bg-white border-r border-slate-200 flex h-full shrink-0 overflow-hidden">
-      {/* Rail vertical de navegação */}
-      <nav className="w-[62px] border-r border-slate-200 bg-slate-50/70 py-2.5 flex flex-col items-center gap-1 shrink-0">
+    <aside className="w-full lg:w-[310px] bg-white lg:border-r border-slate-200 flex flex-col lg:flex-row h-full shrink-0 overflow-hidden">
+      {/* Navegação horizontal no mobile/tablet (< lg) para aproveitar 100% da largura do bottom sheet */}
+      <nav
+        aria-label="Abas do editor"
+        className="lg:hidden grid grid-cols-5 gap-1 p-2 border-b border-slate-200 bg-slate-50/80 shrink-0"
+      >
+        {tabs.map((tab) => {
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => onTabChange(tab.id)}
+              className={`min-h-[44px] px-1 py-1.5 rounded-xl flex flex-col items-center justify-center gap-1 transition-all ${
+                isActive
+                  ? 'bg-blue-700 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
+              }`}
+            >
+              <tab.icon className="w-4 h-4 shrink-0" />
+              <span className="text-[10px] font-bold tracking-tight leading-none truncate max-w-full">
+                {tab.label}
+              </span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Rail vertical de navegação no desktop (lg+) */}
+      <nav className="hidden lg:flex w-[62px] border-r border-slate-200 bg-slate-50/70 py-2.5 flex-col items-center gap-1 shrink-0">
         {tabs.map((tab) => {
           const isActive = activeTab === tab.id;
           return (
@@ -231,7 +258,7 @@ export const BuilderLeftPanel: React.FC<BuilderLeftPanelProps> = ({
       </nav>
 
       {/* Conteúdo da aba ativa */}
-      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
+      <div className="flex-1 flex flex-col min-w-0 min-h-0 h-full overflow-hidden">
         {/* ABA 1: ELEMENTOS */}
         {activeTab === 'elements' && (
           <div className="flex flex-col h-full overflow-hidden">
@@ -251,7 +278,7 @@ export const BuilderLeftPanel: React.FC<BuilderLeftPanelProps> = ({
                   value={elementSearch}
                   onChange={(e) => setElementSearch(e.target.value)}
                   placeholder="Buscar componente..."
-                  className="w-full h-8 pl-8 pr-2.5 rounded-lg border border-slate-200 text-xs outline-none focus:border-blue-500"
+                  className="w-full h-10 lg:h-8 pl-8 pr-2.5 rounded-lg border border-slate-200 text-sm lg:text-xs outline-none focus:border-blue-500"
                 />
               </div>
               <div className="flex flex-wrap gap-1">
@@ -372,59 +399,59 @@ export const BuilderLeftPanel: React.FC<BuilderLeftPanelProps> = ({
                           disabled={section.locked || index === 0}
                           onClick={() => onMoveSection(section.id, 'up')}
                           title="Subir"
-                          className="p-1 rounded hover:bg-slate-200/70 text-slate-500 disabled:opacity-25"
+                          className="p-2 lg:p-1 rounded-lg lg:rounded hover:bg-slate-200/70 text-slate-500 disabled:opacity-25"
                         >
-                          <ArrowUp className="w-3.5 h-3.5" />
+                          <ArrowUp className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
                         </button>
                         <button
                           type="button"
                           disabled={section.locked || index === activePage.sections.length - 1}
                           onClick={() => onMoveSection(section.id, 'down')}
                           title="Descer"
-                          className="p-1 rounded hover:bg-slate-200/70 text-slate-500 disabled:opacity-25"
+                          className="p-2 lg:p-1 rounded-lg lg:rounded hover:bg-slate-200/70 text-slate-500 disabled:opacity-25"
                         >
-                          <ArrowDown className="w-3.5 h-3.5" />
+                          <ArrowDown className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
                         </button>
                         <button
                           type="button"
                           onClick={() => onToggleSectionHidden(section.id)}
                           title={section.hidden ? 'Exibir' : 'Ocultar'}
-                          className="p-1 rounded hover:bg-slate-200/70 text-slate-500"
+                          className="p-2 lg:p-1 rounded-lg lg:rounded hover:bg-slate-200/70 text-slate-500"
                         >
                           {section.hidden ? (
-                            <EyeOff className="w-3.5 h-3.5 text-amber-600" />
+                            <EyeOff className="w-4 h-4 lg:w-3.5 lg:h-3.5 text-amber-600" />
                           ) : (
-                            <Eye className="w-3.5 h-3.5" />
+                            <Eye className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
                           )}
                         </button>
                         <button
                           type="button"
                           onClick={() => onToggleSectionLocked(section.id)}
                           title={section.locked ? 'Desbloquear posição' : 'Bloquear posição'}
-                          className="p-1 rounded hover:bg-slate-200/70 text-slate-500"
+                          className="p-2 lg:p-1 rounded-lg lg:rounded hover:bg-slate-200/70 text-slate-500"
                         >
                           {section.locked ? (
-                            <Lock className="w-3.5 h-3.5 text-blue-600" />
+                            <Lock className="w-4 h-4 lg:w-3.5 lg:h-3.5 text-blue-600" />
                           ) : (
-                            <Unlock className="w-3.5 h-3.5" />
+                            <Unlock className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
                           )}
                         </button>
                         <button
                           type="button"
                           onClick={() => onDuplicateSection(section.id)}
                           title="Duplicar"
-                          className="p-1 rounded hover:bg-slate-200/70 text-slate-500"
+                          className="p-2 lg:p-1 rounded-lg lg:rounded hover:bg-slate-200/70 text-slate-500"
                         >
-                          <Copy className="w-3.5 h-3.5" />
+                          <Copy className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
                         </button>
                         {!section.locked && (
                           <button
                             type="button"
                             onClick={() => onDeleteSection(section.id)}
                             title="Excluir"
-                            className="p-1 rounded hover:bg-red-100 text-slate-500 hover:text-red-600"
+                            className="p-2 lg:p-1 rounded-lg lg:rounded hover:bg-red-100 text-slate-500 hover:text-red-600"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Trash2 className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
                           </button>
                         )}
                       </div>

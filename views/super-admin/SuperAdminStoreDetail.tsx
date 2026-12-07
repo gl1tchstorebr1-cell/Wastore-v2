@@ -185,14 +185,14 @@ export const SuperAdminStoreDetail: React.FC = () => {
         }
         icon={<Building2 className="w-5 h-5" />}
         actions={
-          <div className="flex items-center gap-2">
-            <Button variant="secondary" size="sm" onClick={() => void loadDetail()} disabled={loading}>
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <Button variant="secondary" size="sm" onClick={() => void loadDetail()} disabled={loading} className="flex-1 sm:flex-initial">
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
               Recarregar
             </Button>
             {store && (store.status === 'active' || store.status === 'trial') && (
-              <Link to={`/loja/${store.slug}`}>
-                <Button variant="secondary" size="sm">
+              <Link to={`/loja/${store.slug}`} className="flex-1 sm:flex-initial">
+                <Button variant="secondary" size="sm" className="w-full">
                   <ExternalLink className="w-3.5 h-3.5" />
                   Abrir vitrine
                 </Button>
@@ -219,7 +219,7 @@ export const SuperAdminStoreDetail: React.FC = () => {
       {store && statusMeta && planMeta && (
         <>
           {/* Barra de ciclo de vida */}
-          <Card className="p-5 space-y-4">
+          <Card className="p-4 sm:p-5 space-y-4">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs font-semibold text-gray-500">Status operacional:</span>
@@ -298,7 +298,7 @@ export const SuperAdminStoreDetail: React.FC = () => {
           </Card>
 
           {/* Formulário de edição cadastral e plano */}
-          <Card className="p-6">
+          <Card className="p-4 sm:p-6">
             <form onSubmit={handleSave} className="space-y-6">
               <div>
                 <h2 className="text-base font-bold text-gray-900">Dados Cadastrais e Plano</h2>
@@ -403,7 +403,7 @@ export const SuperAdminStoreDetail: React.FC = () => {
               </div>
 
               <div className="flex justify-end">
-                <Button type="submit" disabled={saving}>
+                <Button type="submit" disabled={saving} className="w-full sm:w-auto">
                   <Save className="w-4 h-4" />
                   {saving ? 'Salvando...' : 'Salvar alterações'}
                 </Button>

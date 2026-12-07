@@ -1221,14 +1221,16 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
             backgroundColor: builderDoc.tokens.colors.secondary,
             color: '#FFFFFF',
           }}
-          className="fixed bottom-5 right-5 z-[140] px-4 py-3 rounded-xl shadow-xl flex items-center gap-3 text-xs font-semibold"
+          className="fixed bottom-4 left-3 right-3 sm:left-auto sm:right-5 sm:bottom-5 sm:max-w-sm z-[140] px-4 py-3 rounded-xl shadow-xl flex items-center justify-between gap-3 text-xs font-semibold"
         >
-          <ShoppingBag className="w-4 h-4" />
-          <span>{cartFeedbackToast}</span>
+          <div className="flex items-center gap-2.5 min-w-0">
+            <ShoppingBag className="w-4 h-4 shrink-0" />
+            <span className="truncate">{cartFeedbackToast}</span>
+          </div>
           <button
             type="button"
             onClick={() => setIsCartOpen(true)}
-            className="underline font-bold"
+            className="underline font-bold shrink-0 py-1"
           >
             Ver sacola
           </button>
@@ -1263,7 +1265,7 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
             style={{
               maxWidth: `${builderDoc.tokens.layout.maxWidth}px`,
             }}
-            className="w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 flex-1 space-y-12"
+            className="w-full mx-auto px-3 sm:px-6 lg:px-8 pt-5 pb-24 sm:py-10 flex-1 space-y-10 sm:space-y-12"
           >
             {/* Breadcrumb + Voltar */}
             <div
@@ -1406,7 +1408,7 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                       <button
                         type="button"
                         onClick={() => handleToggleWishlist(selectedProduct.id)}
-                        className="w-9 h-9 rounded-full border border-slate-200 flex items-center justify-center text-slate-600 hover:text-rose-500"
+                        className="w-10 h-10 rounded-full border border-slate-200 flex items-center justify-center text-slate-600 hover:text-rose-500"
                         aria-label="Favoritar"
                       >
                         <Heart
@@ -1424,7 +1426,7 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                           setCopiedShareLink(true);
                           setTimeout(() => setCopiedShareLink(false), 1800);
                         }}
-                        className="w-9 h-9 rounded-full border border-slate-200 flex items-center justify-center text-slate-600 hover:text-slate-900"
+                        className="w-10 h-10 rounded-full border border-slate-200 flex items-center justify-center text-slate-600 hover:text-slate-900"
                         aria-label="Compartilhar"
                         title={copiedShareLink ? 'Link copiado!' : 'Compartilhar link'}
                       >
@@ -1530,23 +1532,23 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                   <span className="text-xs font-bold text-slate-800 block">Quantidade</span>
                   <div
                     style={{ borderColor: builderDoc.tokens.colors.border }}
-                    className="inline-flex items-center gap-3 px-2 py-1 rounded-xl border bg-white"
+                    className="inline-flex items-center gap-2 px-1.5 py-1 rounded-xl border bg-white"
                   >
                     <button
                       type="button"
                       onClick={() => setDetailQty((q) => Math.max(1, q - 1))}
-                      className="w-8 h-8 flex items-center justify-center text-slate-600 hover:text-slate-950"
+                      className="w-10 h-10 flex items-center justify-center text-slate-600 hover:text-slate-950"
                       aria-label="Diminuir quantidade"
                     >
                       <Minus className="w-3.5 h-3.5" />
                     </button>
-                    <span className="font-bold text-sm tabular-nums w-6 text-center">
+                    <span className="font-bold text-sm tabular-nums w-7 text-center">
                       {detailQty}
                     </span>
                     <button
                       type="button"
                       onClick={() => setDetailQty((q) => q + 1)}
-                      className="w-8 h-8 flex items-center justify-center text-slate-600 hover:text-slate-950"
+                      className="w-10 h-10 flex items-center justify-center text-slate-600 hover:text-slate-950"
                       aria-label="Aumentar quantidade"
                     >
                       <Plus className="w-3.5 h-3.5" />
@@ -1664,6 +1666,7 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                           <img
                             src={sim.imageUrl}
                             alt={sim.name}
+                            loading="lazy"
                             referrerPolicy="no-referrer"
                             className="w-full h-full object-cover"
                           />
@@ -1691,6 +1694,48 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
               </section>
             )}
           </main>
+
+          {/* Barra fixa de compra rápida no mobile (thumb-zone) */}
+          {mode === 'public' && (
+            <div className="sm:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 px-3 py-2.5 pb-safe flex items-center justify-between gap-2.5 shadow-[0_-4px_20px_rgba(15,23,42,0.08)]">
+              <div className="min-w-0">
+                <p className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">
+                  Total ({detailQty}x)
+                </p>
+                <p className="text-base font-extrabold text-slate-950 tabular-nums leading-tight">
+                  {formatMoney(selectedProductUnitPrice * detailQty)}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handlePdpAdd(false)}
+                  aria-label="Adicionar à sacola"
+                  style={{
+                    borderColor: builderDoc.tokens.colors.border,
+                    borderRadius: `${builderDoc.tokens.buttons.radius}px`,
+                  }}
+                  className="w-11 h-11 border bg-white text-slate-900 flex items-center justify-center shrink-0"
+                >
+                  <ShoppingCart className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handlePdpAdd(true)}
+                  style={{
+                    backgroundColor: builderDoc.tokens.colors.primary,
+                    color: builderDoc.tokens.buttons.textColor,
+                    borderRadius: `${builderDoc.tokens.buttons.radius}px`,
+                    opacity: missingRequiredGroups.length > 0 ? 0.65 : 1,
+                  }}
+                  className="h-11 px-4 font-bold text-xs uppercase tracking-wider inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                >
+                  <MessageCircle className="w-4 h-4 shrink-0" />
+                  Comprar agora
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Rodapé da loja preservado */}
           <div>
@@ -1947,19 +1992,20 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
           >
             <div
               style={{ borderColor: builderDoc.tokens.colors.border }}
-              className="px-5 py-4 border-b flex items-center justify-between"
+              className="px-4 sm:px-5 py-3.5 sm:py-4 border-b flex items-center justify-between gap-2"
             >
               <h3 className="font-bold text-base">Sua Sacola ({cartCount})</h3>
               <button
                 type="button"
                 onClick={() => setIsCartOpen(false)}
-                className="p-1.5 rounded-lg opacity-60 hover:opacity-100"
+                aria-label="Fechar sacola"
+                className="w-10 h-10 rounded-xl opacity-70 hover:opacity-100 hover:bg-black/5 flex items-center justify-center shrink-0"
               >
-                <X className="w-4 h-4" />
+                <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-5 space-y-3">
+            <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3">
               {cart.length === 0 ? (
                 <div className="py-16 text-center opacity-60 space-y-2">
                   <ShoppingBag className="w-10 h-10 mx-auto" />
@@ -1978,60 +2024,68 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                     <img
                       src={item.imageUrl}
                       alt={item.name}
-                      className="w-14 h-14 rounded-lg object-cover shrink-0 bg-white"
+                      className="w-14 h-14 sm:w-16 sm:h-16 rounded-lg object-cover shrink-0 bg-white"
                     />
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-bold truncate">{item.name}</p>
-                      {item.chosenModifiers && item.chosenModifiers.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5 mt-1">
-                          {item.chosenModifiers.map((m, mi) => (
-                            <span
-                              key={mi}
-                              className="inline-flex items-center gap-1 text-[11px] text-slate-600 bg-white border border-slate-200 px-1.5 py-0.5 rounded"
-                            >
-                              {m.colorHex && (
-                                <span
-                                  className="w-2.5 h-2.5 rounded-full border border-slate-300"
-                                  style={{ backgroundColor: m.colorHex }}
-                                />
-                              )}
-                              {m.groupName}: {m.optionName}
-                            </span>
-                          ))}
+                    <div className="flex-1 min-w-0 space-y-2">
+                      <div>
+                        <p className="text-sm font-bold line-clamp-2 leading-snug">{item.name}</p>
+                        {item.chosenModifiers && item.chosenModifiers.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5 mt-1">
+                            {item.chosenModifiers.map((m, mi) => (
+                              <span
+                                key={mi}
+                                className="inline-flex items-center gap-1 text-[11px] text-slate-600 bg-white border border-slate-200 px-1.5 py-0.5 rounded"
+                              >
+                                {m.colorHex && (
+                                  <span
+                                    className="w-2.5 h-2.5 rounded-full border border-slate-300"
+                                    style={{ backgroundColor: m.colorHex }}
+                                  />
+                                )}
+                                {m.groupName}: {m.optionName}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2">
+                        <p
+                          style={{ color: builderDoc.tokens.colors.primary }}
+                          className="text-sm font-bold tabular-nums"
+                        >
+                          {formatMoney(item.finalPrice * item.quantity)}
+                        </p>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => updateCartQty(idx, -1)}
+                            aria-label="Diminuir quantidade"
+                            className="w-9 h-9 rounded-lg border bg-white flex items-center justify-center font-bold"
+                          >
+                            -
+                          </button>
+                          <span className="text-xs font-bold w-6 text-center tabular-nums">
+                            {item.quantity}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => updateCartQty(idx, 1)}
+                            aria-label="Aumentar quantidade"
+                            className="w-9 h-9 rounded-lg border bg-white flex items-center justify-center font-bold"
+                          >
+                            +
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => removeFromCart(idx)}
+                            aria-label="Remover item"
+                            className="w-9 h-9 text-red-500 hover:bg-red-50 rounded-lg flex items-center justify-center"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
                         </div>
-                      )}
-                      <p
-                        style={{ color: builderDoc.tokens.colors.primary }}
-                        className="text-xs font-bold tabular-nums mt-1.5"
-                      >
-                        {formatMoney(item.finalPrice * item.quantity)}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => updateCartQty(idx, -1)}
-                        className="w-7 h-7 rounded-lg border bg-white flex items-center justify-center"
-                      >
-                        -
-                      </button>
-                      <span className="text-xs font-bold w-5 text-center tabular-nums">
-                        {item.quantity}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => updateCartQty(idx, 1)}
-                        className="w-7 h-7 rounded-lg border bg-white flex items-center justify-center"
-                      >
-                        +
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => removeFromCart(idx)}
-                        className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      </div>
                     </div>
                   </div>
                 ))
@@ -2041,7 +2095,7 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
             {cart.length > 0 && (
               <div
                 style={{ borderColor: builderDoc.tokens.colors.border }}
-                className="p-5 border-t space-y-3"
+                className="p-4 sm:p-5 pb-safe border-t space-y-3"
               >
                 <div className="flex justify-between text-sm font-bold tabular-nums">
                   <span>Subtotal</span>
@@ -2054,7 +2108,7 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                     backgroundColor: builderDoc.tokens.colors.primary,
                     color: builderDoc.tokens.buttons.textColor,
                     borderRadius: `${builderDoc.tokens.buttons.radius}px`,
-                    height: `${builderDoc.tokens.buttons.height}px`,
+                    minHeight: `${Math.max(44, builderDoc.tokens.buttons.height)}px`,
                   }}
                   className="w-full font-bold text-sm flex items-center justify-center gap-2 hover:brightness-95"
                 >
@@ -2073,31 +2127,31 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
       {isCheckoutOpen && mode !== 'editor' && (
         <div className="fixed inset-0 z-[130] bg-[#F8FAFC] text-slate-900 overflow-y-auto">
           {/* Barra superior minimalista */}
-          <header className="bg-white border-b border-slate-200 px-5 sm:px-8 h-16 flex items-center sticky top-0 z-20">
-            <div className="w-full max-w-5xl mx-auto flex items-center justify-between gap-4">
-              <div className="flex items-center gap-2.5">
+          <header className="bg-white border-b border-slate-200 px-3 sm:px-8 h-16 flex items-center sticky top-0 z-20">
+            <div className="w-full max-w-5xl mx-auto flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
                 {store.logoUrl ? (
                   <img
                     src={store.logoUrl}
                     alt={store.name}
-                    className="w-8 h-8 rounded-lg object-cover border border-slate-200"
+                    className="w-8 h-8 rounded-lg object-cover border border-slate-200 shrink-0"
                   />
                 ) : (
                   <div
                     style={{ backgroundColor: builderDoc.tokens.colors.primary }}
-                    className="w-8 h-8 rounded-lg text-white flex items-center justify-center"
+                    className="w-8 h-8 rounded-lg text-white flex items-center justify-center shrink-0"
                   >
                     <Store className="w-4 h-4" />
                   </div>
                 )}
-                <span className="font-extrabold text-sm sm:text-base uppercase tracking-tight">
+                <span className="font-extrabold text-sm sm:text-base uppercase tracking-tight truncate">
                   {store.name}
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setIsCheckoutOpen(false)}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-950"
+                className="inline-flex items-center gap-1.5 min-h-[40px] px-2 text-xs font-semibold text-slate-600 hover:text-slate-950 shrink-0 whitespace-nowrap"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 Voltar à loja
@@ -2105,7 +2159,7 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
             </div>
           </header>
 
-          <main className="max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
+          <main className="max-w-5xl mx-auto px-3 sm:px-6 py-5 sm:py-12 pb-safe">
             {orderCompleted ? (
               <div className="max-w-xl mx-auto bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
                 <div className="text-center space-y-2">
@@ -2258,7 +2312,7 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                                 setCheckoutData({ ...checkoutData, customerName: e.target.value })
                               }
                               placeholder="Ex.: Maria Silva"
-                              className="w-full h-11 px-3.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-slate-500"
+                              className="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-200 text-base sm:text-sm outline-none focus:border-slate-500"
                             />
                           </div>
                           <div className="space-y-1.5">
@@ -2291,7 +2345,7 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                                 })
                               }
                               placeholder="(11) 99999-9999"
-                              className="w-full h-11 px-3.5 rounded-xl border border-slate-200 text-sm tabular-nums outline-none focus:border-slate-500"
+                              className="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-200 text-base sm:text-sm tabular-nums outline-none focus:border-slate-500"
                             />
                             <p className="text-[11px] text-slate-400">
                               Digite DDD + número (10 dígitos para fixo ou 11 para celular).
@@ -2428,7 +2482,7 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                                     placeholder="00000-000"
                                     value={checkoutData.zipCode}
                                     onChange={(e) => handleCepInputChange(e.target.value)}
-                                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm tabular-nums outline-none focus:border-slate-500"
+                                    className="w-full min-h-[44px] sm:min-h-[40px] px-3 rounded-xl border border-slate-200 text-base sm:text-sm tabular-nums outline-none focus:border-slate-500"
                                   />
                                   {cepStatus === 'loading' && (
                                     <p className="text-[10px] text-slate-400">Buscando CEP...</p>
@@ -2458,18 +2512,18 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                                     onChange={(e) =>
                                       setCheckoutData({ ...checkoutData, street: e.target.value })
                                     }
-                                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm outline-none focus:border-slate-500"
+                                    className="w-full min-h-[44px] sm:min-h-[40px] px-3 rounded-xl border border-slate-200 text-base sm:text-sm outline-none focus:border-slate-500"
                                   />
                                 </div>
                               </div>
 
-                              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                              <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-3 gap-3">
                                 <div className="space-y-1">
-                                  <div className="flex items-center justify-between">
+                                  <div className="flex items-center justify-between gap-1">
                                     <label className="text-[11px] font-semibold text-slate-600">
                                       Número *
                                     </label>
-                                    <span className="text-[10px] text-slate-400">Ex: 123 / S/N</span>
+                                    <span className="text-[10px] text-slate-400">123 / S/N</span>
                                   </div>
                                   <input
                                     type="text"
@@ -2482,7 +2536,7 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                                         number: formatAddressNumberInput(e.target.value),
                                       })
                                     }
-                                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm tabular-nums outline-none focus:border-slate-500"
+                                    className="w-full min-h-[44px] sm:min-h-[40px] px-3 rounded-xl border border-slate-200 text-base sm:text-sm tabular-nums outline-none focus:border-slate-500"
                                   />
                                 </div>
                                 <div className="col-span-1 sm:col-span-2 space-y-1">
@@ -2497,7 +2551,7 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                                     onChange={(e) =>
                                       setCheckoutData({ ...checkoutData, complement: e.target.value })
                                     }
-                                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm outline-none focus:border-slate-500"
+                                    className="w-full min-h-[44px] sm:min-h-[40px] px-3 rounded-xl border border-slate-200 text-base sm:text-sm outline-none focus:border-slate-500"
                                   />
                                 </div>
                               </div>
@@ -2515,7 +2569,7 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                                     onChange={(e) =>
                                       setCheckoutData({ ...checkoutData, neighborhood: e.target.value })
                                     }
-                                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm outline-none focus:border-slate-500"
+                                    className="w-full min-h-[44px] sm:min-h-[40px] px-3 rounded-xl border border-slate-200 text-base sm:text-sm outline-none focus:border-slate-500"
                                   />
                                 </div>
                                 <div className="space-y-1">
@@ -2530,7 +2584,7 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                                     onChange={(e) =>
                                       setCheckoutData({ ...checkoutData, city: e.target.value })
                                     }
-                                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm outline-none focus:border-slate-500"
+                                    className="w-full min-h-[44px] sm:min-h-[40px] px-3 rounded-xl border border-slate-200 text-base sm:text-sm outline-none focus:border-slate-500"
                                   />
                                 </div>
                                 <div className="space-y-1">
@@ -2561,7 +2615,7 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                                         state: formatBrStateInput(e.target.value),
                                       })
                                     }
-                                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm uppercase outline-none focus:border-slate-500"
+                                    className="w-full min-h-[44px] sm:min-h-[40px] px-3 rounded-xl border border-slate-200 text-base sm:text-sm uppercase outline-none focus:border-slate-500"
                                   />
                                 </div>
                               </div>
@@ -2578,7 +2632,7 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                                   onChange={(e) =>
                                     setCheckoutData({ ...checkoutData, landmark: e.target.value })
                                   }
-                                  className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm outline-none focus:border-slate-500"
+                                  className="w-full min-h-[44px] sm:min-h-[40px] px-3 rounded-xl border border-slate-200 text-base sm:text-sm outline-none focus:border-slate-500"
                                 />
                               </div>
                             </div>
@@ -2762,12 +2816,12 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                         value={couponInput}
                         onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
                         placeholder="Digite o código"
-                        className="flex-1 h-9 px-3 rounded-lg border border-slate-200 text-xs font-mono uppercase outline-none focus:border-slate-500"
+                        className="flex-1 min-w-0 min-h-[44px] sm:min-h-[38px] px-3 rounded-xl border border-slate-200 text-base sm:text-xs font-mono uppercase outline-none focus:border-slate-500"
                       />
                       <button
                         type="button"
                         onClick={handleApplyCoupon}
-                        className="px-3.5 h-9 rounded-lg border border-slate-300 bg-slate-50 text-xs font-bold text-slate-800 hover:bg-slate-100"
+                        className="px-4 min-h-[44px] sm:min-h-[38px] rounded-xl border border-slate-300 bg-slate-50 text-xs font-bold text-slate-800 hover:bg-slate-100 shrink-0"
                       >
                         Aplicar
                       </button>

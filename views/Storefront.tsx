@@ -467,7 +467,7 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings, storeSl
             </div>
           </section>
 
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-x-4 gap-y-8">
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-x-3 gap-y-6 sm:gap-x-4 sm:gap-y-8">
             {filteredProducts.map((p) => {
               const swatches = (p.modifiers || [])
                 .flatMap((g) => g.options || [])
@@ -483,6 +483,7 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings, storeSl
                   <div className="aspect-square rounded-2xl overflow-hidden bg-gray-50 relative mb-3 sm:mb-4 shadow-sm group-hover:shadow-xl transition-all duration-500 border border-gray-100">
                     <img
                       src={p.imageUrl}
+                      loading="lazy"
                       className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
                       alt={p.name}
                     />
@@ -546,10 +547,10 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings, storeSl
       )}
 
       {view === 'product-detail' && selectedProduct && (
-        <main className="max-w-7xl mx-auto px-3 sm:px-4 py-6 sm:py-12 animate-in slide-in-from-right duration-500">
+        <main className="max-w-7xl mx-auto px-3 sm:px-4 pt-5 pb-28 sm:py-12 animate-in slide-in-from-right duration-500">
           <button
             onClick={() => setView('catalog')}
-            className="mb-6 sm:mb-10 flex items-center gap-2 text-xs font-semibold tracking-wider text-gray-500 hover:text-black transition-colors"
+            className="mb-5 sm:mb-10 min-h-[40px] flex items-center gap-2 text-xs font-semibold tracking-wider text-gray-500 hover:text-black transition-colors"
           >
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
               <path d="m15 18-6-6 6-6" />
@@ -711,6 +712,23 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings, storeSl
               </button>
             </div>
           </div>
+
+          {/* Barra fixa de compra no mobile para alcance do polegar */}
+          <div className="sm:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-gray-200 px-3 py-2.5 pb-safe flex items-center justify-between gap-3 shadow-[0_-4px_20px_rgba(15,23,42,0.08)]">
+            <div className="min-w-0">
+              <p className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider">Total</p>
+              <p className="text-lg font-extrabold text-gray-900 tabular-nums leading-tight">
+                R$ {(classicUnitPrice * detailQty).toFixed(2).replace('.', ',')}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleAddToCart}
+              className="flex-1 max-w-[220px] min-h-[44px] px-4 rounded-xl bg-gray-900 text-white font-bold text-xs uppercase tracking-wider shadow-md active:scale-95 transition-all"
+            >
+              Adicionar ({detailQty})
+            </button>
+          </div>
         </main>
       )}
 
@@ -738,14 +756,14 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings, storeSl
                         <div className="flex-1 min-w-0">
                           <p className="font-bold text-sm text-gray-900 tracking-tight line-clamp-2 mb-1.5">{item.name}</p>
                           <p className="font-bold text-base text-gray-900 mb-3">R$ {(item.finalPrice * item.quantity).toFixed(2).replace('.', ',')}</p>
-                          <div className="flex items-center justify-between">
-                            <div className="inline-flex items-center gap-2 bg-white border border-gray-200 px-2 py-1 rounded-xl">
-                              <button onClick={() => updateCartQty(idx, -1)} className="w-7 h-7 font-bold text-gray-500 hover:text-black">-</button>
-                              <span className="font-bold text-sm w-5 text-center">{item.quantity}</span>
-                              <button onClick={() => updateCartQty(idx, 1)} className="w-7 h-7 font-bold text-gray-500 hover:text-black">+</button>
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="inline-flex items-center gap-1.5 bg-white border border-gray-200 px-1.5 py-1 rounded-xl">
+                              <button onClick={() => updateCartQty(idx, -1)} aria-label="Diminuir quantidade" className="w-9 h-9 font-bold text-gray-600 hover:text-black flex items-center justify-center">-</button>
+                              <span className="font-bold text-sm w-6 text-center tabular-nums">{item.quantity}</span>
+                              <button onClick={() => updateCartQty(idx, 1)} aria-label="Aumentar quantidade" className="w-9 h-9 font-bold text-gray-600 hover:text-black flex items-center justify-center">+</button>
                             </div>
-                            <button onClick={() => removeFromCart(idx)} className="w-9 h-9 bg-red-50 text-red-500 rounded-xl flex items-center justify-center hover:bg-red-500 hover:text-white transition-all">
-                              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                            <button onClick={() => removeFromCart(idx)} aria-label="Remover item" className="w-10 h-10 bg-red-50 text-red-500 rounded-xl flex items-center justify-center hover:bg-red-500 hover:text-white transition-all shrink-0">
+                              <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
                             </button>
                           </div>
                         </div>
@@ -845,7 +863,7 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings, storeSl
                         autoComplete="name"
                         value={checkoutData.customerName}
                         onChange={e => setCheckoutData({...checkoutData, customerName: e.target.value})}
-                        className="w-full bg-gray-50 border border-gray-100 rounded-xl px-4 py-3 text-sm font-medium text-gray-800 outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-300 transition-all"
+                        className="w-full min-h-[44px] bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-base sm:text-sm font-medium text-gray-800 outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-300 transition-all"
                         placeholder="Ex.: Maria Silva"
                       />
                     </div>
@@ -876,7 +894,7 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings, storeSl
                             customerPhone: formatBrPhoneInput(e.target.value),
                           })
                         }
-                        className="w-full bg-gray-50 border border-gray-100 rounded-xl px-4 py-3 text-sm font-medium text-gray-800 tabular-nums outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-300 transition-all"
+                        className="w-full min-h-[44px] bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-base sm:text-sm font-medium text-gray-800 tabular-nums outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-300 transition-all"
                         placeholder="(11) 99999-9999"
                       />
                     </div>
@@ -911,7 +929,7 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings, storeSl
                           autoComplete="postal-code"
                           value={checkoutData.zipCode}
                           onChange={e => handleClassicCepChange(e.target.value)}
-                          className="w-full bg-gray-50 border border-gray-100 rounded-xl px-4 py-3 text-sm font-medium text-gray-800 tabular-nums outline-none"
+                          className="w-full min-h-[44px] bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-base sm:text-sm font-medium text-gray-800 tabular-nums outline-none"
                           placeholder="00000-000"
                         />
                         {cepStatus === 'loading' && (
@@ -932,7 +950,7 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings, storeSl
                           autoComplete="street-address"
                           value={checkoutData.street}
                           onChange={e => setCheckoutData({...checkoutData, street: e.target.value})}
-                          className="w-full bg-gray-50 border border-gray-100 rounded-xl px-4 py-3 text-sm font-medium text-gray-800 outline-none"
+                          className="w-full min-h-[44px] bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-base sm:text-sm font-medium text-gray-800 outline-none"
                           placeholder="Ex.: Rua das Flores"
                         />
                       </div>
@@ -950,7 +968,7 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings, storeSl
                               number: formatAddressNumberInput(e.target.value),
                             })
                           }
-                          className="w-full bg-gray-50 border border-gray-100 rounded-xl px-4 py-3 text-sm font-medium text-gray-800 tabular-nums outline-none"
+                          className="w-full min-h-[44px] bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-base sm:text-sm font-medium text-gray-800 tabular-nums outline-none"
                           placeholder="123 ou S/N"
                         />
                       </div>
@@ -961,7 +979,7 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings, storeSl
                           maxLength={80}
                           value={checkoutData.neighborhood}
                           onChange={e => setCheckoutData({...checkoutData, neighborhood: e.target.value})}
-                          className="w-full bg-gray-50 border border-gray-100 rounded-xl px-4 py-3 text-sm font-medium text-gray-800 outline-none"
+                          className="w-full min-h-[44px] bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-base sm:text-sm font-medium text-gray-800 outline-none"
                           placeholder="Seu bairro"
                         />
                       </div>
@@ -974,7 +992,7 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings, storeSl
                           maxLength={80}
                           value={checkoutData.city}
                           onChange={e => setCheckoutData({...checkoutData, city: e.target.value})}
-                          className="w-full bg-gray-50 border border-gray-100 rounded-xl px-4 py-3 text-sm font-medium text-gray-800 outline-none"
+                          className="w-full min-h-[44px] bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-base sm:text-sm font-medium text-gray-800 outline-none"
                           placeholder="Sua cidade"
                         />
                       </div>
@@ -995,7 +1013,7 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings, storeSl
                               state: formatBrStateInput(e.target.value),
                             })
                           }
-                          className="w-full bg-gray-50 border border-gray-100 rounded-xl px-4 py-3 text-sm font-medium text-gray-800 uppercase outline-none"
+                          className="w-full min-h-[44px] bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-base sm:text-sm font-medium text-gray-800 uppercase outline-none"
                           placeholder="SP"
                         />
                       </div>
@@ -1148,21 +1166,28 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings, storeSl
 
       {/* MODAL DE FILTROS - CORREÇÃO BUG VISIBILIDADE */}
       {isFiltersModalOpen && (
-        <div className="fixed inset-0 z-[100] bg-black/70 backdrop-blur-xl flex items-center justify-center p-6 animate-in fade-in duration-300">
-          <div className="bg-white rounded-2xl w-full max-w-md p-6 sm:p-8 animate-in zoom-in-95 shadow-2xl border border-gray-100">
-            <header className="flex justify-between items-center mb-8">
+        <div
+          className="fixed inset-0 z-[100] bg-black/70 backdrop-blur-xl flex items-end sm:items-center justify-center p-0 sm:p-6 animate-in fade-in duration-300"
+          onClick={() => setIsFiltersModalOpen(false)}
+        >
+          <div
+            className="bg-white rounded-t-3xl sm:rounded-2xl w-full max-w-md max-h-[90dvh] overflow-y-auto p-5 sm:p-8 pb-safe animate-in zoom-in-95 shadow-2xl border border-gray-100"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="sm:hidden w-10 h-1 rounded-full bg-gray-200 mx-auto mb-4" />
+            <header className="flex justify-between items-center mb-6 sm:mb-8">
               <h3 className="font-bold text-xl italic tracking-tight text-gray-900 flex items-center gap-3">
                 <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><line x1="4" x2="4" y1="21" y2="14"/><line x1="4" x2="4" y1="10" y2="3"/><line x1="12" x2="12" y1="21" y2="12"/><line x1="12" x2="12" y1="8" y2="3"/><line x1="20" x2="20" y1="21" y2="16"/><line x1="20" x2="20" y1="12" y2="3"/><line x1="2" x2="6" y1="14" y2="14"/><line x1="10" x2="14" y1="8" y2="8"/><line x1="18" x2="22" y1="16" y2="16"/></svg>
                 Filtrar Preço
               </h3>
-              <button onClick={() => setIsFiltersModalOpen(false)} className="w-9 h-9 flex items-center justify-center rounded-full bg-gray-50 text-2xl font-light text-gray-500 hover:text-black hover:bg-gray-100 transition-all">×</button>
+              <button onClick={() => setIsFiltersModalOpen(false)} aria-label="Fechar filtros" className="w-10 h-10 flex items-center justify-center rounded-full bg-gray-50 text-2xl font-light text-gray-500 hover:text-black hover:bg-gray-100 transition-all">×</button>
             </header>
             
             <div className="space-y-8">
               <div>
                 <div className="flex justify-between items-end mb-4">
                   <label className="text-xs font-semibold text-gray-500 tracking-wider">Preço Máximo</label>
-                  <span className="font-bold text-xl text-blue-700">R$ {priceFilter.toFixed(2).replace('.', ',')}</span>
+                  <span className="font-bold text-xl text-blue-700 tabular-nums">R$ {priceFilter.toFixed(2).replace('.', ',')}</span>
                 </div>
                 <input 
                   type="range" 
@@ -1182,13 +1207,13 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings, storeSl
               <div className="flex flex-col gap-3">
                 <button 
                   onClick={() => setIsFiltersModalOpen(false)} 
-                  className="w-full py-4 bg-gray-900 text-white rounded-2xl font-bold text-sm tracking-wider shadow-lg hover:bg-blue-700 hover:scale-[1.01] active:scale-95 transition-all"
+                  className="w-full min-h-[48px] py-3.5 bg-gray-900 text-white rounded-2xl font-bold text-sm tracking-wider shadow-lg hover:bg-blue-700 hover:scale-[1.01] active:scale-95 transition-all"
                 >
                   Aplicar Filtros
                 </button>
                 <button 
                   onClick={() => { setPriceFilter(1000); setIsFiltersModalOpen(false); }} 
-                  className="w-full py-4 bg-gray-50 text-gray-600 rounded-2xl font-bold text-sm tracking-wider hover:text-gray-900 transition-all"
+                  className="w-full min-h-[48px] py-3.5 bg-gray-50 text-gray-600 rounded-2xl font-bold text-sm tracking-wider hover:text-gray-900 transition-all"
                 >
                   Limpar Todos
                 </button>
@@ -1199,16 +1224,23 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings, storeSl
       )}
 
       {isSuccessModalOpen && (
-        <div className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-md flex items-center justify-center p-6 animate-in fade-in">
-          <div className="bg-white rounded-2xl w-full max-w-sm p-6 sm:p-8 text-center animate-in zoom-in-95 shadow-2xl border border-gray-100">
+        <div
+          className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-6 animate-in fade-in"
+          onClick={() => setIsSuccessModalOpen(false)}
+        >
+          <div
+            className="bg-white rounded-t-3xl sm:rounded-2xl w-full max-w-sm p-6 sm:p-8 pb-safe text-center animate-in zoom-in-95 shadow-2xl border border-gray-100"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="sm:hidden w-10 h-1 rounded-full bg-gray-200 mx-auto mb-5" />
             <div className="w-20 h-20 bg-green-50 text-green-500 rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-inner">
               <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><path d="M20 6 9 17l-5-5"/></svg>
             </div>
             <p className="text-xl font-bold text-gray-900 italic tracking-tight mb-2">Adicionado!</p>
             <p className="text-sm font-medium text-gray-500 mb-8">O item já está na sua sacola.</p>
             <div className="flex flex-col gap-3">
-              <button onClick={() => setIsSuccessModalOpen(false)} className="w-full py-4 bg-gray-100 text-gray-700 rounded-2xl font-bold text-sm tracking-wider hover:bg-gray-200 transition-all">Continuar Comprando</button>
-              <button onClick={() => { setIsSuccessModalOpen(false); setView('checkout'); setCheckoutStep('bag'); }} className="w-full py-4 bg-gray-900 text-white rounded-2xl font-bold text-sm tracking-wider shadow-md hover:bg-[var(--primary-color)] transition-all">Ver Minha Sacola</button>
+              <button onClick={() => setIsSuccessModalOpen(false)} className="w-full min-h-[48px] py-3.5 bg-gray-100 text-gray-700 rounded-2xl font-bold text-sm tracking-wider hover:bg-gray-200 transition-all">Continuar Comprando</button>
+              <button onClick={() => { setIsSuccessModalOpen(false); setView('checkout'); setCheckoutStep('bag'); }} className="w-full min-h-[48px] py-3.5 bg-gray-900 text-white rounded-2xl font-bold text-sm tracking-wider shadow-md hover:bg-[var(--primary-color)] transition-all">Ver Minha Sacola</button>
             </div>
           </div>
         </div>

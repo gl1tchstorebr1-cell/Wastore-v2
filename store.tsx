@@ -57,97 +57,187 @@ interface AppContextType {
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
-// Categorias com imagens 100% funcionais (IDs estáveis do Unsplash)
-const INITIAL_CATEGORIES: Category[] = [
-  { id: 'cat_1', store_id: '1', name: 'Hambúrgueres', order_index: 1, active: true, icon: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=300&h=300&q=80' },
-  { id: 'cat_2', store_id: '1', name: 'Acompanhamentos', order_index: 2, active: true, icon: 'https://images.unsplash.com/photo-1573080496219-bb080dd4f877?auto=format&fit=crop&w=300&h=300&q=80' },
-  { id: 'cat_3', store_id: '1', name: 'Bebidas', order_index: 3, active: true, icon: 'https://images.unsplash.com/photo-1622483767028-3f66f344507c?auto=format&fit=crop&w=300&h=300&q=80' },
-  { id: 'cat_4', store_id: '1', name: 'Sobremesas', order_index: 4, active: true, icon: 'https://images.unsplash.com/photo-1551024601-bec78aea704b?auto=format&fit=crop&w=300&h=300&q=80' },
-  { id: 'cat_5', store_id: '1', name: 'Combos', order_index: 5, active: true, icon: 'https://images.unsplash.com/photo-1521305916504-4a1121188589?auto=format&fit=crop&w=300&h=300&q=80' },
+const LEGACY_BURGER_ASSET_PATTERNS = [
+  'photo-1594212699903-ec8a3eca50f5',
+  'photo-1568901346375-23c9450c58cd',
+  'photo-1550547660-d9450f859349',
 ];
 
-// Banners com imagens 100% funcionais
-const INITIAL_BANNERS: Banner[] = [
-  {
-    id: 'b1',
-    imageUrl: 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=1920&h=600&q=80',
-    active: true
-  },
-  {
-    id: 'b2',
-    imageUrl: 'https://images.unsplash.com/photo-1514327605112-b887c0e61c0a?auto=format&fit=crop&w=1920&h=600&q=80',
-    active: true
-  },
-  {
-    id: 'b3',
-    imageUrl: 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=1920&h=600&q=80',
-    active: true
+export const isLegacyBurgerLabAssetUrl = (url?: string | null): boolean => {
+  if (!url) return false;
+  const normalized = url.trim().toLowerCase();
+  return LEGACY_BURGER_ASSET_PATTERNS.some((pattern) => normalized.includes(pattern));
+};
+
+export const sanitizeStoreLogoUrl = (url?: string | null): string => {
+  if (!url || !url.trim()) return '';
+  if (isLegacyBurgerLabAssetUrl(url)) return '';
+  return url.trim();
+};
+
+const sanitizeHydratedSettings = (raw: StoreSettings): StoreSettings => {
+  const next: StoreSettings = { ...INITIAL_SETTINGS, ...raw };
+
+  if (isLegacyBurgerLabAssetUrl(next.logoUrl)) {
+    next.logoUrl = '';
   }
+  if (isLegacyBurgerLabAssetUrl(next.coverImageUrl)) {
+    next.coverImageUrl = '';
+  }
+  if (next.name?.trim().toLowerCase() === 'burger lab') {
+    next.name = 'Minha Loja';
+  }
+  if (next.subdomain?.trim().toLowerCase() === 'burgerlab') {
+    next.subdomain = 'minha-loja';
+  }
+  if (next.contactEmail?.trim().toLowerCase() === 'fome@burgerlab.com') {
+    next.contactEmail = 'contato@sualoja.com.br';
+  }
+  if (next.pixKey?.trim().toLowerCase() === 'fome@burgerlab.com') {
+    next.pixKey = '';
+  }
+  if (next.adminFullName?.trim().toLowerCase() === 'chef burger') {
+    next.adminFullName = 'Responsável da Loja';
+  }
+  if (next.welcomeMessage?.toLowerCase().includes('burger lab')) {
+    next.welcomeMessage = 'Olá! Bem-vindo à nossa loja. Como podemos ajudar?';
+  }
+  if (next.description?.trim() === 'Experiência gastronômica em cada mordida!') {
+    next.description = 'Catálogo online com atendimento direto pelo WhatsApp.';
+  }
+
+  return next;
+};
+
+// Categorias iniciais neutras para lojas em modo local
+const INITIAL_CATEGORIES: Category[] = [
+  { id: 'cat_1', store_id: '1', name: 'Destaques', order_index: 1, active: true },
+  { id: 'cat_2', store_id: '1', name: 'Lançamentos', order_index: 2, active: true },
+  { id: 'cat_3', store_id: '1', name: 'Mais Vendidos', order_index: 3, active: true },
+  { id: 'cat_4', store_id: '1', name: 'Ofertas', order_index: 4, active: true },
 ];
 
-// Produtos com imagens 100% funcionais
+const INITIAL_BANNERS: Banner[] = [];
+
 const INITIAL_PRODUCTS: Product[] = [
-  { 
-    id: 'p1', store_id: '1', category: 'Hambúrgueres', name: 'Classic Burger', 
-    description: 'Pão brioche selado na manteiga, blend bovino 160g suculento, fatias de queijo cheddar derretido e nossa exclusiva maionese artesanal da casa.', 
-    price: 28.90, 
-    imageUrl: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=800&q=80', 
-    galleryUrls: [
-      'https://images.unsplash.com/photo-1550547660-d9450f859349?auto=format&fit=crop&w=800&q=80',
-      'https://images.unsplash.com/photo-1512152272829-e3139592d56f?auto=format&fit=crop&w=800&q=80'
-    ],
-    active: true, modifiers: [], ref: 'BRG-01', onOffer: true, promotionPrice: 24.90
+  {
+    id: 'p1',
+    store_id: '1',
+    category: 'Destaques',
+    name: 'Produto Destaque 01',
+    description: 'Exemplo de produto configurável com preço promocional, variações e envio rápido pelo WhatsApp.',
+    price: 149.90,
+    imageUrl: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=800&q=80',
+    active: true,
+    modifiers: [],
+    ref: 'PRD-01',
+    onOffer: true,
+    promotionPrice: 119.90,
   },
-  { 
-    id: 'p2', store_id: '1', category: 'Acompanhamentos', name: 'Batata Rústica XL', 
-    description: 'Porção generosa de batatas rústicas cortadas à mão, temperadas com alecrim fresco e sal grosso, acompanhadas de molho barbecue.', 
-    price: 18.90, 
-    imageUrl: 'https://images.unsplash.com/photo-1573080496219-bb080dd4f877?auto=format&fit=crop&w=800&q=80', 
-    active: true, modifiers: [], ref: 'SD-01' 
+  {
+    id: 'p2',
+    store_id: '1',
+    category: 'Lançamentos',
+    name: 'Produto Lançamento 02',
+    description: 'Personalize nome, fotos, categorias e variações diretamente pelo painel administrativo.',
+    price: 89.90,
+    imageUrl: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=800&q=80',
+    active: true,
+    modifiers: [],
+    ref: 'PRD-02',
   },
-  { 
-    id: 'p3', store_id: '1', category: 'Bebidas', name: 'Soda Italiana Blue', 
-    description: 'Refrescante soda italiana sabor blueberry com gelo e fatias de limão siciliano.', 
-    price: 12.50, 
-    imageUrl: 'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&w=800&q=80', 
-    active: true, modifiers: [], ref: 'DRK-01' 
+  {
+    id: 'p3',
+    store_id: '1',
+    category: 'Mais Vendidos',
+    name: 'Produto Essencial 03',
+    description: 'Item de demonstração pronto para ser substituído pelo catálogo real do seu estabelecimento.',
+    price: 199.00,
+    imageUrl: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=800&q=80',
+    active: true,
+    modifiers: [],
+    ref: 'PRD-03',
   },
-  { 
-    id: 'p4', store_id: '1', category: 'Sobremesas', name: 'Double Choco Donut', 
-    description: 'Donut artesanal recheado com creme de avelã e cobertura de chocolate belga.', 
-    price: 14.00, 
-    imageUrl: 'https://images.unsplash.com/photo-1551024601-bec78aea704b?auto=format&fit=crop&w=800&q=80', 
-    active: true, modifiers: [], ref: 'SW-01' 
+  {
+    id: 'p4',
+    store_id: '1',
+    category: 'Ofertas',
+    name: 'Kit Promocional 04',
+    description: 'Combo especial com desconto aplicado direto na vitrine e fechamento rápido no WhatsApp.',
+    price: 129.90,
+    imageUrl: 'https://images.unsplash.com/photo-1526170375885-4d8ecf77b99f?auto=format&fit=crop&w=800&q=80',
+    active: true,
+    modifiers: [],
+    ref: 'PRD-04',
+    onOffer: true,
+    promotionPrice: 99.90,
   },
 ];
 
 const INITIAL_SETTINGS: StoreSettings = {
-  id: '1', name: 'Burger Lab', description: 'Experiência gastronômica em cada mordida!', segment: 'Alimentação', subdomain: 'burgerlab',
-  whatsapp: '5581920011857', primaryColor: '#0012d5', secondaryColor: '#F3F4F6', backgroundColor: '#FFFFFF', textColor: '#111827',
-  fontFamily: 'Inter', buttonRadius: 12, cardRadius: 24, showCategoryIcons: true,
-  logoUrl: 'https://images.unsplash.com/photo-1594212699903-ec8a3eca50f5?auto=format&fit=crop&w=200&h=200&q=80', 
-  coverImageUrl: 'https://images.unsplash.com/photo-1550547660-d9450f859349?auto=format&fit=crop&w=1200&h=480&q=80',
+  id: '1',
+  name: 'Minha Loja',
+  description: 'Catálogo online com atendimento direto pelo WhatsApp.',
+  segment: 'Varejo',
+  subdomain: 'minha-loja',
+  whatsapp: '5511999999999',
+  primaryColor: '#1D4ED8',
+  secondaryColor: '#F3F4F6',
+  backgroundColor: '#FFFFFF',
+  textColor: '#111827',
+  fontFamily: 'Inter',
+  buttonRadius: 12,
+  cardRadius: 24,
+  showCategoryIcons: true,
+  logoUrl: '',
+  coverImageUrl: '',
   qrCodeUrl: '',
-  banners: INITIAL_BANNERS, 
-  welcomeMessage: 'Olá! Bem-vindo ao Burger Lab. O que vamos pedir hoje?', 
-  minOrderValue: 20, businessHours: INITIAL_HOURS, layoutType: 'grid',
-  address: 'Av. Paulista', zipCode: '01310-100', number: '1000', neighborhood: 'Bela Vista',
-  complement: 'Térreo', landmark: 'Próximo ao MASP', state: 'São Paulo', city: 'São Paulo',
+  banners: INITIAL_BANNERS,
+  welcomeMessage: 'Olá! Bem-vindo à nossa loja. Como podemos ajudar?',
+  minOrderValue: 0,
+  businessHours: INITIAL_HOURS,
+  layoutType: 'grid',
+  address: 'Av. Paulista',
+  zipCode: '01310-100',
+  number: '1000',
+  neighborhood: 'Bela Vista',
+  complement: 'Sala 10',
+  landmark: '',
+  state: 'São Paulo',
+  city: 'São Paulo',
   showAddressOnFooter: true,
-  instagramUrl: 'https://instagram.com', facebookUrl: 'https://facebook.com', youtubeUrl: '',
-  contactEmail: 'fome@burgerlab.com',
-  acceptCash: true, acceptDebit: true, debitFlags: 'Visa, Mastercard, Elo',
-  acceptCredit: true, creditFlags: 'Visa, Mastercard, Elo',
-  acceptPix: true, pixKey: 'fome@burgerlab.com', pixType: 'Email',
-  acceptTicket: false, acceptOtherPayment: false,
-  deliveryMode: 'daily', allowsDelivery: true, allowsPickup: true, allowsOtherDelivery: false,
-  adminFullName: 'Chef Burger', adminBirthDate: '1985-05-20', adminDocType: 'CPF', adminDocNumber: '111.222.333-44',
-  loyaltyEnabled: true, pointsPerReal: 1, pointValue: 0.1
+  instagramUrl: '',
+  facebookUrl: '',
+  youtubeUrl: '',
+  contactEmail: 'contato@sualoja.com.br',
+  acceptCash: true,
+  acceptDebit: true,
+  debitFlags: 'Visa, Mastercard, Elo',
+  acceptCredit: true,
+  creditFlags: 'Visa, Mastercard, Elo',
+  acceptPix: true,
+  pixKey: '',
+  pixType: 'Email',
+  acceptTicket: false,
+  acceptOtherPayment: false,
+  deliveryMode: 'daily',
+  allowsDelivery: true,
+  allowsPickup: true,
+  allowsOtherDelivery: false,
+  adminFullName: 'Responsável da Loja',
+  adminBirthDate: '',
+  adminDocType: 'CPF',
+  adminDocNumber: '',
+  loyaltyEnabled: true,
+  pointsPerReal: 1,
+  pointValue: 0.1,
 };
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [isLoggedIn, setIsLoggedIn] = useState(() => localStorageAdapter.getRaw(STORAGE_KEYS.ADMIN_AUTH) === 'true');
-  const [settings, setSettings] = useState<StoreSettings>(() => localStorageAdapter.getJson(STORAGE_KEYS.SETTINGS, INITIAL_SETTINGS));
+  const [settings, setSettings] = useState<StoreSettings>(() =>
+    sanitizeHydratedSettings(localStorageAdapter.getJson(STORAGE_KEYS.SETTINGS, INITIAL_SETTINGS))
+  );
   const [products, setProducts] = useState<Product[]>(() => localStorageAdapter.getJson(STORAGE_KEYS.PRODUCTS, INITIAL_PRODUCTS));
   const [categories, setCategories] = useState<Category[]>(() => localStorageAdapter.getJson(STORAGE_KEYS.CATEGORIES, INITIAL_CATEGORIES));
   const [orders, setOrders] = useState<Order[]>(() => localStorageAdapter.getJson(STORAGE_KEYS.ORDERS, []));

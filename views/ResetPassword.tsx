@@ -41,8 +41,8 @@ export const ResetPassword: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-4">
-      <Card className="p-8 w-full max-w-md shadow-xl">
+    <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-3 sm:p-4">
+      <Card className="p-5 sm:p-8 w-full max-w-md shadow-xl">
         <div className="text-center mb-6">
           <div className="w-12 h-12 rounded-2xl bg-blue-600 text-white mx-auto flex items-center justify-center mb-3">
             <KeyRound className="w-6 h-6" />

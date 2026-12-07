@@ -133,8 +133,8 @@ export const ActivateStoreInvite: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-4">
-      <Card className="p-6 sm:p-8 w-full max-w-lg shadow-xl space-y-5">
+    <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-3 sm:p-4">
+      <Card className="p-5 sm:p-8 w-full max-w-lg shadow-xl space-y-5">
         <div className="text-center space-y-1.5">
           <div className="w-12 h-12 rounded-2xl bg-blue-700 text-white mx-auto flex items-center justify-center">
             <Store className="w-6 h-6" />
@@ -173,22 +173,22 @@ export const ActivateStoreInvite: React.FC = () => {
           </div>
         ) : (
           <>
-            <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 text-xs space-y-1.5">
-              <div className="flex items-center justify-between">
+            <div className="rounded-xl border border-gray-200 bg-gray-50 p-3.5 sm:p-4 text-xs space-y-2">
+              <div className="flex flex-col xs:flex-row xs:items-center justify-between gap-0.5">
                 <span className="text-gray-500">Estabelecimento:</span>
-                <span className="font-bold text-gray-900">{preview.storeName}</span>
+                <span className="font-bold text-gray-900 break-words">{preview.storeName}</span>
               </div>
-              <div className="flex items-center justify-between">
+              <div className="flex flex-col xs:flex-row xs:items-center justify-between gap-0.5">
                 <span className="text-gray-500">Endereço:</span>
-                <span className="font-mono font-semibold text-gray-800">/{preview.storeSlug}</span>
+                <span className="font-mono font-semibold text-gray-800 break-all">/{preview.storeSlug}</span>
               </div>
-              <div className="flex items-center justify-between">
+              <div className="flex flex-col xs:flex-row xs:items-center justify-between gap-0.5">
                 <span className="text-gray-500">Responsável:</span>
-                <span className="font-semibold text-gray-800">{preview.responsibleName}</span>
+                <span className="font-semibold text-gray-800 break-words">{preview.responsibleName}</span>
               </div>
-              <div className="flex items-center justify-between">
+              <div className="flex flex-col xs:flex-row xs:items-center justify-between gap-0.5">
                 <span className="text-gray-500">E-mail convidado:</span>
-                <span className="font-mono text-gray-800">{preview.maskedEmail}</span>
+                <span className="font-mono text-gray-800 break-all">{preview.maskedEmail}</span>
               </div>
             </div>
 
@@ -216,7 +216,7 @@ export const ActivateStoreInvite: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setAuthTab('signup')}
-                    className={`py-2 rounded-lg text-xs font-semibold ${
+                    className={`min-h-[42px] py-2 rounded-lg text-xs font-semibold ${
                       authTab === 'signup' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500'
                     }`}
                   >
@@ -225,7 +225,7 @@ export const ActivateStoreInvite: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setAuthTab('signin')}
-                    className={`py-2 rounded-lg text-xs font-semibold ${
+                    className={`min-h-[42px] py-2 rounded-lg text-xs font-semibold ${
                       authTab === 'signin' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500'
                     }`}
                   >

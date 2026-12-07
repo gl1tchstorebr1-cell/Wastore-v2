@@ -201,7 +201,13 @@ function mapRowToVisualIdentity(row: StoreBrandingRow): StoreVisualIdentity {
     commercialName: (row.commercial_name || row.store_name).trim(),
     status: row.status,
     segment: row.segment ?? 'outros',
-    logoUrl: row.logo_url && isSafeHttpUrl(row.logo_url) ? row.logo_url : null,
+    logoUrl:
+      row.logo_url &&
+      isSafeHttpUrl(row.logo_url) &&
+      !row.logo_url.includes('photo-1594212699903-ec8a3eca50f5') &&
+      !row.logo_url.includes('photo-1568901346375-23c9450c58cd')
+        ? row.logo_url
+        : null,
     faviconUrl: row.favicon_url && isSafeHttpUrl(row.favicon_url) ? row.favicon_url : null,
     primaryColor: row.primary_color && isValidHexColor(row.primary_color) ? row.primary_color : '#F97316',
     secondaryColor:

@@ -22,6 +22,7 @@ import { STORE_SEGMENTS, STORE_SEGMENT_LABELS } from '@validation';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { frontendSuperAdminService } from '../../src/services/superAdmin/superAdminService';
 import { Badge, Button, Card, Input, PageHeader, Select } from '../../components/admin/AdminUI';
+import { ResponsiveModal } from '../../components/ui/ResponsiveModal';
 import { StoreOnboardingForm } from '../../components/onboarding/StoreOnboardingForm';
 import {
   PLAN_ACTIVATION_META,
@@ -194,28 +195,26 @@ export const SuperAdminStores: React.FC = () => {
         </Card>
       )}
 
-      {showCreateForm && (
-        <Card className="p-6 space-y-4">
-          <div>
-            <h2 className="text-base font-bold text-gray-900">Cadastro Manual de Estabelecimento</h2>
-            <p className="text-xs text-gray-500 mt-0.5">
-              Cria a loja, configurações iniciais, associação do proprietário (ou convite seguro) e
-              registra a ação no histórico de auditoria.
-            </p>
-          </div>
-          <StoreOnboardingForm
-            mode="manual"
-            submitLabel="Cadastrar estabelecimento"
-            onSubmit={async (payload) => {
-              if (!accessToken) throw new Error('Sessão expirada.');
-              const result = await frontendSuperAdminService.createStoreManual(accessToken, payload);
-              setCreatedResult(result);
-              setShowCreateForm(false);
-              await loadStores();
-            }}
-          />
-        </Card>
-      )}
+      <ResponsiveModal
+        open={showCreateForm}
+        onClose={() => setShowCreateForm(false)}
+        title="Cadastro Manual de Estabelecimento"
+        description="Cria a loja, configurações iniciais, vínculo do proprietário (ou convite seguro) e registra a ação na auditoria."
+        size="xl"
+        fullScreenOnMobile
+      >
+        <StoreOnboardingForm
+          mode="manual"
+          submitLabel="Cadastrar estabelecimento"
+          onSubmit={async (payload) => {
+            if (!accessToken) throw new Error('Sessão expirada.');
+            const result = await frontendSuperAdminService.createStoreManual(accessToken, payload);
+            setCreatedResult(result);
+            setShowCreateForm(false);
+            await loadStores();
+          }}
+        />
+      </ResponsiveModal>
 
       {/* Barra de pesquisa e filtros */}
       <Card className="p-4">
@@ -270,8 +269,106 @@ export const SuperAdminStores: React.FC = () => {
         </div>
       </Card>
 
-      {/* Tabela responsiva de estabelecimentos */}
-      <Card className="overflow-hidden">
+      {/* MOBILE (< md): Cards responsivos de estabelecimentos */}
+      <div className="md:hidden space-y-3">
+        {stores.map((store) => {
+          const statusMeta = STORE_STATUS_META[store.status];
+          const planMeta = PLAN_ACTIVATION_META[store.plan_activation_status];
+          const isBusy = busyStoreId === store.id;
+
+          return (
+            <Card key={store.id} className="p-4 space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <Link
+                    to={`/super-admin/stores/${store.id}`}
+                    className="font-bold text-sm text-gray-900 hover:text-blue-700 block truncate"
+                  >
+                    {store.name}
+                  </Link>
+                  <p className="text-xs text-gray-500 truncate mt-0.5">
+                    <span className="font-mono">/{store.slug}</span> ·{' '}
+                    {STORE_SEGMENT_LABELS[store.segment] || store.segment}
+                  </p>
+                </div>
+                <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                <Badge tone={planMeta.tone}>
+                  {PLAN_CODE_LABELS[store.selected_plan_code]} · {planMeta.label}
+                </Badge>
+                <span className="text-gray-500">
+                  {store.members_count} membro(s) · {store.domains_count} domínio(s)
+                </span>
+              </div>
+
+              <p className="text-xs text-gray-500 truncate">
+                {store.responsible_name || 'Sem responsável'} ·{' '}
+                {store.contact_email || store.owner_email || '—'}
+              </p>
+
+              <div className="flex flex-wrap items-center gap-2 pt-2.5 border-t border-gray-100">
+                <Link to={`/super-admin/stores/${store.id}`} className="flex-1">
+                  <Button variant="secondary" size="sm" className="w-full">
+                    Detalhes
+                  </Button>
+                </Link>
+                {(store.status === 'pending_setup' || store.status === 'trial') && (
+                  <Button
+                    size="sm"
+                    disabled={isBusy}
+                    onClick={() => void handleStatusAction(store, 'activate')}
+                    className="flex-1"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" /> Ativar
+                  </Button>
+                )}
+                {store.status === 'active' && (
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    disabled={isBusy}
+                    onClick={() => void handleStatusAction(store, 'suspend')}
+                    className="flex-1"
+                  >
+                    <Ban className="w-3.5 h-3.5" /> Suspender
+                  </Button>
+                )}
+                {(store.status === 'suspended' || store.status === 'canceled') && (
+                  <Button
+                    size="sm"
+                    disabled={isBusy}
+                    onClick={() => void handleStatusAction(store, 'reactivate')}
+                    className="flex-1"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" /> Reativar
+                  </Button>
+                )}
+                {(store.status === 'active' || store.status === 'trial') && (
+                  <Link
+                    to={`/loja/${store.slug}`}
+                    className="inline-flex items-center justify-center w-11 h-11 rounded-xl border border-gray-200 text-gray-500 hover:text-blue-700 hover:bg-blue-50 transition-colors shrink-0"
+                    title="Abrir vitrine pública"
+                    aria-label="Abrir vitrine pública"
+                  >
+                    <ExternalLink className="w-4 h-4" />
+                  </Link>
+                )}
+              </div>
+            </Card>
+          );
+        })}
+
+        {!loading && stores.length === 0 && (
+          <Card className="py-10 px-4 text-center text-sm text-gray-400">
+            Nenhum estabelecimento encontrado com os filtros aplicados.
+          </Card>
+        )}
+      </div>
+
+      {/* TABLET & DESKTOP (md+): Tabela responsiva de estabelecimentos */}
+      <Card className="hidden md:block overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
