@@ -29,6 +29,13 @@ interface AppContextType {
   saveCoupon: (coupon: Partial<Coupon>) => Promise<void>;
   deleteCoupon: (id: string) => Promise<void>;
   saveSettings: (newSettings: StoreSettings) => Promise<void>;
+  replaceCatalogFromTemplate: (payload: {
+    categories: Category[];
+    products: Product[];
+    banners?: Banner[];
+    segment?: string;
+    reviews?: Review[];
+  }) => Promise<void>;
   createOrder: (order: Partial<Order>) => Promise<void>;
   updateOrderStatus: (id: string, status: OrderStatus) => Promise<void>;
   updateOrderPayment: (id: string, status: 'pending' | 'paid') => Promise<void>;
@@ -250,6 +257,41 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const saveSettings = async (s: StoreSettings) => { setSettings(s); };
 
+  const replaceCatalogFromTemplate = async (payload: {
+    categories: Category[];
+    products: Product[];
+    banners?: Banner[];
+    segment?: string;
+    reviews?: Review[];
+  }) => {
+    const targetStoreId = settings.id || '1';
+    const nextCategories = payload.categories.map((cat, idx) => ({
+      ...cat,
+      store_id: targetStoreId,
+      order_index: cat.order_index || idx + 1,
+    }));
+    const nextProducts = payload.products.map((prod) => ({
+      ...prod,
+      store_id: targetStoreId,
+    }));
+    setCategories(nextCategories);
+    setProducts(nextProducts);
+    if (payload.reviews && payload.reviews.length > 0) {
+      setReviews(
+        payload.reviews.map((rev) => ({
+          ...rev,
+          store_id: targetStoreId,
+        }))
+      );
+    }
+    setCart([]);
+    setSettings((prev) => ({
+      ...prev,
+      segment: payload.segment || prev.segment,
+      banners: payload.banners && payload.banners.length > 0 ? payload.banners : prev.banners,
+    }));
+  };
+
   const saveProduct = async (p: Partial<Product>) => {
     setProducts(prev => {
       const exists = prev.find(item => item.id === p.id);
@@ -350,7 +392,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     <AppContext.Provider value={{
       settings, products, categories, orders, coupons, cart, reviews, customerPoints,
       addToCart, removeFromCart, updateCartQty, clearCart,
-      saveCoupon, deleteCoupon, saveCategory, deleteCategory, saveProduct, deleteProduct, saveSettings,
+      saveCoupon, deleteCoupon, saveCategory, deleteCategory, saveProduct, deleteProduct, saveSettings, replaceCatalogFromTemplate,
       createOrder, updateOrderStatus, updateOrderPayment, clearOrders,
       addReview, deleteReview, getProductRating, adjustCustomerPoints,
       isLoggedIn, login, logout,

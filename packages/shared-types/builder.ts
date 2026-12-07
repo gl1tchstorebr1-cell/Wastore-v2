@@ -250,6 +250,7 @@ export interface BuilderTemplateDefinition {
   previewSecondary: string;
   previewBackground: string;
   previewSurface: string;
+  previewImageUrl?: string;
   mobileOptimized: boolean;
   isDefaultTemplate?: boolean;
   featured?: boolean;

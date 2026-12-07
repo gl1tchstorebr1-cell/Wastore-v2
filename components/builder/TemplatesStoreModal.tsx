@@ -3,10 +3,11 @@ import {
   AlertTriangle,
   Check,
   Eye,
+  Layers,
   Monitor,
   ShieldCheck,
   Smartphone,
-  Sparkles,
+  Store,
   Tablet,
   X,
 } from 'lucide-react';
@@ -14,6 +15,7 @@ import type {
   BuilderDeviceMode,
   BuilderTemplateDefinition,
 } from '@shared';
+import { getTemplateDemoCatalog } from '../../src/builder/templateCatalogs';
 import { BUILDER_TEMPLATES } from '../../src/builder/templates';
 import type { StoreSettings } from '../../types';
 import { BuilderRenderer } from './BuilderRenderer';
@@ -23,49 +25,63 @@ interface TemplatesStoreModalProps {
   onClose: () => void;
   activeTemplateId: string;
   store: StoreSettings;
-  onApplyTemplate: (templateId: string, publishImmediately: boolean) => Promise<void>;
+  onApplyTemplate: (
+    templateId: string,
+    publishImmediately: boolean,
+    importDemoCatalog?: boolean
+  ) => Promise<void>;
 }
 
 const TEMPLATE_FILTER_TABS = [
   'Todos',
+  'Tênis & Sneakers',
+  'Suplementos',
+  'Roupas & Moda',
+  'Autopeças',
+  'Pet Shop',
+  'Pizzaria',
+  'Eletrônicos & Tech',
+  'Beleza & Cosméticos',
   'Estilo Shopify',
-  'Comercial',
-  'Moda & Vestuário',
-  'Tecnológico',
-  'Moderno',
-  'Minimalista',
-  'Elegante',
-  'Premium',
-  'Promocional',
 ] as const;
 
 type TemplateFilterTab = (typeof TEMPLATE_FILTER_TABS)[number];
 
+const SHOPIFY_STYLE_TEMPLATE_IDS = new Set([
+  'shopify-commerce-pro',
+  'fashion-lookbook-d2c',
+  'sneaker-drop-pro',
+  'autoparts-pro',
+  'petshop-care',
+  'pizzaria-forno',
+]);
+
 /**
- * Miniatura estrutural fiel ao layout real de cada template (incluindo estilo Shopify).
+ * Miniatura estrutural fiel ao layout e ao nicho de cada template,
+ * exibindo hero fotográfico do segmento + produtos de demonstração reais do nicho.
  */
 const TemplateStructuralPreview: React.FC<{ template: BuilderTemplateDefinition }> = ({
   template,
 }) => {
-  const isShopify =
-    template.id === 'shopify-commerce-pro' || template.id === 'fashion-lookbook-d2c';
+  const demoCatalog = useMemo(() => getTemplateDemoCatalog(template.id), [template.id]);
+  const isShopify = SHOPIFY_STYLE_TEMPLATE_IDS.has(template.id);
   const isDark = template.previewBackground === '#09090B';
   const isSplit = ['modern-studio', 'editorial-luxe', 'vital-promo', 'tech-grid'].includes(
     template.id
   );
   const isCentered = ['minimal-atelier', 'noir-premium'].includes(template.id);
   const isBoldHeader = template.id === 'vital-promo';
-  const cols = ['default-zapstore', 'vital-promo', 'tech-grid', 'shopify-commerce-pro', 'fashion-lookbook-d2c'].includes(
-    template.id
-  )
-    ? 4
-    : 3;
+  const cols =
+    isShopify || ['default-zapstore', 'vital-promo', 'tech-grid'].includes(template.id) ? 4 : 3;
+
+  const previewProducts = demoCatalog.products.slice(0, cols);
+  const heroArt = template.previewImageUrl || demoCatalog.products[0]?.imageUrl || '';
 
   if (isShopify) {
     return (
       <div
         style={{ backgroundColor: template.previewBackground }}
-        className="w-full aspect-[16/10] rounded-xl overflow-hidden border border-slate-200 flex flex-col select-none"
+        className="w-full aspect-[16/10] rounded-xl overflow-hidden border border-slate-200 flex flex-col select-none shadow-xs"
       >
         {/* Faixa superior promocional */}
         <div
@@ -77,22 +93,20 @@ const TemplateStructuralPreview: React.FC<{ template: BuilderTemplateDefinition 
           <span className="w-12 h-1 rounded-full bg-white/80" />
         </div>
 
-        {/* Cabeçalho Shopify (logo + links + busca + sacola) */}
+        {/* Cabeçalho Shopify */}
         <div className="h-6 px-3 border-b border-slate-200 flex items-center justify-between shrink-0 bg-white">
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 min-w-0">
             <span
               style={{ backgroundColor: template.previewAccent }}
-              className="w-2.5 h-2.5 rounded-sm"
+              className="w-2.5 h-2.5 rounded-sm shrink-0"
             />
-            <span className="w-10 h-1.5 rounded-full bg-slate-900" />
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="w-6 h-1 rounded-full bg-slate-300" />
-            <span className="w-7 h-1 rounded-full bg-slate-300" />
-            <span className="w-6 h-1 rounded-full bg-slate-300" />
+            <span className="text-[8px] font-extrabold tracking-tight text-slate-900 truncate">
+              {demoCatalog.demoStoreName}
+            </span>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="w-10 h-3 rounded-full bg-slate-100 border border-slate-200" />
+            <span className="w-5 h-1 rounded-full bg-slate-300" />
+            <span className="w-5 h-1 rounded-full bg-slate-300" />
             <span
               style={{ backgroundColor: template.previewAccent }}
               className="w-3 h-3 rounded-full"
@@ -100,52 +114,52 @@ const TemplateStructuralPreview: React.FC<{ template: BuilderTemplateDefinition 
           </div>
         </div>
 
-        {/* Hero Full-Width de Alto Impacto */}
+        {/* Hero fotográfico do nicho */}
         <div
           style={{
             background: `linear-gradient(125deg, #0F172A 0%, ${template.previewSecondary} 100%)`,
           }}
-          className="h-16 px-4 flex flex-col justify-center gap-1.5 shrink-0"
+          className="h-[74px] relative overflow-hidden px-3.5 flex flex-col justify-center gap-1 shrink-0"
         >
-          <span className="w-2/3 h-2.5 rounded bg-white/95" />
-          <span className="w-2/5 h-1.5 rounded bg-white/60" />
+          {heroArt && (
+            <img
+              src={heroArt}
+              alt={demoCatalog.nicheLabel}
+              className="absolute inset-0 w-full h-full object-cover object-center opacity-85"
+            />
+          )}
+          <div className="absolute inset-0 bg-gradient-to-r from-slate-950/85 via-slate-950/55 to-slate-950/20" />
+          <span className="relative z-10 text-[7px] font-bold uppercase tracking-wider text-white/80">
+            {demoCatalog.nicheLabel}
+          </span>
+          <span className="relative z-10 w-3/4 h-2 rounded bg-white/95" />
           <span
             style={{ backgroundColor: template.previewAccent }}
-            className="w-14 h-3.5 rounded-full mt-0.5 border border-white/25"
+            className="relative z-10 w-14 h-3 rounded mt-0.5 border border-white/25"
           />
         </div>
 
-        {/* Bolinhas de categorias + Grade Shopify 4 colunas com swatches e botão COMPRAR */}
-        <div className="p-2.5 flex-1 flex flex-col gap-2 bg-white">
-          <div className="flex items-center justify-center gap-2">
-            {[0, 1, 2, 3, 4].map((b) => (
-              <div key={b} className="flex flex-col items-center gap-0.5">
-                <span className="w-4 h-4 rounded-full bg-slate-200 border border-slate-300" />
-                <span className="w-4 h-0.5 rounded bg-slate-300" />
-              </div>
-            ))}
-          </div>
-
+        {/* Grade Shopify 4 colunas com thumbnails reais do nicho */}
+        <div className="p-2 flex-1 flex flex-col gap-1.5 bg-white">
           <div className="grid grid-cols-4 gap-1.5 flex-1">
-            {[0, 1, 2, 3].map((idx) => (
+            {previewProducts.map((prod) => (
               <div
-                key={idx}
-                className="rounded-md border border-slate-200 bg-white p-1 flex flex-col gap-1"
+                key={prod.id}
+                className="rounded-md border border-slate-200 bg-white p-1 flex flex-col gap-1 overflow-hidden"
               >
-                <div className="flex-1 rounded-sm bg-slate-100 relative min-h-[20px]">
-                  <span className="absolute top-0.5 left-0.5 px-1 py-0.5 rounded-[2px] bg-slate-900 text-[5px] text-white font-bold">
-                    20%
-                  </span>
+                <div className="flex-1 rounded-sm bg-slate-100 relative overflow-hidden min-h-[26px]">
+                  <img
+                    src={prod.imageUrl}
+                    alt={prod.name}
+                    className="w-full h-full object-cover"
+                  />
                 </div>
-                <span className="h-1 w-3/4 rounded bg-slate-700" />
-                <div className="flex items-center gap-0.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-amber-900" />
-                  <span className="w-1.5 h-1.5 rounded-full bg-amber-200 border border-slate-300" />
-                  <span className="w-1.5 h-1.5 rounded-full bg-rose-400" />
-                </div>
+                <span className="text-[6px] font-semibold text-slate-800 truncate leading-tight">
+                  {prod.name}
+                </span>
                 <div
                   style={{ backgroundColor: template.previewAccent }}
-                  className="h-2.5 w-full rounded-sm"
+                  className="h-2 w-full rounded-[3px]"
                 />
               </div>
             ))}
@@ -158,101 +172,109 @@ const TemplateStructuralPreview: React.FC<{ template: BuilderTemplateDefinition 
   return (
     <div
       style={{ backgroundColor: template.previewBackground }}
-      className="w-full aspect-[16/10] rounded-xl overflow-hidden border border-slate-200/80 flex flex-col select-none"
+      className="w-full aspect-[16/10] rounded-xl overflow-hidden border border-slate-200/80 flex flex-col select-none shadow-xs"
     >
-      {/* Barra superior / Cabeçalho */}
+      {/* Cabeçalho */}
       <div
         style={{
           backgroundColor: isBoldHeader ? template.previewAccent : template.previewBackground,
           borderBottom: `1px solid ${isDark ? '#27272A' : '#E2E8F0'}`,
         }}
-        className="h-7 px-3 flex items-center justify-between shrink-0"
+        className="h-6 px-3 flex items-center justify-between shrink-0"
       >
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 min-w-0">
           <span
             style={{ backgroundColor: isBoldHeader ? '#FFFFFF' : template.previewAccent }}
-            className="w-2.5 h-2.5 rounded-sm"
+            className="w-2.5 h-2.5 rounded-sm shrink-0"
           />
           <span
             style={{
-              backgroundColor: isBoldHeader
-                ? 'rgba(255,255,255,0.85)'
-                : isDark
-                  ? '#FAFAFA'
-                  : '#0F172A',
+              color: isBoldHeader ? '#FFFFFF' : isDark ? '#FAFAFA' : '#0F172A',
             }}
-            className="w-12 h-1.5 rounded-full"
-          />
+            className="text-[8px] font-bold truncate"
+          >
+            {demoCatalog.demoStoreName}
+          </span>
         </div>
         <div className="flex items-center gap-1.5">
           <span
             style={{ backgroundColor: isDark ? '#52525B' : '#CBD5E1' }}
-            className="w-6 h-1 rounded-full"
-          />
-          <span
-            style={{ backgroundColor: isDark ? '#52525B' : '#CBD5E1' }}
-            className="w-6 h-1 rounded-full"
+            className="w-5 h-1 rounded-full"
           />
           <span
             style={{ backgroundColor: isBoldHeader ? '#FFFFFF' : template.previewAccent }}
-            className="w-8 h-3 rounded-full"
+            className="w-6 h-2.5 rounded-full"
           />
         </div>
       </div>
 
-      {/* Hero estrutural */}
-      <div className="p-3 flex-1 flex flex-col gap-2.5">
+      {/* Hero + Grade de produtos do nicho */}
+      <div className="p-2.5 flex-1 flex flex-col gap-2">
         <div
           style={{
             backgroundColor:
               template.id === 'tech-grid' ? '#0B1120' : template.previewSurface,
           }}
-          className={`rounded-lg p-3 flex ${
+          className={`rounded-lg overflow-hidden relative flex ${
             isSplit
-              ? 'items-center justify-between gap-3'
+              ? 'items-center justify-between gap-2.5 p-2.5'
               : isCentered
-                ? 'flex-col items-center text-center py-4 gap-1.5'
-                : 'flex-col justify-end h-20 gap-1.5'
+                ? 'flex-col items-center text-center py-3 px-3 gap-1'
+                : 'flex-col justify-end h-[68px] p-2.5 gap-1'
           }`}
         >
-          <div className={`space-y-1.5 ${isSplit ? 'w-1/2' : 'w-full'}`}>
-            <div
-              style={{ backgroundColor: template.previewAccent }}
-              className={`h-1 w-10 rounded-full ${isCentered ? 'mx-auto' : ''}`}
-            />
+          {!isSplit && heroArt && template.previewImageUrl && (
+            <>
+              <img
+                src={heroArt}
+                alt={demoCatalog.nicheLabel}
+                className="absolute inset-0 w-full h-full object-cover opacity-80"
+              />
+              <div className="absolute inset-0 bg-gradient-to-r from-slate-950/80 via-slate-950/45 to-transparent" />
+            </>
+          )}
+          <div className={`relative z-10 space-y-1 ${isSplit ? 'w-3/5' : 'w-full'}`}>
+            <span
+              style={{
+                color:
+                  !isSplit && template.previewImageUrl
+                    ? '#E2E8F0'
+                    : isDark || template.id === 'tech-grid'
+                      ? '#CBD5E1'
+                      : template.previewAccent,
+              }}
+              className="block text-[7px] font-bold uppercase tracking-wider"
+            >
+              {demoCatalog.nicheLabel}
+            </span>
             <div
               style={{
                 backgroundColor:
-                  isDark || template.id === 'tech-grid' ? '#FAFAFA' : '#0F172A',
+                  (!isSplit && template.previewImageUrl) ||
+                  isDark ||
+                  template.id === 'tech-grid'
+                    ? '#FAFAFA'
+                    : '#0F172A',
               }}
-              className={`h-2.5 w-4/5 rounded ${isCentered ? 'mx-auto' : ''}`}
-            />
-            <div
-              style={{
-                backgroundColor:
-                  isDark || template.id === 'tech-grid' ? '#71717A' : '#94A3B8',
-              }}
-              className={`h-1.5 w-3/5 rounded ${isCentered ? 'mx-auto' : ''}`}
+              className={`h-2 w-4/5 rounded ${isCentered ? 'mx-auto' : ''}`}
             />
             <div
               style={{ backgroundColor: template.previewAccent }}
-              className={`h-3.5 w-14 rounded-md mt-1 ${isCentered ? 'mx-auto' : ''}`}
+              className={`h-3 w-12 rounded-md mt-1 ${isCentered ? 'mx-auto' : ''}`}
             />
           </div>
-          {isSplit && (
-            <div
-              style={{
-                backgroundColor: `${template.previewAccent}22`,
-                borderColor: `${template.previewAccent}44`,
-              }}
-              className="w-2/5 h-16 rounded-md border flex items-center justify-center"
-            >
-              <Sparkles style={{ color: template.previewAccent }} className="w-5 h-5 opacity-70" />
+          {isSplit && heroArt && (
+            <div className="relative z-10 w-2/5 h-14 rounded-md overflow-hidden border border-slate-200/40 shrink-0 bg-white">
+              <img
+                src={heroArt}
+                alt={demoCatalog.nicheLabel}
+                className="w-full h-full object-cover"
+              />
             </div>
           )}
         </div>
 
-        {/* Grade de produtos */}
+        {/* Grade de produtos do nicho */}
         <div
           style={{
             display: 'grid',
@@ -261,23 +283,31 @@ const TemplateStructuralPreview: React.FC<{ template: BuilderTemplateDefinition 
           }}
           className="flex-1"
         >
-          {Array.from({ length: cols }).map((_, idx) => (
+          {previewProducts.map((prod) => (
             <div
-              key={idx}
+              key={prod.id}
               style={{
                 backgroundColor: template.previewSurface,
                 borderColor: isDark ? '#27272A' : '#E2E8F0',
               }}
-              className="rounded-md border p-1.5 flex flex-col gap-1"
+              className="rounded-md border p-1 flex flex-col gap-1 overflow-hidden"
             >
               <div
                 style={{ backgroundColor: isDark ? '#27272A' : '#E2E8F0' }}
-                className="flex-1 rounded-sm min-h-[26px]"
-              />
-              <div
-                style={{ backgroundColor: isDark ? '#A1A1AA' : '#64748B' }}
-                className="h-1 w-3/4 rounded"
-              />
+                className="flex-1 rounded-sm min-h-[26px] overflow-hidden"
+              >
+                <img
+                  src={prod.imageUrl}
+                  alt={prod.name}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+              <span
+                style={{ color: isDark ? '#E4E4E7' : '#334155' }}
+                className="text-[6px] font-semibold truncate leading-tight"
+              >
+                {prod.name}
+              </span>
               <div
                 style={{ backgroundColor: template.previewAccent }}
                 className="h-1.5 w-1/2 rounded"
@@ -300,40 +330,73 @@ export const TemplatesStoreModal: React.FC<TemplatesStoreModalProps> = ({
   const [selectedCategory, setSelectedCategory] = useState<TemplateFilterTab>('Todos');
   const [demoTemplate, setDemoTemplate] = useState<BuilderTemplateDefinition | null>(null);
   const [demoDevice, setDemoDevice] = useState<BuilderDeviceMode>('desktop');
+  const [previewDataMode, setPreviewDataMode] = useState<'demo' | 'store'>('demo');
   const [confirmTemplate, setConfirmTemplate] = useState<BuilderTemplateDefinition | null>(null);
+  const [importDemoCatalog, setImportDemoCatalog] = useState(false);
   const [isApplying, setIsApplying] = useState(false);
 
   const orderedTemplates = useMemo(() => {
     const list =
       selectedCategory === 'Todos'
         ? [...BUILDER_TEMPLATES]
-        : BUILDER_TEMPLATES.filter(
-            (t) =>
-              t.category === selectedCategory ||
-              t.tags.some((tag) => tag.toLowerCase() === selectedCategory.toLowerCase()) ||
-              (t.niche || '').toLowerCase().includes(selectedCategory.toLowerCase())
-          );
+        : BUILDER_TEMPLATES.filter((t) => {
+            const needle = selectedCategory.toLowerCase();
+            return (
+              t.category.toLowerCase() === needle ||
+              (t.niche || '').toLowerCase().includes(needle) ||
+              t.tags.some((tag) => tag.toLowerCase().includes(needle))
+            );
+          });
 
-    // Exibe modelos em destaque (Estilo Shopify) primeiro para facilitar descoberta
     return list.sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)));
   }, [selectedCategory]);
 
+  const demoCatalog = useMemo(
+    () => (demoTemplate ? getTemplateDemoCatalog(demoTemplate.id) : null),
+    [demoTemplate]
+  );
+
+  const confirmCatalog = useMemo(
+    () => (confirmTemplate ? getTemplateDemoCatalog(confirmTemplate.id) : null),
+    [confirmTemplate]
+  );
+
+  const demoStoreOverride = useMemo<StoreSettings>(() => {
+    if (!demoTemplate || !demoCatalog || previewDataMode === 'store') {
+      return store;
+    }
+    return {
+      ...store,
+      name: demoCatalog.demoStoreName,
+      description: demoCatalog.demoTagline,
+      segment: demoCatalog.nicheLabel,
+      primaryColor: demoTemplate.previewAccent,
+      banners: demoCatalog.banners.length > 0 ? demoCatalog.banners : store.banners,
+    };
+  }, [demoTemplate, demoCatalog, previewDataMode, store]);
+
   const demoDocument = useMemo(() => {
     if (!demoTemplate) return null;
+    const isDemo = previewDataMode === 'demo' && Boolean(demoCatalog);
     return demoTemplate.createDocument({
-      storeName: store.name,
+      storeName: isDemo && demoCatalog ? demoCatalog.demoStoreName : store.name,
       logoUrl: store.logoUrl,
-      tagline: store.description,
+      tagline: isDemo && demoCatalog ? demoCatalog.demoTagline : store.description,
     });
-  }, [demoTemplate, store.name, store.logoUrl, store.description]);
+  }, [demoTemplate, demoCatalog, previewDataMode, store.name, store.logoUrl, store.description]);
 
   if (!open) return null;
+
+  const openConfirmModal = (tpl: BuilderTemplateDefinition) => {
+    setImportDemoCatalog(false);
+    setConfirmTemplate(tpl);
+  };
 
   const handleConfirmApply = async (publishImmediately: boolean) => {
     if (!confirmTemplate) return;
     setIsApplying(true);
     try {
-      await onApplyTemplate(confirmTemplate.id, publishImmediately);
+      await onApplyTemplate(confirmTemplate.id, publishImmediately, importDemoCatalog);
       setConfirmTemplate(null);
       setDemoTemplate(null);
       onClose();
@@ -348,11 +411,11 @@ export const TemplatesStoreModal: React.FC<TemplatesStoreModalProps> = ({
         {/* Cabeçalho da Loja de Templates */}
         <header className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-4 shrink-0">
           <div>
-            <p className="text-xs font-semibold text-emerald-700">
+            <p className="text-xs font-semibold text-blue-700">
               Loja de Templates · {BUILDER_TEMPLATES.length} modelos multi-nicho completos
             </p>
             <h2 className="text-lg font-bold text-slate-900 mt-0.5">
-              Escolha o modelo visual ideal para sua loja
+              Escolha o modelo ideal para o seu segmento de loja
             </h2>
           </div>
           <button
@@ -364,7 +427,7 @@ export const TemplatesStoreModal: React.FC<TemplatesStoreModalProps> = ({
           </button>
         </header>
 
-        {/* Filtros de categoria / nicho */}
+        {/* Filtros por nicho */}
         <div className="px-6 py-3 bg-slate-50 border-b border-slate-200 flex items-center gap-2 overflow-x-auto scrollbar-hide shrink-0">
           {TEMPLATE_FILTER_TABS.map((cat) => (
             <button
@@ -373,8 +436,8 @@ export const TemplatesStoreModal: React.FC<TemplatesStoreModalProps> = ({
               onClick={() => setSelectedCategory(cat)}
               className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
                 selectedCategory === cat
-                  ? 'bg-slate-900 text-white'
-                  : 'bg-white border border-slate-200 text-slate-600 hover:text-slate-900'
+                  ? 'bg-blue-700 text-white shadow-xs'
+                  : 'bg-white border border-slate-200 text-slate-600 hover:text-slate-900 hover:border-slate-300'
               }`}
             >
               {cat}
@@ -394,7 +457,7 @@ export const TemplatesStoreModal: React.FC<TemplatesStoreModalProps> = ({
                     isCurrent
                       ? 'border-blue-600 ring-2 ring-blue-100 bg-blue-50/20'
                       : tpl.featured
-                        ? 'border-emerald-300 bg-white shadow-sm hover:border-emerald-500 hover:shadow-md'
+                        ? 'border-blue-200 bg-white shadow-sm hover:border-blue-400 hover:shadow-md'
                         : 'border-slate-200 bg-white hover:border-slate-300 hover:shadow-md'
                   }`}
                 >
@@ -429,7 +492,7 @@ export const TemplatesStoreModal: React.FC<TemplatesStoreModalProps> = ({
                           key={idx}
                           className="text-[11px] text-slate-500 flex items-start gap-1.5"
                         >
-                          <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                          <Check className="w-3.5 h-3.5 text-blue-600 shrink-0 mt-0.5" />
                           <span>{hl}</span>
                         </li>
                       ))}
@@ -442,6 +505,7 @@ export const TemplatesStoreModal: React.FC<TemplatesStoreModalProps> = ({
                       onClick={() => {
                         setDemoTemplate(tpl);
                         setDemoDevice('desktop');
+                        setPreviewDataMode('demo');
                       }}
                       className="h-9 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center justify-center gap-1.5"
                     >
@@ -450,15 +514,8 @@ export const TemplatesStoreModal: React.FC<TemplatesStoreModalProps> = ({
                     </button>
                     <button
                       type="button"
-                      onClick={() => setConfirmTemplate(tpl)}
-                      style={
-                        tpl.featured
-                          ? { backgroundColor: tpl.previewAccent }
-                          : undefined
-                      }
-                      className={`h-9 rounded-xl text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 ${
-                        tpl.featured ? 'hover:opacity-90' : 'bg-blue-700 hover:bg-blue-800'
-                      }`}
+                      onClick={() => openConfirmModal(tpl)}
+                      className="h-9 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5"
                     >
                       Aplicar template
                     </button>
@@ -470,49 +527,77 @@ export const TemplatesStoreModal: React.FC<TemplatesStoreModalProps> = ({
         </div>
       </div>
 
-      {/* Modal de Prévia Completa (Demonstração ao vivo com os produtos reais da loja) */}
+      {/* Modal de Prévia Completa (Demonstração com Catálogo do Nicho ou Meus Produtos) */}
       {demoTemplate && demoDocument && (
         <div className="fixed inset-0 z-[140] bg-slate-950/90 flex flex-col">
-          <header className="h-14 bg-slate-900 border-b border-slate-800 px-4 flex items-center justify-between gap-3 text-white shrink-0">
+          <header className="min-h-14 py-2 bg-slate-900 border-b border-slate-800 px-4 flex flex-wrap items-center justify-between gap-3 text-white shrink-0">
             <div className="flex items-center gap-3 min-w-0">
-              <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">
+              <span className="text-xs font-bold uppercase tracking-wider text-blue-400 shrink-0">
                 Prévia
               </span>
               <span className="text-sm font-bold truncate">{demoTemplate.name}</span>
-              <span className="hidden md:inline text-xs text-slate-400">
-                Visualizando com os dados reais da sua loja
-              </span>
             </div>
 
-            <div className="flex items-center gap-1 bg-slate-800 p-1 rounded-lg">
-              {(
-                [
-                  { id: 'desktop', icon: Monitor, label: 'Desktop' },
-                  { id: 'tablet', icon: Tablet, label: 'Tablet' },
-                  { id: 'mobile', icon: Smartphone, label: 'Celular' },
-                ] as const
-              ).map((d) => (
+            <div className="flex items-center gap-2 flex-wrap">
+              {/* Alternador: Catálogo do Nicho vs Meus Produtos */}
+              <div className="flex items-center gap-1 bg-slate-800 p-1 rounded-lg">
                 <button
-                  key={d.id}
                   type="button"
-                  onClick={() => setDemoDevice(d.id)}
-                  className={`px-2.5 py-1 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 ${
-                    demoDevice === d.id
-                      ? 'bg-white text-slate-900'
+                  onClick={() => setPreviewDataMode('demo')}
+                  className={`px-2.5 py-1 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+                    previewDataMode === 'demo'
+                      ? 'bg-blue-600 text-white'
                       : 'text-slate-300 hover:text-white'
                   }`}
                 >
-                  <d.icon className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">{d.label}</span>
+                  <Layers className="w-3.5 h-3.5" />
+                  Catálogo do Nicho
                 </button>
-              ))}
+                <button
+                  type="button"
+                  onClick={() => setPreviewDataMode('store')}
+                  className={`px-2.5 py-1 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+                    previewDataMode === 'store'
+                      ? 'bg-blue-600 text-white'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  <Store className="w-3.5 h-3.5" />
+                  Meus Produtos
+                </button>
+              </div>
+
+              {/* Alternador de dispositivo */}
+              <div className="flex items-center gap-1 bg-slate-800 p-1 rounded-lg">
+                {(
+                  [
+                    { id: 'desktop', icon: Monitor, label: 'Desktop' },
+                    { id: 'tablet', icon: Tablet, label: 'Tablet' },
+                    { id: 'mobile', icon: Smartphone, label: 'Celular' },
+                  ] as const
+                ).map((d) => (
+                  <button
+                    key={d.id}
+                    type="button"
+                    onClick={() => setDemoDevice(d.id)}
+                    className={`px-2.5 py-1 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 ${
+                      demoDevice === d.id
+                        ? 'bg-white text-slate-900'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    <d.icon className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">{d.label}</span>
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setConfirmTemplate(demoTemplate)}
-                className="h-9 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-xs font-bold"
+                onClick={() => openConfirmModal(demoTemplate)}
+                className="h-9 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 text-xs font-bold"
               >
                 Aplicar este template
               </button>
@@ -541,7 +626,16 @@ export const TemplatesStoreModal: React.FC<TemplatesStoreModalProps> = ({
             >
               <BuilderRenderer
                 document={demoDocument}
-                storeOverride={store}
+                storeOverride={demoStoreOverride}
+                productsOverride={
+                  previewDataMode === 'demo' && demoCatalog ? demoCatalog.products : undefined
+                }
+                categoriesOverride={
+                  previewDataMode === 'demo' && demoCatalog ? demoCatalog.categories : undefined
+                }
+                reviewsOverride={
+                  previewDataMode === 'demo' && demoCatalog ? demoCatalog.reviews : undefined
+                }
                 mode="preview"
                 device={demoDevice}
               />
@@ -555,7 +649,7 @@ export const TemplatesStoreModal: React.FC<TemplatesStoreModalProps> = ({
         <div className="fixed inset-0 z-[150] bg-slate-950/75 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md p-6 space-y-4">
             <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center shrink-0">
                 <AlertTriangle className="w-5 h-5" />
               </div>
               <div>
@@ -563,30 +657,51 @@ export const TemplatesStoreModal: React.FC<TemplatesStoreModalProps> = ({
                   Aplicar “{confirmTemplate.name}”?
                 </h3>
                 <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                  O layout visual atual da loja será substituído pela estrutura, paleta e tipografia
-                  deste novo modelo.
+                  O layout visual da loja será atualizado com a estrutura, paleta e tipografia
+                  deste modelo.
                 </p>
               </div>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 space-y-1.5 text-xs text-emerald-900">
+            <div className="p-3.5 rounded-xl bg-blue-50 border border-blue-200 space-y-1.5 text-xs text-blue-950">
               <p className="font-bold flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                Seus dados comerciais ficam 100% preservados
+                <ShieldCheck className="w-4 h-4 text-blue-700" />
+                Seus dados comerciais ficam preservados por padrão
               </p>
-              <p className="text-[11px] text-emerald-800 leading-relaxed">
-                Produtos, variações, categorias, pedidos, clientes, cupons, avaliações e
-                configurações da loja não serão alterados. Também salvamos automaticamente um backup
-                do seu layout atual no Histórico de Versões.
+              <p className="text-[11px] text-blue-900 leading-relaxed">
+                Pedidos, clientes, cupons e configurações da loja permanecem intactos, e salvamos
+                automaticamente um backup do seu layout atual no Histórico de Versões.
               </p>
             </div>
+
+            {/* Opção para importar o catálogo de exemplo do nicho */}
+            {confirmCatalog && (
+              <label className="flex items-start gap-3 p-3.5 rounded-xl border border-slate-200 hover:border-blue-300 bg-slate-50/70 cursor-pointer transition-colors">
+                <input
+                  type="checkbox"
+                  checked={importDemoCatalog}
+                  onChange={(e) => setImportDemoCatalog(e.target.checked)}
+                  className="mt-0.5 w-4 h-4 rounded border-slate-300 text-blue-700 focus:ring-blue-600"
+                />
+                <span className="space-y-0.5">
+                  <span className="block text-xs font-bold text-slate-900">
+                    Importar também o catálogo de exemplo ({confirmCatalog.nicheLabel})
+                  </span>
+                  <span className="block text-[11px] text-slate-600 leading-relaxed">
+                    Substitui suas categorias, produtos e banners atuais pelos{' '}
+                    {confirmCatalog.products.length} produtos com variações e{' '}
+                    {confirmCatalog.categories.length} categorias prontas deste nicho.
+                  </span>
+                </span>
+              </label>
+            )}
 
             <div className="flex flex-col gap-2 pt-2">
               <button
                 type="button"
                 disabled={isApplying}
                 onClick={() => void handleConfirmApply(false)}
-                className="w-full h-10 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold disabled:opacity-50"
+                className="w-full h-10 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold disabled:opacity-50"
               >
                 {isApplying ? 'Aplicando...' : 'Aplicar no rascunho (editar antes de publicar)'}
               </button>
@@ -594,7 +709,7 @@ export const TemplatesStoreModal: React.FC<TemplatesStoreModalProps> = ({
                 type="button"
                 disabled={isApplying}
                 onClick={() => void handleConfirmApply(true)}
-                className="w-full h-10 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 text-xs font-bold disabled:opacity-50"
+                className="w-full h-10 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-900 text-xs font-bold disabled:opacity-50"
               >
                 Aplicar e publicar imediatamente
               </button>

@@ -12,6 +12,10 @@ import {
   createElementNode,
   createSectionFromElement,
 } from '../../src/builder/elementCatalog.ts';
+import {
+  TEMPLATE_DEMO_CATALOGS,
+  getTemplateDemoCatalog,
+} from '../../src/builder/templateCatalogs.ts';
 import { BUILDER_TEMPLATES, getBuilderTemplateById } from '../../src/builder/templates.ts';
 import { createApiApp } from '../app.ts';
 import { validateServerEnv } from '../config/env.ts';
@@ -467,30 +471,46 @@ async function run(): Promise<void> {
     assert.equal(sec.elements[0]?.type, def.type);
   }
 
-  // Verifica 9 templates completos (Template Padrão — Atual + 8 modelos distintos, incluindo Shopify Pro e Moda D2C)
-  assert.equal(BUILDER_TEMPLATES.length, 9, 'Devem existir 9 templates completos (padrão + 8 modelos)');
+  // Verifica 13 templates completos multi-nicho (Template Padrão + 12 modelos de nichos reais: Tênis, Suplementos, Roupas, Autopeças, Pet Shop, Pizzaria, etc.)
+  assert.equal(
+    BUILDER_TEMPLATES.length,
+    13,
+    'Devem existir 13 templates completos multi-nicho (padrão + 12 modelos)'
+  );
   const defaultTemplate = getBuilderTemplateById('default-zapstore');
   assert.ok(defaultTemplate, 'Template Padrão — Atual (default-zapstore) deve existir');
   assert.match(defaultTemplate.name, /Template Padrão/i);
 
   const shopifyTemplate = getBuilderTemplateById('shopify-commerce-pro');
-  assert.ok(shopifyTemplate, 'Template Commerce Pro (Estilo Shopify) deve existir');
+  assert.ok(shopifyTemplate, 'Template NutriForce Suplementos (Estilo Shopify) deve existir');
   const shopifyDoc = validateAndSanitizeBuilderDocument(
-    shopifyTemplate.createDocument({ storeName: 'Loja Shopify Pro', logoUrl: null })
+    shopifyTemplate.createDocument({ storeName: 'NutriForce Suplementos', logoUrl: null })
   );
   assert.equal(shopifyDoc.tokens.layout.headerVariant, 'shopify');
   assert.equal(shopifyDoc.tokens.layout.footerVariant, 'shopify');
   assert.ok(shopifyDoc.pages[0].sections.length >= 10, 'Template Shopify deve ter estrutura completa da home');
 
   const fashionTemplate = getBuilderTemplateById('fashion-lookbook-d2c');
-  assert.ok(fashionTemplate, 'Template Moda & Lifestyle D2C deve existir');
+  assert.ok(fashionTemplate, 'Template Atelier Urbano — Roupas & Moda D2C deve existir');
   const fashionDoc = validateAndSanitizeBuilderDocument(
-    fashionTemplate.createDocument({ storeName: 'Atelier Moda', logoUrl: null })
+    fashionTemplate.createDocument({ storeName: 'Atelier Urbano', logoUrl: null })
   );
   assert.equal(fashionDoc.tokens.layout.headerVariant, 'shopify');
 
+  for (const nicheId of ['sneaker-drop-pro', 'autoparts-pro', 'petshop-care', 'pizzaria-forno'] as const) {
+    const nicheTpl = getBuilderTemplateById(nicheId);
+    assert.ok(nicheTpl, `Template de nicho ${nicheId} deve existir`);
+    assert.ok(nicheTpl.previewImageUrl, `Template ${nicheId} deve ter imagem hero de prévia`);
+    const nicheDoc = validateAndSanitizeBuilderDocument(
+      nicheTpl.createDocument({ storeName: `Loja ${nicheId}`, logoUrl: null })
+    );
+    assert.equal(nicheDoc.tokens.layout.headerVariant, 'shopify');
+    assert.equal(nicheDoc.tokens.layout.footerVariant, 'shopify');
+  }
+
   const distinctPrimaryColors = new Set<string>();
   const distinctHeadingFonts = new Set<string>();
+  const distinctNiches = new Set<string>();
   for (const tpl of BUILDER_TEMPLATES) {
     const doc = tpl.createDocument({ storeName: 'Loja Teste', logoUrl: null });
     const sanitized = validateAndSanitizeBuilderDocument(doc);
@@ -503,11 +523,22 @@ async function run(): Promise<void> {
       sanitized.pages[0].sections.length >= 4,
       `Template ${tpl.id} deve ter estrutura completa com múltiplas seções`
     );
+    const demoCatalog = getTemplateDemoCatalog(tpl.id);
+    assert.ok(
+      TEMPLATE_DEMO_CATALOGS[tpl.id],
+      `Template ${tpl.id} deve possuir catálogo de demonstração dedicado em TEMPLATE_DEMO_CATALOGS`
+    );
+    assert.ok(
+      demoCatalog.categories.length >= 3 && demoCatalog.products.length >= 4,
+      `Catálogo de demonstração de ${tpl.id} deve conter categorias e produtos completos`
+    );
     distinctPrimaryColors.add(sanitized.tokens.colors.primary);
     distinctHeadingFonts.add(sanitized.tokens.typography.headingFont);
+    if (tpl.niche) distinctNiches.add(tpl.niche);
   }
-  assert.ok(distinctPrimaryColors.size >= 7, 'Templates devem possuir identidades cromáticas distintas');
-  assert.ok(distinctHeadingFonts.size >= 5, 'Templates devem possuir tipografias distintas');
+  assert.ok(distinctPrimaryColors.size >= 10, 'Templates devem possuir identidades cromáticas distintas');
+  assert.ok(distinctHeadingFonts.size >= 6, 'Templates devem possuir tipografias distintas');
+  assert.ok(distinctNiches.size >= 10, 'Templates devem cobrir múltiplos nichos distintos');
 
   // Clonagem independente (editar um documento clonado nunca altera o template original)
   const cloneA = defaultTemplate.createDocument({ storeName: 'Loja Alfa' });
@@ -516,7 +547,7 @@ async function run(): Promise<void> {
   cloneA.pages.push(createCustomBuilderPage('Promoções Relâmpago', 'promocoes-relampago'));
   assert.notEqual(cloneA.tokens.colors.primary, cloneB.tokens.colors.primary);
   assert.notEqual(cloneA.pages.length, cloneB.pages.length);
-  checksPassed.push('1_element_catalog_and_9_independent_templates_verified');
+  checksPassed.push('1_element_catalog_and_13_multiniche_templates_verified');
 
   // ---------------------------------------------------------------------------
   // 2. Validação de Segurança do Documento JSON (Anti-XSS / HTML / JS / Fontes)

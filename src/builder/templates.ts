@@ -7,6 +7,7 @@ import type {
 } from '../../packages/shared-types/index.ts';
 import { BUILDER_SCHEMA_VERSION } from '../../packages/validation/index.ts';
 import { createElementNode, createSectionFromElement } from './elementCatalog.ts';
+import { TEMPLATE_HERO_IMAGES } from './templateCatalogs.ts';
 
 function buildStandardSystemPages(options: {
   storeName: string;
@@ -792,6 +793,242 @@ const fashionLookbookTokens: BuilderDesignTokens = {
   },
 };
 
+// ============================================================================
+// 10. DROPKICKS — TÊNIS & SNEAKERS (Estilo Shopify Streetwear)
+// ============================================================================
+const sneakerDropTokens: BuilderDesignTokens = {
+  colors: {
+    primary: '#DC2626',
+    secondary: '#111827',
+    accent: '#F97316',
+    background: '#FFFFFF',
+    surface: '#F8FAFC',
+    textPrimary: '#0F172A',
+    textSecondary: '#475569',
+    border: '#E2E8F0',
+    success: '#16A34A',
+    warning: '#D97706',
+    error: '#DC2626',
+  },
+  typography: {
+    headingFont: 'Space Grotesk',
+    bodyFont: 'DM Sans',
+    buttonFont: 'Space Grotesk',
+    headingSize: 38,
+    subtitleSize: 21,
+    bodySize: 15,
+    headingWeight: 700,
+    bodyWeight: 400,
+    lineHeight: 1.5,
+    letterSpacing: -0.02,
+  },
+  buttons: {
+    shape: 'rounded',
+    radius: 10,
+    height: 44,
+    paddingX: 22,
+    backgroundColor: '#DC2626',
+    textColor: '#FFFFFF',
+    borderColor: '#DC2626',
+    borderWidth: 0,
+    hoverEffect: 'darken',
+    clickEffect: 'press',
+  },
+  layout: {
+    maxWidth: 1320,
+    sectionGap: 0,
+    marginX: 24,
+    sectionPaddingY: 36,
+    productColumnsDesktop: 4,
+    productColumnsTablet: 3,
+    productColumnsMobile: 2,
+    productGap: 20,
+    cardWidth: 'standard',
+    cardRadius: 12,
+    imageStyle: 'clean',
+    headerHeight: 68,
+    headerVariant: 'shopify',
+    footerVariant: 'shopify',
+  },
+};
+
+// ============================================================================
+// 11. TURBOPEÇAS — AUTOPEÇAS & ACESSÓRIOS AUTOMOTIVOS (Estilo Shopify)
+// ============================================================================
+const autoPartsTokens: BuilderDesignTokens = {
+  colors: {
+    primary: '#E11D48',
+    secondary: '#0F172A',
+    accent: '#2563EB',
+    background: '#FFFFFF',
+    surface: '#F1F5F9',
+    textPrimary: '#0F172A',
+    textSecondary: '#475569',
+    border: '#CBD5E1',
+    success: '#15803D',
+    warning: '#D97706',
+    error: '#DC2626',
+  },
+  typography: {
+    headingFont: 'Plus Jakarta Sans',
+    bodyFont: 'DM Sans',
+    buttonFont: 'Plus Jakarta Sans',
+    headingSize: 36,
+    subtitleSize: 20,
+    bodySize: 15,
+    headingWeight: 700,
+    bodyWeight: 400,
+    lineHeight: 1.5,
+    letterSpacing: -0.02,
+  },
+  buttons: {
+    shape: 'rounded',
+    radius: 8,
+    height: 44,
+    paddingX: 22,
+    backgroundColor: '#E11D48',
+    textColor: '#FFFFFF',
+    borderColor: '#E11D48',
+    borderWidth: 0,
+    hoverEffect: 'darken',
+    clickEffect: 'press',
+  },
+  layout: {
+    maxWidth: 1340,
+    sectionGap: 0,
+    marginX: 24,
+    sectionPaddingY: 34,
+    productColumnsDesktop: 4,
+    productColumnsTablet: 3,
+    productColumnsMobile: 2,
+    productGap: 18,
+    cardWidth: 'standard',
+    cardRadius: 10,
+    imageStyle: 'bordered',
+    headerHeight: 68,
+    headerVariant: 'shopify',
+    footerVariant: 'shopify',
+  },
+};
+
+// ============================================================================
+// 12. PATAS & CIA — PET SHOP & CARE (Estilo Shopify)
+// ============================================================================
+const petShopTokens: BuilderDesignTokens = {
+  colors: {
+    primary: '#D97706',
+    secondary: '#0F766E',
+    accent: '#0D9488',
+    background: '#FFFFFF',
+    surface: '#FFFBEB',
+    textPrimary: '#1C1917',
+    textSecondary: '#57534E',
+    border: '#FDE68A',
+    success: '#15803D',
+    warning: '#D97706',
+    error: '#DC2626',
+  },
+  typography: {
+    headingFont: 'Outfit',
+    bodyFont: 'DM Sans',
+    buttonFont: 'Outfit',
+    headingSize: 36,
+    subtitleSize: 20,
+    bodySize: 15,
+    headingWeight: 700,
+    bodyWeight: 400,
+    lineHeight: 1.55,
+    letterSpacing: -0.01,
+  },
+  buttons: {
+    shape: 'pill',
+    radius: 999,
+    height: 44,
+    paddingX: 24,
+    backgroundColor: '#D97706',
+    textColor: '#FFFFFF',
+    borderColor: '#D97706',
+    borderWidth: 0,
+    hoverEffect: 'lift',
+    clickEffect: 'press',
+  },
+  layout: {
+    maxWidth: 1320,
+    sectionGap: 0,
+    marginX: 24,
+    sectionPaddingY: 36,
+    productColumnsDesktop: 4,
+    productColumnsTablet: 3,
+    productColumnsMobile: 2,
+    productGap: 20,
+    cardWidth: 'standard',
+    cardRadius: 16,
+    imageStyle: 'soft',
+    headerHeight: 68,
+    headerVariant: 'shopify',
+    footerVariant: 'shopify',
+  },
+};
+
+// ============================================================================
+// 13. FORNO VIVO — PIZZARIA ARTESANAL & FORNERIA (Estilo Shopify)
+// ============================================================================
+const pizzeriaFornoTokens: BuilderDesignTokens = {
+  colors: {
+    primary: '#B91C1C',
+    secondary: '#1C1917',
+    accent: '#D97706',
+    background: '#FFFDF9',
+    surface: '#FEF3C7',
+    textPrimary: '#1C1917',
+    textSecondary: '#57534E',
+    border: '#E7E5E4',
+    success: '#15803D',
+    warning: '#D97706',
+    error: '#B91C1C',
+  },
+  typography: {
+    headingFont: 'Playfair Display',
+    bodyFont: 'DM Sans',
+    buttonFont: 'Plus Jakarta Sans',
+    headingSize: 40,
+    subtitleSize: 20,
+    bodySize: 15,
+    headingWeight: 700,
+    bodyWeight: 400,
+    lineHeight: 1.55,
+    letterSpacing: -0.01,
+  },
+  buttons: {
+    shape: 'rounded',
+    radius: 10,
+    height: 44,
+    paddingX: 22,
+    backgroundColor: '#B91C1C',
+    textColor: '#FFFFFF',
+    borderColor: '#B91C1C',
+    borderWidth: 0,
+    hoverEffect: 'darken',
+    clickEffect: 'press',
+  },
+  layout: {
+    maxWidth: 1320,
+    sectionGap: 0,
+    marginX: 24,
+    sectionPaddingY: 36,
+    productColumnsDesktop: 4,
+    productColumnsTablet: 3,
+    productColumnsMobile: 2,
+    productGap: 20,
+    cardWidth: 'standard',
+    cardRadius: 12,
+    imageStyle: 'clean',
+    headerHeight: 68,
+    headerVariant: 'shopify',
+    footerVariant: 'shopify',
+  },
+};
+
 export const BUILDER_TEMPLATES: readonly BuilderTemplateDefinition[] = [
   {
     id: 'default-zapstore',
@@ -800,7 +1037,9 @@ export const BUILDER_TEMPLATES: readonly BuilderTemplateDefinition[] = [
     description:
       'Preserva integralmente a estrutura comercial atual do ZapStore: cabeçalho com busca e sacola, banners da loja, navegação de categorias e grade responsiva de produtos.',
     category: 'Comercial',
-    tags: ['Padrão atual', 'Catálogo rápido', 'Delivery & Varejo'],
+    niche: 'Multi-Nicho',
+    tags: ['Padrão atual', 'Catálogo rápido', 'Multi-Nicho'],
+    previewImageUrl: TEMPLATE_HERO_IMAGES.sneakers,
     previewAccent: '#1D4ED8',
     previewSecondary: '#0F172A',
     previewBackground: '#FFFFFF',
@@ -848,7 +1087,7 @@ export const BUILDER_TEMPLATES: readonly BuilderTemplateDefinition[] = [
                     eyebrow: 'Loja oficial',
                     title: storeName,
                     subtitle: meta?.tagline || 'Escolha seus produtos favoritos e finalize seu pedido em segundos.',
-                    ctaText: 'Ver cardápio',
+                    ctaText: 'Ver catálogo',
                     ctaLink: '#produtos',
                     layout: 'banner',
                     useStoreBanners: true,
@@ -884,12 +1123,13 @@ export const BUILDER_TEMPLATES: readonly BuilderTemplateDefinition[] = [
   },
   {
     id: 'modern-studio',
-    name: 'Studio Moderno',
-    shortDescription: 'Visual contemporâneo com hero dividido, cards espaçosos e vitrine em 3 colunas.',
+    name: 'Grão Studio — Cafeteria & Empório',
+    shortDescription: 'Visual contemporâneo para cafés especiais, torrefações e empórios com hero dividido e vitrine 3 colunas.',
     description:
-      'Layout contemporâneo focado em marcas digitais e varejo moderno. Combina tipografia Outfit, botões pílula, vitrine espaçada de 3 colunas, destaque de categorias e prova social.',
+      'Layout contemporâneo focado em cafeterias especiais, empórios gourmet e marcas autorais. Combina tipografia Outfit, botões pílula, vitrine espaçada de 3 colunas, categorias em destaque e avaliações.',
     category: 'Moderno',
-    tags: ['Split Hero', 'Vitrine 3 colunas', 'Marca digital'],
+    niche: 'Cafeteria & Empório',
+    tags: ['Cafeteria & Empório', 'Split Hero', 'Vitrine 3 colunas', 'Marca digital'],
     previewAccent: '#2563EB',
     previewSecondary: '#0F172A',
     previewBackground: '#FFFFFF',
@@ -898,17 +1138,17 @@ export const BUILDER_TEMPLATES: readonly BuilderTemplateDefinition[] = [
     createdAt: '2026-03-01',
     version: '1.0.0',
     highlights: [
-      'Barra de anúncios discreta + cabeçalho minimalista',
+      'Ideal para cafés especiais, moagens sob medida e empórios artesanais',
       'Hero dividido com chamada principal e vitrine de destaque',
-      'Grade espaçada de 3 colunas com cards amplos',
-      'Bloco de benefícios da loja e rodapé em colunas',
+      'Grade espaçada de 3 colunas com cards amplos e limpos',
+      'Bloco de diferenciais da torrefação e rodapé em colunas',
     ],
     createDocument: (meta) => {
-      const storeName = meta?.storeName || 'Minha Loja';
+      const storeName = meta?.storeName || 'Grão Studio';
       return {
         schemaVersion: BUILDER_SCHEMA_VERSION,
         templateId: 'modern-studio',
-        templateName: 'Studio Moderno',
+        templateName: 'Grão Studio — Cafeteria & Empório',
         templateVersion: '1.0.0',
         tokens: JSON.parse(JSON.stringify(modernStudioTokens)),
         pages: buildStandardSystemPages({
@@ -922,8 +1162,8 @@ export const BUILDER_TEMPLATES: readonly BuilderTemplateDefinition[] = [
                 createElementNode('announcement_bar', {
                   id: 'el-mod-bar',
                   props: {
-                    text: 'Pedidos online com confirmação imediata — entregas rápidas na sua região',
-                    linkText: 'Explorar',
+                    text: 'Torra fresca toda semana · Grãos especiais e acessórios com envio expresso',
+                    linkText: 'Explorar grãos',
                     linkUrl: '#produtos',
                   },
                 }),
@@ -948,17 +1188,17 @@ export const BUILDER_TEMPLATES: readonly BuilderTemplateDefinition[] = [
                 createElementNode('hero_banner', {
                   id: 'el-mod-hero',
                   props: {
-                    eyebrow: 'Nova Coleção',
-                    title: `${storeName} — Experiência direta e sem atrito`,
+                    eyebrow: 'Torra Especial',
+                    title: `${storeName} — Cafés de origem e métodos`,
                     subtitle:
                       meta?.tagline ||
-                      'Curadoria atualizada em tempo real com pedidos rápidos e acompanhamento transparente.',
-                    ctaText: 'Explorar produtos',
+                      'Microlotes selecionados com moagem sob encomenda, kits barista e entrega rápida.',
+                    ctaText: 'Explorar catálogo',
                     ctaLink: '#produtos',
-                    secondaryCtaText: 'Sobre a marca',
+                    secondaryCtaText: 'Sobre a torrefação',
                     secondaryCtaLink: '#sobre',
                     layout: 'split',
-                    useStoreBanners: true,
+                    useStoreBanners: false,
                     imageUrl: '',
                   },
                   style: { height: 420 },
@@ -1003,12 +1243,13 @@ export const BUILDER_TEMPLATES: readonly BuilderTemplateDefinition[] = [
   },
   {
     id: 'minimal-atelier',
-    name: 'Atelier Minimalista',
-    shortDescription: 'Estética limpa em papel quente, foco absoluto nas fotos e tipografia calma.',
+    name: 'Atelier Casa — Decoração & Interiores',
+    shortDescription: 'Estética escandinava em papel quente para móveis, cerâmicas, luminárias e casa & decoração.',
     description:
-      'Inspirado em boutiques escandinavas e estúdios autorais. Superfícies em off-white quente, cantos precisos, cabeçalho centralizado e narrativa visual sem excessos.',
+      'Inspirado em boutiques escandinavas de casa, arquitetura e design de interiores. Superfícies em off-white quente, cantos precisos, cabeçalho centralizado e narrativa visual sem excessos.',
     category: 'Minimalista',
-    tags: ['Off-white quente', 'Cabeçalho central', 'Boutique'],
+    niche: 'Casa & Decoração',
+    tags: ['Casa & Decoração', 'Off-white quente', 'Cabeçalho central', 'Boutique'],
     previewAccent: '#1C1917',
     previewSecondary: '#9A3412',
     previewBackground: '#FAF8F5',
@@ -1017,17 +1258,17 @@ export const BUILDER_TEMPLATES: readonly BuilderTemplateDefinition[] = [
     createdAt: '2026-03-02',
     version: '1.0.0',
     highlights: [
-      'Paleta quente (#FAF8F5) com tipografia Manrope limpa',
+      'Paleta quente (#FAF8F5) ideal para decoração, cerâmicas e iluminação',
       'Cabeçalho centralizado minimalista e botões quadrados',
-      'Produto em destaque editorial + vitrine silenciosa',
-      'Bloco de história da marca integrado à página inicial',
+      'Peça em destaque editorial + vitrine silenciosa de interiores',
+      'Bloco de história do atelier integrado à página inicial',
     ],
     createDocument: (meta) => {
-      const storeName = meta?.storeName || 'Atelier';
+      const storeName = meta?.storeName || 'Atelier Casa';
       return {
         schemaVersion: BUILDER_SCHEMA_VERSION,
         templateId: 'minimal-atelier',
-        templateName: 'Atelier Minimalista',
+        templateName: 'Atelier Casa — Decoração & Interiores',
         templateVersion: '1.0.0',
         tokens: JSON.parse(JSON.stringify(minimalAtelierTokens)),
         pages: buildStandardSystemPages({
@@ -1052,15 +1293,15 @@ export const BUILDER_TEMPLATES: readonly BuilderTemplateDefinition[] = [
                 createElementNode('hero_banner', {
                   id: 'el-min-hero',
                   props: {
-                    eyebrow: 'Curadoria essencial',
+                    eyebrow: 'Design de Interiores',
                     title: storeName,
                     subtitle:
                       meta?.tagline ||
-                      'Peças e produtos selecionados com atenção aos materiais, acabamento e entrega.',
-                    ctaText: 'Ver catálogo',
+                      'Objetos de decoração, luminárias e cerâmicas autorais com materiais naturais.',
+                    ctaText: 'Ver coleção casa',
                     ctaLink: '#produtos',
                     layout: 'centered',
-                    useStoreBanners: true,
+                    useStoreBanners: false,
                     imageUrl: '',
                   },
                   style: { textAlign: 'center', height: 380 },
@@ -1111,12 +1352,13 @@ export const BUILDER_TEMPLATES: readonly BuilderTemplateDefinition[] = [
   },
   {
     id: 'editorial-luxe',
-    name: 'Boutique Editorial',
-    shortDescription: 'Tipografia serifada de revista, tons terrosos refinados e storytelling elegante.',
+    name: 'Maison Lumière — Beleza & Perfumaria',
+    shortDescription: 'Tipografia serifada de revista e tons terrosos para skincare, perfumes e cosméticos.',
     description:
-      'Criado para moda autoral, gastronomia artesanal, perfumaria e presentes. Combina Playfair Display e Lora com vitrines de alto impacto e seções narrativas.',
+      'Criado para perfumaria fina, skincare, cosméticos e presentes sofisticados. Combina Playfair Display e Lora com vitrines de alto impacto, lançamentos da estação e seções narrativas.',
     category: 'Elegante',
-    tags: ['Serifa Editorial', 'Tons Terrosos', 'Storytelling'],
+    niche: 'Beleza & Cosméticos',
+    tags: ['Beleza & Cosméticos', 'Serifa Editorial', 'Tons Terrosos', 'Perfumaria'],
     previewAccent: '#3F2E26',
     previewSecondary: '#B08968',
     previewBackground: '#FDFBF7',
@@ -1125,17 +1367,17 @@ export const BUILDER_TEMPLATES: readonly BuilderTemplateDefinition[] = [
     createdAt: '2026-03-03',
     version: '1.0.0',
     highlights: [
-      'Tipografia editorial Playfair Display + Lora',
+      'Tipografia editorial Playfair Display + Lora para cosméticos e perfumaria',
       'Cabeçalho boutique com espaçamento refinado',
-      'Novidades + Produto em Destaque + Depoimentos',
-      'Banner secundário narrativo para campanhas da estação',
+      'Lançamentos de Skincare + Campanha da Temporada + Depoimentos',
+      'Variações de volume (30ml, 50ml, 100ml) e fragrâncias',
     ],
     createDocument: (meta) => {
-      const storeName = meta?.storeName || 'Maison';
+      const storeName = meta?.storeName || 'Maison Lumière';
       return {
         schemaVersion: BUILDER_SCHEMA_VERSION,
         templateId: 'editorial-luxe',
-        templateName: 'Boutique Editorial',
+        templateName: 'Maison Lumière — Beleza & Perfumaria',
         templateVersion: '1.0.0',
         tokens: JSON.parse(JSON.stringify(editorialLuxeTokens)),
         pages: buildStandardSystemPages({
@@ -1149,7 +1391,7 @@ export const BUILDER_TEMPLATES: readonly BuilderTemplateDefinition[] = [
                 createElementNode('announcement_bar', {
                   id: 'el-ed-bar',
                   props: {
-                    text: 'Atendimento personalizado e encomendas sob medida via WhatsApp',
+                    text: 'Amostra grátis em pedidos acima de R$199 · Embalagem presenteável disponível',
                     linkText: 'Falar conosco',
                     linkUrl: '#contato',
                   },
@@ -1174,15 +1416,15 @@ export const BUILDER_TEMPLATES: readonly BuilderTemplateDefinition[] = [
                 createElementNode('hero_banner', {
                   id: 'el-ed-hero',
                   props: {
-                    eyebrow: 'Edição Especial',
+                    eyebrow: 'Skincare & Perfumaria',
                     title: `A essência de ${storeName}`,
                     subtitle:
                       meta?.tagline ||
-                      'Produtos pensados para encantar no primeiro olhar e surpreender em cada entrega.',
+                      'Séruns botânicos, fragrâncias autorais e cuidados diários com envio cuidadoso.',
                     ctaText: 'Descobrir coleção',
                     ctaLink: '#produtos',
                     layout: 'split',
-                    useStoreBanners: true,
+                    useStoreBanners: false,
                     imageUrl: '',
                   },
                   style: { height: 440 },
@@ -1227,12 +1469,13 @@ export const BUILDER_TEMPLATES: readonly BuilderTemplateDefinition[] = [
   },
   {
     id: 'noir-premium',
-    name: 'Noir Signature',
-    shortDescription: 'Tema escuro de alto contraste com detalhes em dourado champanhe e presença de luxo.',
+    name: 'Noir Signature — Relógios & Joias',
+    shortDescription: 'Tema escuro de alto contraste com detalhes dourados para alta relojoaria, óculos e joias.',
     description:
-      'Projetado para marcas premium, joalherias, relógios, gastronomia fina e catálogos exclusivos. Fundo escuro profundo (#09090B), superfícies grafite e botões dourados.',
+      'Projetado para relojoarias, joalherias, óticas premium e acessórios exclusivos. Fundo escuro profundo (#09090B), superfícies grafite e botões dourados champanhe.',
     category: 'Premium',
-    tags: ['Dark Luxury', 'Dourado', 'Alto Contraste'],
+    niche: 'Relógios & Luxo',
+    tags: ['Relógios & Luxo', 'Dark Luxury', 'Dourado', 'Joalheria'],
     previewAccent: '#D4A853',
     previewSecondary: '#27272A',
     previewBackground: '#09090B',
@@ -1242,16 +1485,16 @@ export const BUILDER_TEMPLATES: readonly BuilderTemplateDefinition[] = [
     version: '1.0.0',
     highlights: [
       'Paleta dark exclusiva (#09090B) com acento champanhe (#D4A853)',
-      'Tipografia Cormorant Garamond + Manrope',
-      'Hero cinematográfico + Produto em Destaque + Mais Vendidos',
-      'Rodapé dark integrado com visual de grife',
+      'Tipografia Cormorant Garamond + Manrope de alta relojoaria',
+      'Hero cinematográfico + Peça em Destaque + Mais Desejados',
+      'Rodapé dark integrado com atendimento VIP no WhatsApp',
     ],
     createDocument: (meta) => {
-      const storeName = meta?.storeName || 'Noir Store';
+      const storeName = meta?.storeName || 'Noir Signature';
       return {
         schemaVersion: BUILDER_SCHEMA_VERSION,
         templateId: 'noir-premium',
-        templateName: 'Noir Signature',
+        templateName: 'Noir Signature — Relógios & Joias',
         templateVersion: '1.0.0',
         tokens: JSON.parse(JSON.stringify(noirPremiumTokens)),
         pages: buildStandardSystemPages({
@@ -1277,15 +1520,15 @@ export const BUILDER_TEMPLATES: readonly BuilderTemplateDefinition[] = [
                 createElementNode('hero_banner', {
                   id: 'el-noir-hero',
                   props: {
-                    eyebrow: 'Signature Collection',
+                    eyebrow: 'Alta Relojoaria & Joias',
                     title: storeName,
                     subtitle:
                       meta?.tagline ||
-                      'Acabamento superior, atendimento exclusivo e entrega acompanhada de ponta a ponta.',
-                    ctaText: 'Explorar seleção',
+                      'Cronógrafos automáticos, alianças e acessórios com certificado de autenticidade.',
+                    ctaText: 'Explorar coleção',
                     ctaLink: '#produtos',
                     layout: 'centered',
-                    useStoreBanners: true,
+                    useStoreBanners: false,
                     imageUrl: '',
                   },
                   style: { textAlign: 'center', height: 430 },
@@ -1341,12 +1584,13 @@ export const BUILDER_TEMPLATES: readonly BuilderTemplateDefinition[] = [
   },
   {
     id: 'vital-promo',
-    name: 'Express Ofertas',
-    shortDescription: 'Energia comercial vibrante com faixa de cupons, vitrine de ofertas e conversão rápida.',
+    name: 'Express Ofertas — Eletro & Utilidades',
+    shortDescription: 'Energia comercial vibrante com faixa de cupons e vitrine de ofertas para eletroportáteis e casa.',
     description:
-      'Ideal para delivery, food service, mercados e varejo promocional. Destaca ofertas ativas, cupons reais da loja, categorias rápidas e cards com alto apelo de compra.',
+      'Ideal para eletroportáteis, utilidades domésticas, magazines e varejo promocional. Destaca ofertas relâmpago, cupons reais da loja, categorias rápidas e cards de alta conversão.',
     category: 'Promocional',
-    tags: ['Ofertas', 'Cupons Reais', 'Alta Conversão', 'Colorido'],
+    niche: 'Ofertas & Eletro',
+    tags: ['Ofertas & Eletro', 'Cupons Reais', 'Alta Conversão', 'Promocional'],
     previewAccent: '#EA580C',
     previewSecondary: '#16A34A',
     previewBackground: '#FFFDFB',
@@ -1356,16 +1600,16 @@ export const BUILDER_TEMPLATES: readonly BuilderTemplateDefinition[] = [
     version: '1.0.0',
     highlights: [
       'Faixa promocional + cabeçalho vibrante de alta visibilidade',
-      'Seção dedicada de Ofertas + Cupons reais ativos da loja',
-      'Contador de campanha + vitrine 4 colunas com botões pílula',
-      'FAQ de entrega e pagamento para acelerar a decisão',
+      'Seção dedicada de Ofertas da Semana + Cupons reais da loja',
+      'Vitrine 4 colunas ideal para eletroportáteis e utilidades',
+      'FAQ de voltagem, garantia e entrega para acelerar a compra',
     ],
     createDocument: (meta) => {
-      const storeName = meta?.storeName || 'Express Store';
+      const storeName = meta?.storeName || 'Express Eletro';
       return {
         schemaVersion: BUILDER_SCHEMA_VERSION,
         templateId: 'vital-promo',
-        templateName: 'Express Ofertas',
+        templateName: 'Express Ofertas — Eletro & Utilidades',
         templateVersion: '1.0.0',
         tokens: JSON.parse(JSON.stringify(vitalPromoTokens)),
         pages: buildStandardSystemPages({
@@ -1379,7 +1623,7 @@ export const BUILDER_TEMPLATES: readonly BuilderTemplateDefinition[] = [
                 createElementNode('announcement_bar', {
                   id: 'el-pro-bar',
                   props: {
-                    text: 'Peça agora e aproveite os cupons ativos e ofertas da semana!',
+                    text: 'Semana de Ofertas em Eletroportáteis · Até 30% OFF + desconto no PIX!',
                     linkText: 'Ver ofertas',
                     linkUrl: '#ofertas',
                   },
@@ -1406,16 +1650,16 @@ export const BUILDER_TEMPLATES: readonly BuilderTemplateDefinition[] = [
                   id: 'el-pro-hero',
                   props: {
                     eyebrow: 'Ofertas Ativas',
-                    title: `${storeName} direto na sua casa`,
+                    title: `${storeName} — Eletro e casa com entrega rápida`,
                     subtitle:
                       meta?.tagline ||
-                      'Aproveite nossas ofertas especiais, monte seu pedido e receba rapidinho.',
-                    ctaText: 'Pedir agora',
+                      'Air fryers, cafeteiras, aspiradores e utilidades com nota fiscal e envio imediato.',
+                    ctaText: 'Aproveitar ofertas',
                     ctaLink: '#produtos',
-                    secondaryCtaText: 'Ver ofertas',
+                    secondaryCtaText: 'Ver descontos',
                     secondaryCtaLink: '#ofertas',
                     layout: 'split',
-                    useStoreBanners: true,
+                    useStoreBanners: false,
                     imageUrl: '',
                   },
                   style: { height: 380 },
@@ -1460,12 +1704,13 @@ export const BUILDER_TEMPLATES: readonly BuilderTemplateDefinition[] = [
   },
   {
     id: 'tech-grid',
-    name: 'Tech Grid Commerce',
-    shortDescription: 'Design geométrico de alta precisão para eletrônicos, hardware e varejo técnico.',
+    name: 'TechGrid — Eletrônicos & Hardware',
+    shortDescription: 'Design geométrico de alta precisão para periféricos gamer, smartphones, áudio e hardware.',
     description:
-      'Estrutura modular com tipografia Space Grotesk, cards técnicos com borda definida, grade compacta de alta performance, barra de busca em destaque e comparação rápida.',
+      'Estrutura modular com tipografia Space Grotesk, cards técnicos com borda definida, grade compacta de alta performance, barra de busca em destaque e comparação rápida para eletrônicos.',
     category: 'Tecnológico',
-    tags: ['Space Grotesk', 'Alta Densidade', 'Eletrônicos'],
+    niche: 'Eletrônicos & Tech',
+    tags: ['Eletrônicos & Tech', 'Space Grotesk', 'Hardware & Gamer', 'Alta Densidade'],
     previewAccent: '#2563EB',
     previewSecondary: '#06B6D4',
     previewBackground: '#F8FAFC',
@@ -1475,16 +1720,16 @@ export const BUILDER_TEMPLATES: readonly BuilderTemplateDefinition[] = [
     version: '1.0.0',
     highlights: [
       'Tipografia Space Grotesk + paleta azul cobalto e ciano',
-      'Hero técnico compacto com busca e navegação direta',
-      'Vitrine em 4 colunas com cards técnicos estruturados',
-      'Seção de Mais Vendidos + Benefícios + Rodapé escuro',
+      'Hero técnico escuro ideal para setup gamer, áudio e smartphones',
+      'Vitrine em 4 colunas com especificações claras e busca rápida',
+      'Garantia técnica + Mais Procurados + Rodapé escuro',
     ],
     createDocument: (meta) => {
-      const storeName = meta?.storeName || 'Tech Store';
+      const storeName = meta?.storeName || 'TechGrid Store';
       return {
         schemaVersion: BUILDER_SCHEMA_VERSION,
         templateId: 'tech-grid',
-        templateName: 'Tech Grid Commerce',
+        templateName: 'TechGrid — Eletrônicos & Hardware',
         templateVersion: '1.0.0',
         tokens: JSON.parse(JSON.stringify(techGridTokens)),
         pages: buildStandardSystemPages({
@@ -1510,16 +1755,16 @@ export const BUILDER_TEMPLATES: readonly BuilderTemplateDefinition[] = [
                 createElementNode('hero_banner', {
                   id: 'el-tech-hero',
                   props: {
-                    eyebrow: 'Catálogo Oficial',
+                    eyebrow: 'Hardware & Periféricos',
                     title: `${storeName} — Performance e precisão`,
                     subtitle:
                       meta?.tagline ||
-                      'Encontre produtos com disponibilidade imediata, especificações claras e pedido rápido.',
-                    ctaText: 'Ver catálogo completo',
+                      'Teclados mecânicos, headsets ANC, smartwatches e acessórios com garantia oficial.',
+                    ctaText: 'Ver catálogo tech',
                     ctaLink: '#produtos',
                     layout: 'split',
                     darkHero: true,
-                    useStoreBanners: true,
+                    useStoreBanners: false,
                     imageUrl: '',
                   },
                   style: { height: 370 },
@@ -1564,35 +1809,36 @@ export const BUILDER_TEMPLATES: readonly BuilderTemplateDefinition[] = [
   },
   {
     id: 'shopify-commerce-pro',
-    name: 'Commerce Pro (Estilo Shopify)',
+    name: 'NutriForce — Suplementos (Estilo Shopify)',
     shortDescription:
-      'Vitrine e-commerce de alta conversão com faixa verde, categorias circulares, cards com cores/variações, filtros laterais e checkout em 3 passos.',
+      'Vitrine estilo Shopify para suplementos e nutrição esportiva com sabores selecionáveis, kits, filtros laterais e checkout em 3 passos.',
     description:
-      'Modelo completo inspirado nas melhores lojas Shopify D2C: barra superior promocional, menu de categorias com busca e sacola, selos de confiança, stories de categorias, vitrines de Mais Vendidos/Ofertas/Novidades com seleção rápida de cores e variações, avaliações verificadas, FAQ dividido com imagem, newsletter e rodapé em 4 colunas.',
+      'Modelo completo estilo Shopify focado em lojas de suplementos, whey, creatina e pré-treinos: barra promocional, categorias circulares, cards com bolinhas de sabor, página de produto com zoom, avaliações verificadas, FAQ e rodapé em 4 colunas.',
     category: 'Comercial',
-    niche: 'Suplementos, Varejo & D2C',
+    niche: 'Suplementos',
     featured: true,
-    tags: ['Estilo Shopify', 'Varejo & Suplementos', 'Filtros Laterais', 'Variações & Cores'],
+    tags: ['Suplementos', 'Estilo Shopify', 'Filtros Laterais', 'Sabores & Kits'],
+    previewImageUrl: TEMPLATE_HERO_IMAGES.supplements,
     previewAccent: '#166534',
     previewSecondary: '#14532D',
     previewBackground: '#FFFFFF',
     previewSurface: '#F7F8F7',
     mobileOptimized: true,
     createdAt: '2026-12-06',
-    version: '1.0.0',
+    version: '1.1.0',
     highlights: [
-      'Cards estilo Shopify com % OFF, marca, bolinhas de cor/sabor e botão COMPRAR + carrinho',
-      'Página de categorias com filtros laterais de Preço, Marca, Estoque, Cor e Fabricante',
-      'Página de produto completa com seletor de variações, produtos similares e checkout em 3 etapas',
-      'Avaliações verificadas 5,0 ★, FAQ com imagem, newsletter e rodapé completo em 4 colunas',
+      'Feito sob medida para whey protein, creatina, pré-treinos e kits fitness',
+      'Cards estilo Shopify com % OFF, marca, seletor de sabor e botão COMPRAR',
+      'Filtros laterais por Categoria, Marca, Preço, Sabor e Disponibilidade',
+      'Avaliações verificadas 5,0 ★, FAQ de suplementação e checkout em 3 etapas',
     ],
     createDocument: (meta) => {
-      const storeName = meta?.storeName || 'Sua Loja Oficial';
+      const storeName = meta?.storeName || 'NutriForce Suplementos';
       return {
         schemaVersion: BUILDER_SCHEMA_VERSION,
         templateId: 'shopify-commerce-pro',
-        templateName: 'Commerce Pro (Estilo Shopify)',
-        templateVersion: '1.0.0',
+        templateName: 'NutriForce — Suplementos (Estilo Shopify)',
+        templateVersion: '1.1.0',
         tokens: JSON.parse(JSON.stringify(shopifyCommerceTokens)),
         pages: buildStandardSystemPages({
           storeName,
@@ -1618,7 +1864,7 @@ export const BUILDER_TEMPLATES: readonly BuilderTemplateDefinition[] = [
                 createElementNode('announcement_bar', {
                   id: 'el-shop-ann',
                   props: {
-                    text: 'Frete grátis acima de R$199  +  Desconto no PIX à vista  +  Produtos com procedência e garantia',
+                    text: 'Frete grátis acima de R$199  +  10% OFF no PIX em kits de Whey e Creatina  +  Lote lacrado de fábrica',
                     linkText: 'Ver ofertas',
                     variant: 'marquee',
                   },
@@ -1671,17 +1917,17 @@ export const BUILDER_TEMPLATES: readonly BuilderTemplateDefinition[] = [
                 createElementNode('hero_banner', {
                   id: 'el-shop-hero',
                   props: {
-                    eyebrow: 'Coleção Oficial',
-                    title: `${storeName.toUpperCase()} — QUALIDADE PARA ELEVAR SEUS RESULTADOS`,
+                    eyebrow: 'Nutrição Esportiva Oficial',
+                    title: `${storeName.toUpperCase()} — PERFORMANCE REAL EM CADA TREINO`,
                     subtitle:
                       meta?.tagline ||
-                      'Produtos selecionados com envio rápido, variações completas e atendimento direto no WhatsApp.',
+                      'Whey protein, creatina monohidratada, pré-treinos e kits com envio rápido e laudo de pureza.',
                     ctaText: 'COMPRAR AGORA',
                     ctaLink: '#produtos',
                     layout: 'shopify_full',
                     darkHero: true,
-                    useStoreBanners: true,
-                    imageUrl: '',
+                    useStoreBanners: false,
+                    imageUrl: TEMPLATE_HERO_IMAGES.supplements,
                   },
                   style: { height: 430 },
                 }),
@@ -1947,35 +2193,36 @@ export const BUILDER_TEMPLATES: readonly BuilderTemplateDefinition[] = [
   },
   {
     id: 'fashion-lookbook-d2c',
-    name: 'Moda & Lifestyle D2C',
+    name: 'Atelier Urbano — Roupas & Moda D2C',
     shortDescription:
-      'Layout estilo Shopify para moda, calçados, acessórios e cosméticos com vitrine limpa, cores selecionáveis e filtros laterais.',
+      'Layout estilo Shopify para lojas de roupas, streetwear, alfaiataria e acessórios com cores selecionáveis e grade de tamanhos.',
     description:
-      'Projetado para lojas de vestuário, streetwear, calçados e lifestyle: estética limpa monocromática, destaque para variações de cor e tamanho, banners editoriais de coleção, filtros laterais e experiência fluida no mobile.',
+      'Projetado para lojas de vestuário, moda feminina/masculina e streetwear: estética limpa monocromática, destaque para variações de cor e tamanho (P, M, G, GG), banners editoriais de coleção, filtros laterais e experiência fluida no mobile.',
     category: 'Elegante',
-    niche: 'Moda, Calçados & Acessórios',
+    niche: 'Roupas & Moda',
     featured: true,
-    tags: ['Estilo Shopify', 'Moda & Vestuário', 'Lookbook', 'Cores & Tamanhos'],
+    tags: ['Roupas & Moda', 'Estilo Shopify', 'Lookbook', 'Cores & Tamanhos'],
+    previewImageUrl: TEMPLATE_HERO_IMAGES.fashion,
     previewAccent: '#18181B',
     previewSecondary: '#9A3412',
     previewBackground: '#FFFFFF',
     previewSurface: '#F8F7F4',
     mobileOptimized: true,
     createdAt: '2026-12-06',
-    version: '1.0.0',
+    version: '1.1.0',
     highlights: [
-      'Estética D2C limpa ideal para roupas, tênis, bolsas e acessórios',
-      'Cards com seletor visual de cores e página de produto com grade de tamanhos',
+      'Estética D2C editorial ideal para roupas, jaquetas, camisetas e acessórios',
+      'Cards com seletor visual de cores e página de produto com grade P ao GG',
       'Catálogo com filtros laterais de Preço, Cor, Marca e Disponibilidade',
-      'Checkout guiado em 3 etapas com cupom de desconto e resumo instantâneo',
+      'Checkout guiado em 3 etapas com cupom de desconto e troca facilitada',
     ],
     createDocument: (meta) => {
-      const storeName = meta?.storeName || 'Atelier Store';
+      const storeName = meta?.storeName || 'Atelier Urbano';
       return {
         schemaVersion: BUILDER_SCHEMA_VERSION,
         templateId: 'fashion-lookbook-d2c',
-        templateName: 'Moda & Lifestyle D2C',
-        templateVersion: '1.0.0',
+        templateName: 'Atelier Urbano — Roupas & Moda D2C',
+        templateVersion: '1.1.0',
         tokens: JSON.parse(JSON.stringify(fashionLookbookTokens)),
         pages: buildStandardSystemPages({
           storeName,
@@ -2001,7 +2248,7 @@ export const BUILDER_TEMPLATES: readonly BuilderTemplateDefinition[] = [
                 createElementNode('announcement_bar', {
                   id: 'el-fash-ann',
                   props: {
-                    text: 'Nova coleção disponível  ·  Troca grátis em até 30 dias  ·  Frete grátis acima de R$249',
+                    text: 'Coleção Outono/Inverno disponível  ·  Primeira troca grátis em até 30 dias  ·  Frete grátis acima de R$249',
                     linkText: 'Explorar coleção',
                     variant: 'marquee',
                   },
@@ -2054,17 +2301,17 @@ export const BUILDER_TEMPLATES: readonly BuilderTemplateDefinition[] = [
                 createElementNode('hero_banner', {
                   id: 'el-fash-hero',
                   props: {
-                    eyebrow: 'Drop 2026',
+                    eyebrow: 'Drop 2026 · Vestuário',
                     title: `${storeName} — Essenciais de design contemporâneo`,
                     subtitle:
                       meta?.tagline ||
-                      'Peças versáteis em cores exclusivas, acabamento premium e entrega rápida para todo o Brasil.',
+                      'Peças em algodão pesado, alfaiataria urbana e cores exclusivas com envio para todo o Brasil.',
                     ctaText: 'EXPLORAR COLEÇÃO',
                     ctaLink: '#produtos',
                     layout: 'shopify_full',
                     darkHero: true,
-                    useStoreBanners: true,
-                    imageUrl: '',
+                    useStoreBanners: false,
+                    imageUrl: TEMPLATE_HERO_IMAGES.fashion,
                   },
                   style: { height: 420 },
                 }),
@@ -2172,6 +2419,1035 @@ export const BUILDER_TEMPLATES: readonly BuilderTemplateDefinition[] = [
             }),
             createSectionFromElement('store_footer', {
               id: 'sec-fash-footer',
+              name: 'Rodapé Completo',
+              locked: true,
+            }),
+          ],
+        }),
+        updatedAt: new Date().toISOString(),
+      };
+    },
+  },
+  {
+    id: 'sneaker-drop-pro',
+    name: 'DropKicks — Tênis & Sneakers (Estilo Shopify)',
+    shortDescription:
+      'Vitrine streetwear para loja de tênis, corrida e sneakers limitados com numeração 34 ao 44, cores e filtros laterais.',
+    description:
+      'Desenvolvido especialmente para sneakerheads, lojas de calçados esportivos e streetwear: hero de alto impacto, categorias circulares (Corrida, Basquete, Casual, Drops), cards com colorways clicáveis, página do produto com lupa/zoom e grade completa de numeração.',
+    category: 'Comercial',
+    niche: 'Tênis & Sneakers',
+    featured: true,
+    tags: ['Tênis & Sneakers', 'Estilo Shopify', 'Numeração & Cores', 'Streetwear'],
+    previewImageUrl: TEMPLATE_HERO_IMAGES.sneakers,
+    previewAccent: '#DC2626',
+    previewSecondary: '#111827',
+    previewBackground: '#FFFFFF',
+    previewSurface: '#F8FAFC',
+    mobileOptimized: true,
+    createdAt: '2026-12-07',
+    version: '1.0.0',
+    highlights: [
+      'Hero de lançamento de sneakers + categorias Corrida, Basquete e Casual',
+      'Cards estilo Shopify com colorways selecionáveis e selo de desconto',
+      'Página do produto com zoom de alta definição e numeração do 36 ao 44',
+      'Filtros laterais por Marca, Cor, Preço e Disponibilidade em estoque',
+    ],
+    createDocument: (meta) => {
+      const storeName = meta?.storeName || 'DropKicks Sneakers';
+      return {
+        schemaVersion: BUILDER_SCHEMA_VERSION,
+        templateId: 'sneaker-drop-pro',
+        templateName: 'DropKicks — Tênis & Sneakers (Estilo Shopify)',
+        templateVersion: '1.0.0',
+        tokens: JSON.parse(JSON.stringify(sneakerDropTokens)),
+        pages: buildStandardSystemPages({
+          storeName,
+          surfaceBg: '#F8FAFC',
+          headerStyle: 'shopify',
+          productsCardStyle: 'shopify',
+          showFacetedFilters: true,
+          homeSections: [
+            createSectionFromElement('announcement_bar', {
+              id: 'sec-snk-ann',
+              name: 'Barra Promocional de Drops',
+              settings: {
+                backgroundColor: '#111827',
+                paddingTop: 0,
+                paddingBottom: 0,
+                paddingX: 0,
+                width: 'full',
+                alignment: 'center',
+                layout: 'stack',
+                gap: 0,
+              },
+              elements: [
+                createElementNode('announcement_bar', {
+                  id: 'el-snk-ann',
+                  props: {
+                    text: 'Drops exclusivos semanais  ·  Frete grátis acima de R$299  ·  Primeira troca de numeração grátis',
+                    linkText: 'Ver lançamentos',
+                    variant: 'marquee',
+                  },
+                  style: { backgroundColor: '#111827', textColor: '#FFFFFF' },
+                }),
+              ],
+            }),
+            createSectionFromElement('store_header', {
+              id: 'sec-snk-header',
+              name: 'Cabeçalho Sneaker Store',
+              locked: true,
+              settings: {
+                backgroundColor: '#FFFFFF',
+                paddingTop: 0,
+                paddingBottom: 0,
+                paddingX: 0,
+                width: 'full',
+                alignment: 'left',
+                layout: 'stack',
+                gap: 0,
+                borderBottom: true,
+              },
+              elements: [
+                createElementNode('store_header', {
+                  id: 'el-snk-header',
+                  props: {
+                    showSearch: true,
+                    showCart: true,
+                    showNavigation: true,
+                    showUtilityBar: true,
+                    showCategoryNav: true,
+                  },
+                }),
+              ],
+            }),
+            createSectionFromElement('hero_banner', {
+              id: 'sec-snk-hero',
+              name: 'Hero Drop Principal',
+              settings: {
+                backgroundColor: '#111827',
+                paddingTop: 0,
+                paddingBottom: 0,
+                paddingX: 0,
+                width: 'full',
+                alignment: 'left',
+                layout: 'stack',
+                gap: 0,
+              },
+              elements: [
+                createElementNode('hero_banner', {
+                  id: 'el-snk-hero',
+                  props: {
+                    eyebrow: 'Limited Sneaker Drop',
+                    title: `${storeName.toUpperCase()} — CORRIDA, BASQUETE & STREETWEAR`,
+                    subtitle:
+                      meta?.tagline ||
+                      'Edições limitadas, amortecimento de elite e grade completa de numeração com envio expresso.',
+                    ctaText: 'VER SNEAKERS',
+                    ctaLink: '#produtos',
+                    layout: 'shopify_full',
+                    darkHero: true,
+                    useStoreBanners: false,
+                    imageUrl: TEMPLATE_HERO_IMAGES.sneakers,
+                  },
+                  style: { height: 440 },
+                }),
+              ],
+            }),
+            createSectionFromElement('store_benefits', {
+              id: 'sec-snk-benefits',
+              name: 'Garantias Sneakerhead',
+              settings: {
+                backgroundColor: '#FFFFFF',
+                paddingTop: 22,
+                paddingBottom: 22,
+                paddingX: 24,
+                width: 'contained',
+                alignment: 'center',
+                layout: 'stack',
+                gap: 0,
+                borderBottom: true,
+              },
+              elements: [
+                createElementNode('store_benefits', {
+                  id: 'el-snk-benefits',
+                  props: {
+                    variant: 'shopify_strip',
+                    items: [
+                      { title: 'Autenticidade verificada', description: 'Caixa original e selo de inspeção' },
+                      { title: 'Troca de numeração grátis', description: 'Em até 15 dias sem complicação' },
+                      { title: 'Envio no mesmo dia', description: 'Pedidos confirmados até 14h' },
+                      { title: 'Desconto no PIX', description: 'Condições especiais direto no WhatsApp' },
+                    ],
+                  },
+                }),
+              ],
+            }),
+            createSectionFromElement('category_showcase', {
+              id: 'sec-snk-bubbles',
+              name: 'Estilos de Tênis',
+              settings: {
+                backgroundColor: '#FFFFFF',
+                paddingTop: 28,
+                paddingBottom: 16,
+                paddingX: 24,
+                width: 'contained',
+                alignment: 'center',
+                layout: 'stack',
+                gap: 16,
+              },
+              elements: [
+                createElementNode('category_showcase', {
+                  id: 'el-snk-bubbles',
+                  props: { title: '', variant: 'bubbles' },
+                }),
+              ],
+            }),
+            createSectionFromElement('bestsellers', {
+              id: 'sec-snk-best',
+              name: 'Mais Desejados',
+              settings: {
+                backgroundColor: '#FFFFFF',
+                paddingTop: 20,
+                paddingBottom: 32,
+                paddingX: 24,
+                width: 'contained',
+                alignment: 'center',
+                layout: 'stack',
+                gap: 20,
+              },
+              elements: [
+                createElementNode('bestsellers', {
+                  id: 'el-snk-best',
+                  props: {
+                    title: 'Drops mais desejados',
+                    maxItems: 4,
+                    cardStyle: 'shopify',
+                    centeredTitle: true,
+                    showViewAll: true,
+                  },
+                }),
+              ],
+            }),
+            createSectionFromElement('deals_showcase', {
+              id: 'sec-snk-deals',
+              name: 'Ofertas Sneaker Week',
+              settings: {
+                backgroundColor: '#F8FAFC',
+                paddingTop: 28,
+                paddingBottom: 32,
+                paddingX: 24,
+                width: 'contained',
+                alignment: 'center',
+                layout: 'stack',
+                gap: 20,
+              },
+              elements: [
+                createElementNode('deals_showcase', {
+                  id: 'el-snk-deals',
+                  props: {
+                    title: 'Ofertas da semana',
+                    maxItems: 4,
+                    cardStyle: 'shopify',
+                    centeredTitle: true,
+                    showViewAll: true,
+                  },
+                }),
+              ],
+            }),
+            createSectionFromElement('reviews_showcase', {
+              id: 'sec-snk-reviews',
+              name: 'Avaliações de Clientes',
+              elements: [
+                createElementNode('reviews_showcase', {
+                  id: 'el-snk-reviews',
+                  props: {
+                    title: 'Quem calçou recomenda',
+                    variant: 'shopify_verified',
+                  },
+                }),
+              ],
+            }),
+            createSectionFromElement('faq', {
+              id: 'sec-snk-faq',
+              name: 'Dúvidas sobre Numeração e Troca',
+              elements: [
+                createElementNode('faq', {
+                  id: 'el-snk-faq',
+                  props: {
+                    title: 'Perguntas frequentes',
+                    variant: 'split_image',
+                    items: [
+                      {
+                        question: 'Como saber o tamanho ideal do meu tênis?',
+                        answer:
+                          'Todos os modelos seguem o padrão brasileiro (36 ao 44). Em caso de dúvida entre dois números, nossa equipe mede a palmilha em centímetros pelo WhatsApp.',
+                      },
+                      {
+                        question: 'Se não servir, posso trocar a numeração?',
+                        answer:
+                          'Sim! A primeira troca de numeração é totalmente gratuita em até 15 dias após o recebimento, desde que o par esteja sem marcas de uso.',
+                      },
+                      {
+                        question: 'Os tênis acompanham caixa original?',
+                        answer:
+                          'Todos os pares são conferidos individualmente e enviados na caixa original com proteção dupla para transporte.',
+                      },
+                    ],
+                  },
+                }),
+              ],
+            }),
+            createSectionFromElement('store_footer', {
+              id: 'sec-snk-footer',
+              name: 'Rodapé Completo',
+              locked: true,
+            }),
+          ],
+        }),
+        updatedAt: new Date().toISOString(),
+      };
+    },
+  },
+  {
+    id: 'autoparts-pro',
+    name: 'TurboPeças — Autopeças & Acessórios (Estilo Shopify)',
+    shortDescription:
+      'Catálogo automotivo de alta precisão para freios, suspensão, iluminação LED, filtros e acessórios com busca rápida.',
+    description:
+      'Projetado para lojas de autopeças, estética automotiva, som e performance: navegação direta por sistemas do veículo, especificações técnicas claras, seleção de modelo/voltagem/diâmetro, filtros laterais por marca e entrega rápida para oficinas e motoristas.',
+    category: 'Tecnológico',
+    niche: 'Autopeças',
+    featured: true,
+    tags: ['Autopeças', 'Estilo Shopify', 'Performance', 'Filtros Laterais'],
+    previewImageUrl: TEMPLATE_HERO_IMAGES.autoparts,
+    previewAccent: '#E11D48',
+    previewSecondary: '#0F172A',
+    previewBackground: '#FFFFFF',
+    previewSurface: '#F1F5F9',
+    mobileOptimized: true,
+    createdAt: '2026-12-07',
+    version: '1.0.0',
+    highlights: [
+      'Organizado por sistemas: Freios, Iluminação LED, Suspensão, Filtros e Som',
+      'Seleção rápida de encaixe (H4, H7, H11), viscosidade ou diâmetro',
+      'Filtros laterais por Marca/Fabricante, Preço e Estoque imediato',
+      'Atendimento consultivo no WhatsApp para conferência de compatibilidade',
+    ],
+    createDocument: (meta) => {
+      const storeName = meta?.storeName || 'TurboPeças Auto';
+      return {
+        schemaVersion: BUILDER_SCHEMA_VERSION,
+        templateId: 'autoparts-pro',
+        templateName: 'TurboPeças — Autopeças & Acessórios (Estilo Shopify)',
+        templateVersion: '1.0.0',
+        tokens: JSON.parse(JSON.stringify(autoPartsTokens)),
+        pages: buildStandardSystemPages({
+          storeName,
+          surfaceBg: '#F1F5F9',
+          headerStyle: 'shopify',
+          productsCardStyle: 'shopify',
+          showFacetedFilters: true,
+          homeSections: [
+            createSectionFromElement('announcement_bar', {
+              id: 'sec-auto-ann',
+              name: 'Barra Automotiva',
+              settings: {
+                backgroundColor: '#0F172A',
+                paddingTop: 0,
+                paddingBottom: 0,
+                paddingX: 0,
+                width: 'full',
+                alignment: 'center',
+                layout: 'stack',
+                gap: 0,
+              },
+              elements: [
+                createElementNode('announcement_bar', {
+                  id: 'el-auto-ann',
+                  props: {
+                    text: 'Peças originais com nota fiscal e garantia  ·  Envio expresso para oficinas e varejo  ·  Consulte compatibilidade no WhatsApp',
+                    linkText: 'Ver catálogo',
+                    variant: 'marquee',
+                  },
+                  style: { backgroundColor: '#0F172A', textColor: '#FFFFFF' },
+                }),
+              ],
+            }),
+            createSectionFromElement('store_header', {
+              id: 'sec-auto-header',
+              name: 'Cabeçalho Autopeças',
+              locked: true,
+              settings: {
+                backgroundColor: '#FFFFFF',
+                paddingTop: 0,
+                paddingBottom: 0,
+                paddingX: 0,
+                width: 'full',
+                alignment: 'left',
+                layout: 'stack',
+                gap: 0,
+                borderBottom: true,
+              },
+              elements: [
+                createElementNode('store_header', {
+                  id: 'el-auto-header',
+                  props: {
+                    showSearch: true,
+                    showCart: true,
+                    showNavigation: true,
+                    showUtilityBar: true,
+                    showCategoryNav: true,
+                  },
+                }),
+              ],
+            }),
+            createSectionFromElement('hero_banner', {
+              id: 'sec-auto-hero',
+              name: 'Banner Performance Automotiva',
+              settings: {
+                backgroundColor: '#0F172A',
+                paddingTop: 0,
+                paddingBottom: 0,
+                paddingX: 0,
+                width: 'full',
+                alignment: 'left',
+                layout: 'stack',
+                gap: 0,
+              },
+              elements: [
+                createElementNode('hero_banner', {
+                  id: 'el-auto-hero',
+                  props: {
+                    eyebrow: 'Peças & Performance',
+                    title: `${storeName.toUpperCase()} — PEÇAS COM GARANTIA E PRONTA ENTREGA`,
+                    subtitle:
+                      meta?.tagline ||
+                      'Discos de freio, kits de revisão, faróis LED, amortecedores e acessórios automotivos com despacho rápido.',
+                    ctaText: 'EXPLORAR PEÇAS',
+                    ctaLink: '#produtos',
+                    layout: 'shopify_full',
+                    darkHero: true,
+                    useStoreBanners: false,
+                    imageUrl: TEMPLATE_HERO_IMAGES.autoparts,
+                  },
+                  style: { height: 430 },
+                }),
+              ],
+            }),
+            createSectionFromElement('store_benefits', {
+              id: 'sec-auto-benefits',
+              name: 'Selos de Confiança Automotiva',
+              settings: {
+                backgroundColor: '#FFFFFF',
+                paddingTop: 22,
+                paddingBottom: 22,
+                paddingX: 24,
+                width: 'contained',
+                alignment: 'center',
+                layout: 'stack',
+                gap: 0,
+                borderBottom: true,
+              },
+              elements: [
+                createElementNode('store_benefits', {
+                  id: 'el-auto-benefits',
+                  props: {
+                    variant: 'shopify_strip',
+                    items: [
+                      { title: 'Garantia de fábrica', description: 'Peças certificadas com nota fiscal' },
+                      { title: 'Compatibilidade conferida', description: 'Suporte técnico via WhatsApp' },
+                      { title: 'Despacho imediato', description: 'Motoboy local e transportadora' },
+                      { title: 'Atacado e varejo', description: 'Condições especiais para oficinas' },
+                    ],
+                  },
+                }),
+              ],
+            }),
+            createSectionFromElement('category_showcase', {
+              id: 'sec-auto-bubbles',
+              name: 'Sistemas do Veículo',
+              settings: {
+                backgroundColor: '#FFFFFF',
+                paddingTop: 28,
+                paddingBottom: 16,
+                paddingX: 24,
+                width: 'contained',
+                alignment: 'center',
+                layout: 'stack',
+                gap: 16,
+              },
+              elements: [
+                createElementNode('category_showcase', {
+                  id: 'el-auto-bubbles',
+                  props: { title: '', variant: 'bubbles' },
+                }),
+              ],
+            }),
+            createSectionFromElement('bestsellers', {
+              id: 'sec-auto-best',
+              name: 'Peças Mais Procuradas',
+              elements: [
+                createElementNode('bestsellers', {
+                  id: 'el-auto-best',
+                  props: {
+                    title: 'Peças mais vendidas',
+                    maxItems: 4,
+                    cardStyle: 'shopify',
+                    centeredTitle: true,
+                    showViewAll: true,
+                  },
+                }),
+              ],
+            }),
+            createSectionFromElement('deals_showcase', {
+              id: 'sec-auto-deals',
+              name: 'Kits de Revisão em Oferta',
+              elements: [
+                createElementNode('deals_showcase', {
+                  id: 'el-auto-deals',
+                  props: {
+                    title: 'Ofertas de revisão e performance',
+                    maxItems: 4,
+                    cardStyle: 'shopify',
+                    centeredTitle: true,
+                    showViewAll: true,
+                  },
+                }),
+              ],
+            }),
+            createSectionFromElement('reviews_showcase', {
+              id: 'sec-auto-reviews',
+              name: 'Avaliações de Motoristas e Oficinas',
+              elements: [
+                createElementNode('reviews_showcase', {
+                  id: 'el-auto-reviews',
+                  props: {
+                    title: 'Avaliações verificadas',
+                    variant: 'shopify_verified',
+                  },
+                }),
+              ],
+            }),
+            createSectionFromElement('faq', {
+              id: 'sec-auto-faq',
+              name: 'Dúvidas Técnicas',
+              elements: [
+                createElementNode('faq', {
+                  id: 'el-auto-faq',
+                  props: {
+                    title: 'Perguntas frequentes',
+                    variant: 'split_image',
+                    items: [
+                      {
+                        question: 'Como confirmo se a peça serve no meu carro?',
+                        answer:
+                          'Informe o modelo, ano e motorização do veículo ao finalizar pelo WhatsApp — nossa equipe técnica confirma o código OEM antes do envio.',
+                      },
+                      {
+                        question: 'As peças possuem garantia?',
+                        answer:
+                          'Sim! Todas as peças têm garantia de 90 dias a 1 ano conforme fabricante e acompanham nota fiscal.',
+                      },
+                      {
+                        question: 'Vocês entregam direto na oficina?',
+                        answer:
+                          'Sim! Fazemos entrega expressa por motoboy na região e despachamos via transportadora para todo o Brasil.',
+                      },
+                    ],
+                  },
+                }),
+              ],
+            }),
+            createSectionFromElement('store_footer', {
+              id: 'sec-auto-footer',
+              name: 'Rodapé Completo',
+              locked: true,
+            }),
+          ],
+        }),
+        updatedAt: new Date().toISOString(),
+      };
+    },
+  },
+  {
+    id: 'petshop-care',
+    name: 'Patas & Cia — Pet Shop & Care (Estilo Shopify)',
+    shortDescription:
+      'Loja acolhedora para rações, petiscos, camas, higiene e brinquedos para cães e gatos com seleção por porte e peso.',
+    description:
+      'Criado sob medida para pet shops, clínicas veterinárias e lojas de acessórios pet: paleta calorosa âmbar e verde-petróleo, categorias fáceis para cães e gatos, cards com seleção de peso/porte (2kg, 10kg, 15kg / P, M, G), avaliações de tutores e entrega rápida.',
+    category: 'Comercial',
+    niche: 'Pet Shop',
+    featured: true,
+    tags: ['Pet Shop', 'Estilo Shopify', 'Cães & Gatos', 'Porte & Peso'],
+    previewImageUrl: TEMPLATE_HERO_IMAGES.petshop,
+    previewAccent: '#D97706',
+    previewSecondary: '#0F766E',
+    previewBackground: '#FFFFFF',
+    previewSurface: '#FFFBEB',
+    mobileOptimized: true,
+    createdAt: '2026-12-07',
+    version: '1.0.0',
+    highlights: [
+      'Categorias dedicadas: Rações, Petiscos, Camas & Guias, Higiene e Brinquedos',
+      'Seletor rápido de peso do pacote (3kg, 10kg, 15kg) ou tamanho P/M/G',
+      'Visual acolhedor com alta legibilidade e filtros por marca e porte',
+      'Entrega expressa de ração direto na sua casa via WhatsApp',
+    ],
+    createDocument: (meta) => {
+      const storeName = meta?.storeName || 'Patas & Cia Pet Shop';
+      return {
+        schemaVersion: BUILDER_SCHEMA_VERSION,
+        templateId: 'petshop-care',
+        templateName: 'Patas & Cia — Pet Shop & Care (Estilo Shopify)',
+        templateVersion: '1.0.0',
+        tokens: JSON.parse(JSON.stringify(petShopTokens)),
+        pages: buildStandardSystemPages({
+          storeName,
+          surfaceBg: '#FFFBEB',
+          headerStyle: 'shopify',
+          productsCardStyle: 'shopify',
+          showFacetedFilters: true,
+          homeSections: [
+            createSectionFromElement('announcement_bar', {
+              id: 'sec-pet-ann',
+              name: 'Barra Pet Shop',
+              settings: {
+                backgroundColor: '#0F766E',
+                paddingTop: 0,
+                paddingBottom: 0,
+                paddingX: 0,
+                width: 'full',
+                alignment: 'center',
+                layout: 'stack',
+                gap: 0,
+              },
+              elements: [
+                createElementNode('announcement_bar', {
+                  id: 'el-pet-ann',
+                  props: {
+                    text: 'Entrega expressa de rações no mesmo dia  ·  Brinde petisco em pedidos acima de R$149  ·  Tudo para cães e gatos',
+                    linkText: 'Ver ofertas pet',
+                    variant: 'marquee',
+                  },
+                  style: { backgroundColor: '#0F766E', textColor: '#FFFFFF' },
+                }),
+              ],
+            }),
+            createSectionFromElement('store_header', {
+              id: 'sec-pet-header',
+              name: 'Cabeçalho Pet Shop',
+              locked: true,
+              settings: {
+                backgroundColor: '#FFFFFF',
+                paddingTop: 0,
+                paddingBottom: 0,
+                paddingX: 0,
+                width: 'full',
+                alignment: 'left',
+                layout: 'stack',
+                gap: 0,
+                borderBottom: true,
+              },
+              elements: [
+                createElementNode('store_header', {
+                  id: 'el-pet-header',
+                  props: {
+                    showSearch: true,
+                    showCart: true,
+                    showNavigation: true,
+                    showUtilityBar: true,
+                    showCategoryNav: true,
+                  },
+                }),
+              ],
+            }),
+            createSectionFromElement('hero_banner', {
+              id: 'sec-pet-hero',
+              name: 'Banner Principal Pet',
+              settings: {
+                backgroundColor: '#0F766E',
+                paddingTop: 0,
+                paddingBottom: 0,
+                paddingX: 0,
+                width: 'full',
+                alignment: 'left',
+                layout: 'stack',
+                gap: 0,
+              },
+              elements: [
+                createElementNode('hero_banner', {
+                  id: 'el-pet-hero',
+                  props: {
+                    eyebrow: 'Cuidado & Bem-Estar Animal',
+                    title: `${storeName} — TUDO PARA SEU MELHOR AMIGO`,
+                    subtitle:
+                      meta?.tagline ||
+                      'Rações super premium, petiscos naturais, camas ortopédicas e produtos de higiene com entrega rápida.',
+                    ctaText: 'COMPRAR PARA MEU PET',
+                    ctaLink: '#produtos',
+                    layout: 'shopify_full',
+                    darkHero: true,
+                    useStoreBanners: false,
+                    imageUrl: TEMPLATE_HERO_IMAGES.petshop,
+                  },
+                  style: { height: 430 },
+                }),
+              ],
+            }),
+            createSectionFromElement('store_benefits', {
+              id: 'sec-pet-benefits',
+              name: 'Diferenciais Pet Shop',
+              settings: {
+                backgroundColor: '#FFFFFF',
+                paddingTop: 22,
+                paddingBottom: 22,
+                paddingX: 24,
+                width: 'contained',
+                alignment: 'center',
+                layout: 'stack',
+                gap: 0,
+                borderBottom: true,
+              },
+              elements: [
+                createElementNode('store_benefits', {
+                  id: 'el-pet-benefits',
+                  props: {
+                    variant: 'shopify_strip',
+                    items: [
+                      { title: 'Ração sempre fresca', description: 'Lotes novos e armazenamento climatizado' },
+                      { title: 'Entrega rápida local', description: 'Receba sem carregar pacotes pesados' },
+                      { title: 'Curadoria veterinária', description: 'Marcas seguras para cães e gatos' },
+                      { title: 'Atendimento carinhoso', description: 'Indicação por porte e idade no WhatsApp' },
+                    ],
+                  },
+                }),
+              ],
+            }),
+            createSectionFromElement('category_showcase', {
+              id: 'sec-pet-bubbles',
+              name: 'Categorias Pet',
+              settings: {
+                backgroundColor: '#FFFFFF',
+                paddingTop: 28,
+                paddingBottom: 16,
+                paddingX: 24,
+                width: 'contained',
+                alignment: 'center',
+                layout: 'stack',
+                gap: 16,
+              },
+              elements: [
+                createElementNode('category_showcase', {
+                  id: 'el-pet-bubbles',
+                  props: { title: '', variant: 'bubbles' },
+                }),
+              ],
+            }),
+            createSectionFromElement('bestsellers', {
+              id: 'sec-pet-best',
+              name: 'Favoritos dos Tutores',
+              elements: [
+                createElementNode('bestsellers', {
+                  id: 'el-pet-best',
+                  props: {
+                    title: 'Favoritos dos pets',
+                    maxItems: 4,
+                    cardStyle: 'shopify',
+                    centeredTitle: true,
+                    showViewAll: true,
+                  },
+                }),
+              ],
+            }),
+            createSectionFromElement('deals_showcase', {
+              id: 'sec-pet-deals',
+              name: 'Ofertas de Rações e Kits',
+              elements: [
+                createElementNode('deals_showcase', {
+                  id: 'el-pet-deals',
+                  props: {
+                    title: 'Ofertas da semana',
+                    maxItems: 4,
+                    cardStyle: 'shopify',
+                    centeredTitle: true,
+                    showViewAll: true,
+                  },
+                }),
+              ],
+            }),
+            createSectionFromElement('reviews_showcase', {
+              id: 'sec-pet-reviews',
+              name: 'Avaliações de Tutores',
+              elements: [
+                createElementNode('reviews_showcase', {
+                  id: 'el-pet-reviews',
+                  props: {
+                    title: 'O que dizem os tutores',
+                    variant: 'shopify_verified',
+                  },
+                }),
+              ],
+            }),
+            createSectionFromElement('faq', {
+              id: 'sec-pet-faq',
+              name: 'Dúvidas Frequentes Pet',
+              elements: [
+                createElementNode('faq', {
+                  id: 'el-pet-faq',
+                  props: {
+                    title: 'Perguntas frequentes',
+                    variant: 'split_image',
+                    items: [
+                      {
+                        question: 'Vocês entregam sacos de ração de 15kg em apartamento?',
+                        answer:
+                          'Sim! Nossa entrega própria leva até a portaria ou endereço combinado no mesmo dia para pedidos feitos dentro do horário comercial.',
+                      },
+                      {
+                        question: 'Como escolher o tamanho certo da cama ou peitoral?',
+                        answer:
+                          'Cada item informa medidas em centímetros e porte sugerido (P, M, G). Você também pode mandar o peso do seu pet no WhatsApp.',
+                      },
+                    ],
+                  },
+                }),
+              ],
+            }),
+            createSectionFromElement('store_footer', {
+              id: 'sec-pet-footer',
+              name: 'Rodapé Completo',
+              locked: true,
+            }),
+          ],
+        }),
+        updatedAt: new Date().toISOString(),
+      };
+    },
+  },
+  {
+    id: 'pizzaria-forno',
+    name: 'Forno Vivo — Pizzaria Artesanal',
+    shortDescription:
+      'Vitrine gastronômica para pizzarias artesanais e fornerias com tamanhos, bordas recheadas, combos e pedido rápido no WhatsApp.',
+    description:
+      'Feito sob medida para pizzarias napolitanas, tradicionais e delivery de massas: paleta quente italiano (vermelho tomate, carvão e creme), categorias claras (Clássicas, Especiais, Doces, Bebidas e Combos), seleção de tamanho e borda recheada no produto e checkout ultrarrápido.',
+    category: 'Promocional',
+    niche: 'Pizzaria',
+    featured: true,
+    tags: ['Pizzaria', 'Estilo Shopify', 'Delivery Rápido', 'Bordas & Combos'],
+    previewImageUrl: TEMPLATE_HERO_IMAGES.pizzeria,
+    previewAccent: '#B91C1C',
+    previewSecondary: '#1C1917',
+    previewBackground: '#FFFDF9',
+    previewSurface: '#FEF3C7',
+    mobileOptimized: true,
+    createdAt: '2026-12-07',
+    version: '1.0.0',
+    highlights: [
+      'Hero forno a lenha com tipografia Playfair Display de forneria italiana',
+      'Pizzas com seleção de tamanho (Média 6 fatias / Grande 8 fatias) e borda recheada',
+      'Combos Família em destaque, pizzas doces e bebidas geladas',
+      'Pedido finalizado direto no WhatsApp com link de acompanhamento em tempo real',
+    ],
+    createDocument: (meta) => {
+      const storeName = meta?.storeName || 'Forno Vivo Pizzaria';
+      return {
+        schemaVersion: BUILDER_SCHEMA_VERSION,
+        templateId: 'pizzaria-forno',
+        templateName: 'Forno Vivo — Pizzaria Artesanal',
+        templateVersion: '1.0.0',
+        tokens: JSON.parse(JSON.stringify(pizzeriaFornoTokens)),
+        pages: buildStandardSystemPages({
+          storeName,
+          surfaceBg: '#FEF3C7',
+          headerStyle: 'shopify',
+          productsCardStyle: 'shopify',
+          showFacetedFilters: false,
+          homeSections: [
+            createSectionFromElement('announcement_bar', {
+              id: 'sec-piz-ann',
+              name: 'Faixa Forneria',
+              settings: {
+                backgroundColor: '#1C1917',
+                paddingTop: 0,
+                paddingBottom: 0,
+                paddingX: 0,
+                width: 'full',
+                alignment: 'center',
+                layout: 'stack',
+                gap: 0,
+              },
+              elements: [
+                createElementNode('announcement_bar', {
+                  id: 'el-piz-ann',
+                  props: {
+                    text: 'Fermentação natural 48h  ·  Forno a lenha 450°C  ·  Combo 2 Pizzas Grandes + Refrigerante com desconto',
+                    linkText: 'Ver cardápio',
+                    variant: 'marquee',
+                  },
+                  style: { backgroundColor: '#1C1917', textColor: '#FEF3C7' },
+                }),
+              ],
+            }),
+            createSectionFromElement('store_header', {
+              id: 'sec-piz-header',
+              name: 'Cabeçalho Pizzaria',
+              locked: true,
+              settings: {
+                backgroundColor: '#FFFDF9',
+                paddingTop: 0,
+                paddingBottom: 0,
+                paddingX: 0,
+                width: 'full',
+                alignment: 'left',
+                layout: 'stack',
+                gap: 0,
+                borderBottom: true,
+              },
+              elements: [
+                createElementNode('store_header', {
+                  id: 'el-piz-header',
+                  props: {
+                    showSearch: true,
+                    showCart: true,
+                    showNavigation: true,
+                    showUtilityBar: true,
+                    showCategoryNav: true,
+                  },
+                }),
+              ],
+            }),
+            createSectionFromElement('hero_banner', {
+              id: 'sec-piz-hero',
+              name: 'Banner Forno a Lenha',
+              settings: {
+                backgroundColor: '#1C1917',
+                paddingTop: 0,
+                paddingBottom: 0,
+                paddingX: 0,
+                width: 'full',
+                alignment: 'left',
+                layout: 'stack',
+                gap: 0,
+              },
+              elements: [
+                createElementNode('hero_banner', {
+                  id: 'el-piz-hero',
+                  props: {
+                    eyebrow: 'Forneria Artesanal · Delivery',
+                    title: `${storeName} — Massa leve e borda crocante`,
+                    subtitle:
+                      meta?.tagline ||
+                      'Ingredientes italianos, fermentação longa de 48 horas e entrega quentinha direto do forno para sua mesa.',
+                    ctaText: 'MONTAR MEU PEDIDO',
+                    ctaLink: '#produtos',
+                    layout: 'shopify_full',
+                    darkHero: true,
+                    useStoreBanners: false,
+                    imageUrl: TEMPLATE_HERO_IMAGES.pizzeria,
+                  },
+                  style: { height: 430 },
+                }),
+              ],
+            }),
+            createSectionFromElement('store_benefits', {
+              id: 'sec-piz-benefits',
+              name: 'Pilares da Forneria',
+              settings: {
+                backgroundColor: '#FFFDF9',
+                paddingTop: 22,
+                paddingBottom: 22,
+                paddingX: 24,
+                width: 'contained',
+                alignment: 'center',
+                layout: 'stack',
+                gap: 0,
+                borderBottom: true,
+              },
+              elements: [
+                createElementNode('store_benefits', {
+                  id: 'el-piz-benefits',
+                  props: {
+                    variant: 'shopify_strip',
+                    items: [
+                      { title: 'Massa 48h', description: 'Fermentação natural leve e aerada' },
+                      { title: 'Entrega quentinha', description: 'Caixa térmica reforçada em até 40min' },
+                      { title: 'Borda recheada', description: 'Catupiry original, cheddar ou tradicional' },
+                      { title: 'Status ao vivo', description: 'Acompanhe preparo e saída no link' },
+                    ],
+                  },
+                }),
+              ],
+            }),
+            createSectionFromElement('category_showcase', {
+              id: 'sec-piz-bubbles',
+              name: 'Cardápio por Categoria',
+              settings: {
+                backgroundColor: '#FFFDF9',
+                paddingTop: 28,
+                paddingBottom: 16,
+                paddingX: 24,
+                width: 'contained',
+                alignment: 'center',
+                layout: 'stack',
+                gap: 16,
+              },
+              elements: [
+                createElementNode('category_showcase', {
+                  id: 'el-piz-bubbles',
+                  props: { title: '', variant: 'bubbles' },
+                }),
+              ],
+            }),
+            createSectionFromElement('bestsellers', {
+              id: 'sec-piz-best',
+              name: 'Pizzas Mais Pedidas',
+              elements: [
+                createElementNode('bestsellers', {
+                  id: 'el-piz-best',
+                  props: {
+                    title: 'Pizzas mais pedidas',
+                    maxItems: 4,
+                    cardStyle: 'shopify',
+                    centeredTitle: true,
+                    showViewAll: true,
+                  },
+                }),
+              ],
+            }),
+            createSectionFromElement('deals_showcase', {
+              id: 'sec-piz-deals',
+              name: 'Combos da Noite',
+              elements: [
+                createElementNode('deals_showcase', {
+                  id: 'el-piz-deals',
+                  props: {
+                    title: 'Combos e ofertas da noite',
+                    maxItems: 4,
+                    cardStyle: 'shopify',
+                    centeredTitle: true,
+                    showViewAll: true,
+                  },
+                }),
+              ],
+            }),
+            createSectionFromElement('reviews_showcase', {
+              id: 'sec-piz-reviews',
+              name: 'Avaliações de Clientes',
+              elements: [
+                createElementNode('reviews_showcase', {
+                  id: 'el-piz-reviews',
+                  props: {
+                    title: 'Avaliações dos clientes',
+                    variant: 'shopify_verified',
+                  },
+                }),
+              ],
+            }),
+            createSectionFromElement('store_footer', {
+              id: 'sec-piz-footer',
               name: 'Rodapé Completo',
               locked: true,
             }),

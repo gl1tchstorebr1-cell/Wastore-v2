@@ -65,6 +65,7 @@ import {
 import { useAppContext } from '../../store';
 import {
   CartItem,
+  Category,
   CheckoutData,
   ChosenModifier,
   Coupon,
@@ -72,6 +73,7 @@ import {
   ModifierOption,
   OrderStatus,
   Product,
+  Review,
   StoreSettings,
 } from '../../types';
 import { Receipt } from '../Receipt';
@@ -80,6 +82,9 @@ import { BuilderElementRenderer, type BuilderElementRenderContext } from './Buil
 interface BuilderRendererProps {
   document: StoreBuilderDocument;
   storeOverride?: StoreSettings;
+  productsOverride?: Product[];
+  categoriesOverride?: Category[];
+  reviewsOverride?: Review[];
   storeSlug?: string;
   mode: 'editor' | 'preview' | 'public';
   device?: BuilderDeviceMode;
@@ -480,6 +485,9 @@ const SortableCanvasSection: React.FC<SortableCanvasSectionProps> = ({
 export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
   document: builderDoc,
   storeOverride,
+  productsOverride,
+  categoriesOverride,
+  reviewsOverride,
   storeSlug,
   mode,
   device = 'desktop',
@@ -498,10 +506,10 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
 }) => {
   const {
     settings: globalSettings,
-    products,
-    categories,
+    products: globalProducts,
+    categories: globalCategories,
     coupons,
-    reviews,
+    reviews: globalReviews,
     cart,
     addToCart,
     removeFromCart,
@@ -511,6 +519,9 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
   } = useAppContext();
 
   const store = storeOverride || globalSettings;
+  const products = productsOverride ?? globalProducts;
+  const categories = categoriesOverride ?? globalCategories;
+  const reviews = reviewsOverride ?? globalReviews;
   const [internalPageId, setInternalPageId] = useState<string>(builderDoc.pages[0]?.id || 'page-home');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('Tudo');

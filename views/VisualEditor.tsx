@@ -49,6 +49,7 @@ import {
   duplicateSectionNode,
   generateBuilderId,
 } from '../src/builder/elementCatalog';
+import { getTemplateDemoCatalog } from '../src/builder/templateCatalogs';
 import { createDefaultBuilderDocument, getBuilderTemplateById } from '../src/builder/templates';
 import { useAuth } from '../src/contexts/AuthContext';
 import { useStoreContext } from '../src/contexts/StoreContext';
@@ -59,7 +60,7 @@ const MAX_UNDO_HISTORY = 35;
 
 export const VisualEditor: React.FC = () => {
   const navigate = useNavigate();
-  const { settings, products, saveSettings } = useAppContext();
+  const { settings, products, saveSettings, replaceCatalogFromTemplate } = useAppContext();
   const { authMode, accessToken, activeStoreId } = useAuth();
   const { activeStore } = useStoreContext();
 
@@ -328,8 +329,12 @@ export const VisualEditor: React.FC = () => {
     }
   };
 
-  // Aplicar template da Loja de Templates
-  const handleApplyTemplate = async (templateId: string, publishImmediately: boolean) => {
+  // Aplicar template da Loja de Templates (com opção de importar catálogo de exemplo do nicho)
+  const handleApplyTemplate = async (
+    templateId: string,
+    publishImmediately: boolean,
+    importDemoCatalog = false
+  ) => {
     setIsBusy(true);
     try {
       const state = isRemoteMode
@@ -354,6 +359,36 @@ export const VisualEditor: React.FC = () => {
         setActivePageId(nextDoc.pages[0]?.id || 'page-home');
         setSelection(null);
       }
+
+      if (importDemoCatalog) {
+        const demoCatalog = getTemplateDemoCatalog(templateId);
+        await replaceCatalogFromTemplate({
+          categories: demoCatalog.categories,
+          products: demoCatalog.products,
+          banners: demoCatalog.banners,
+          segment: demoCatalog.nicheLabel,
+          reviews: demoCatalog.reviews,
+        });
+      }
+
+      if (publishImmediately && nextDoc) {
+        await saveSettings({
+          ...settings,
+          primaryColor: nextDoc.tokens.colors.primary,
+          buttonRadius: Math.min(24, nextDoc.tokens.buttons.radius),
+          cardRadius: nextDoc.tokens.layout.cardRadius,
+          ...(importDemoCatalog
+            ? (() => {
+                const demoCatalog = getTemplateDemoCatalog(templateId);
+                return {
+                  segment: demoCatalog.nicheLabel,
+                  banners: demoCatalog.banners,
+                };
+              })()
+            : {}),
+        });
+      }
+
       setPublishedDoc(state.publishedConfig);
       setVersions(state.versions);
       setHasUnsavedDraftChanges(false);
@@ -362,8 +397,12 @@ export const VisualEditor: React.FC = () => {
       showToast(
         'success',
         publishImmediately
-          ? 'Novo template aplicado e publicado com sucesso! Backup salvo no histórico.'
-          : 'Template carregado no rascunho. Personalize à vontade e clique em Publicar quando estiver pronto.'
+          ? importDemoCatalog
+            ? 'Template e catálogo de exemplo do nicho aplicados e publicados!'
+            : 'Novo template aplicado e publicado com sucesso! Backup salvo no histórico.'
+          : importDemoCatalog
+            ? 'Template e catálogo de exemplo carregados no rascunho. Personalize e clique em Publicar.'
+            : 'Template carregado no rascunho. Personalize à vontade e clique em Publicar quando estiver pronto.'
       );
     } catch (err) {
       showToast('error', err instanceof Error ? err.message : 'Erro ao aplicar template.');
