@@ -24,12 +24,8 @@ import {
   ArrowUpDown,
   ChevronRight,
   Package,
-  Filter,
   Receipt,
   Store,
-  Tag,
-  Layers,
-  Sparkles,
   ShoppingBag,
   Palette,
   Plus,
@@ -37,8 +33,6 @@ import {
   Settings,
   ClipboardList,
   ArrowLeft,
-  Flame,
-  Boxes,
 } from 'lucide-react';
 import { sanitizeStoreLogoUrl, useAppContext } from '../store';
 import { Order, OrderItem, OrderStatus } from '../types';
@@ -106,45 +100,6 @@ const normalizePaymentLabel = (raw?: string): { key: string; label: string } => 
   }
   return { key: trimmed.toUpperCase(), label: trimmed };
 };
-
-const CATEGORY_PALETTES = [
-  {
-    icon: ShoppingBag,
-    badgeLight: 'bg-blue-50 text-blue-700 border-blue-200',
-    badgeDark: 'dark:bg-blue-500/15 dark:text-blue-400 dark:border-blue-500/30',
-    bar: 'bg-gradient-to-r from-blue-600 to-indigo-500',
-  },
-  {
-    icon: Layers,
-    badgeLight: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-    badgeDark: 'dark:bg-indigo-500/15 dark:text-indigo-300 dark:border-indigo-500/30',
-    bar: 'bg-gradient-to-r from-indigo-600 to-blue-500',
-  },
-  {
-    icon: Flame,
-    badgeLight: 'bg-amber-50 text-amber-700 border-amber-200',
-    badgeDark: 'dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30',
-    bar: 'bg-gradient-to-r from-amber-500 to-orange-500',
-  },
-  {
-    icon: Sparkles,
-    badgeLight: 'bg-sky-50 text-sky-700 border-sky-200',
-    badgeDark: 'dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-500/30',
-    bar: 'bg-gradient-to-r from-sky-500 to-blue-600',
-  },
-  {
-    icon: Tag,
-    badgeLight: 'bg-purple-50 text-purple-700 border-purple-200',
-    badgeDark: 'dark:bg-purple-500/15 dark:text-purple-300 dark:border-purple-500/30',
-    bar: 'bg-gradient-to-r from-purple-600 to-indigo-500',
-  },
-  {
-    icon: Boxes,
-    badgeLight: 'bg-rose-50 text-rose-700 border-rose-200',
-    badgeDark: 'dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30',
-    bar: 'bg-gradient-to-r from-rose-500 to-pink-500',
-  },
-] as const;
 
 const PIE_HEX_COLORS = ['#2563EB', '#6366F1', '#0EA5E9', '#F59E0B', '#8B5CF6', '#EC4899'];
 const PIE_DOT_CLASSES = [
@@ -523,11 +478,6 @@ export const AdminDashboard: React.FC = () => {
     [scopedValidOrders]
   );
 
-  const totalCategoryItemsSubtotal = useMemo(
-    () => Object.values(categoryStats).reduce((acc, s) => acc + s.totalSpent, 0),
-    [categoryStats]
-  );
-
   const selectedCategorySpent = useMemo(() => {
     if (selectedCategory === 'ALL') return totalSalesAllCategories;
     return categoryStats[selectedCategory]?.totalSpent || 0;
@@ -857,10 +807,6 @@ export const AdminDashboard: React.FC = () => {
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   }, [activeTargetCustomer, scopedValidOrders, selectedCategory, resolveItemCategory]);
 
-  const getCategoryMeta = useCallback((index: number) => {
-    return CATEGORY_PALETTES[index % CATEGORY_PALETTES.length];
-  }, []);
-
   // Theme-aware Recharts tokens (ZapStore Design System Blue/Indigo)
   const chartGridStroke = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.07)';
   const chartAxisStroke = isDark ? '#9ca3af' : '#64748b';
@@ -1156,107 +1102,7 @@ export const AdminDashboard: React.FC = () => {
       )}
 
       {/* ================================================================ */}
-      {/* 2. DASHBOARD DE VENDAS REAIS POR CATEGORIA                       */}
-      {/* ================================================================ */}
-      <div className="executive-surface rounded-2xl p-5 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2">
-              <Package className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-              <h2 className="text-base font-semibold tracking-tight text-gray-900 dark:text-white">
-                {activeTargetCustomer
-                  ? `Consumo por Categoria — ${activeTargetCustomer.name}`
-                  : 'Dashboard de Vendas Reais por Categoria'}
-              </h2>
-            </div>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-              Clique em uma categoria para filtrar os indicadores, os gráficos e o extrato detalhado abaixo.
-            </p>
-          </div>
-
-          {selectedCategory !== 'ALL' && (
-            <button
-              type="button"
-              onClick={() => setSelectedCategory('ALL')}
-              className="self-start sm:self-auto text-xs font-semibold text-blue-700 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 bg-blue-50 dark:bg-blue-500/15 border border-blue-200 dark:border-blue-500/30 px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1.5"
-            >
-              <Filter className="w-3.5 h-3.5" />
-              <span>Mostrar Todas as Categorias</span>
-            </button>
-          )}
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-          {allCategories.map((cat, idx) => {
-            const stat = categoryStats[cat] || { totalSpent: 0, itemsCount: 0, ordersCount: 0 };
-            const pct =
-              totalCategoryItemsSubtotal > 0
-                ? (stat.totalSpent / totalCategoryItemsSubtotal) * 100
-                : 0;
-            const meta = getCategoryMeta(idx);
-            const Icon = meta.icon;
-            const isSelected = selectedCategory === cat;
-
-            return (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setSelectedCategory(isSelected ? 'ALL' : cat)}
-                className={`text-left rounded-xl p-4 border transition-all cursor-pointer flex flex-col justify-between gap-3 ${
-                  isSelected
-                    ? 'bg-blue-50/90 dark:bg-blue-950/50 border-blue-600 ring-1 ring-blue-500/40 shadow-sm'
-                    : 'bg-gray-50/70 dark:bg-gray-900/60 border-gray-200/80 dark:border-gray-700/70 hover:border-blue-400/60 hover:bg-gray-50 dark:hover:bg-gray-800/80'
-                }`}
-              >
-                <div className="space-y-2 w-full">
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border truncate max-w-[80%] ${meta.badgeLight} ${meta.badgeDark}`}
-                    >
-                      <Icon className="w-3.5 h-3.5 shrink-0" />
-                      <span className="truncate">{cat}</span>
-                    </span>
-                    <span className="text-[11px] font-mono tabular-nums text-gray-500 dark:text-gray-400 shrink-0">
-                      {pct.toFixed(1)}%
-                    </span>
-                  </div>
-
-                  <div className="pt-1">
-                    <div className="text-xl font-bold text-gray-900 dark:text-white font-mono tabular-nums">
-                      {formatCurrency(stat.totalSpent)}
-                    </div>
-                    <div className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5 tabular-nums">
-                      {stat.itemsCount} item(ns) • {stat.ordersCount} pedido(s)
-                    </div>
-                  </div>
-                </div>
-
-                <div className="w-full space-y-1">
-                  <div className="w-full h-1.5 bg-gray-200 dark:bg-gray-800 rounded-full overflow-hidden">
-                    <div
-                      className={`h-full rounded-full transition-all duration-500 ${meta.bar}`}
-                      style={{
-                        width: `${Math.min(100, Math.max(pct, stat.totalSpent > 0 ? 6 : 0))}%`,
-                      }}
-                    />
-                  </div>
-                  <div className="flex items-center justify-between text-[10px] text-gray-500 dark:text-gray-400">
-                    <span>{stat.totalSpent === 0 ? 'Sem vendas registradas' : 'Receita confirmada'}</span>
-                    {isSelected && (
-                      <span className="text-blue-700 dark:text-blue-400 font-semibold">
-                        Filtro ativo
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* ================================================================ */}
-      {/* 3. REAL ACTIVITY CHARTS (12-COL GRID)                            */}
+      {/* 2. REAL ACTIVITY CHARTS (12-COL GRID)                            */}
       {/* ================================================================ */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
         {/* Left: AreaChart */}
