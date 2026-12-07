@@ -55,6 +55,73 @@ export function normalizeWhatsAppPhone(phone?: string): string {
   return digits;
 }
 
+export const BRAZILIAN_UFS = new Set([
+  'AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO',
+  'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI',
+  'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO',
+]);
+
+export function onlyDigits(raw: string): string {
+  return raw.replace(/\D/g, '');
+}
+
+export function formatBrPhoneInput(raw: string): string {
+  const digits = onlyDigits(raw).slice(0, 11);
+  if (digits.length === 0) return '';
+  if (digits.length <= 2) return `(${digits}`;
+  if (digits.length <= 6) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
+  if (digits.length <= 10) {
+    return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
+  }
+  return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7, 11)}`;
+}
+
+export function isValidBrPhone(raw: string): boolean {
+  const digits = onlyDigits(raw);
+  if (digits.length !== 10 && digits.length !== 11) return false;
+  if (/^(\d)\1+$/.test(digits)) return false;
+  const ddd = Number(digits.slice(0, 2));
+  if (ddd < 11 || ddd > 99) return false;
+  const subscriber = digits.slice(2);
+  if (/^(\d)\1+$/.test(subscriber)) return false;
+  // Celular de 11 dígitos começa com 9 após o DDD e não pode ter os 8 dígitos finais todos iguais
+  if (digits.length === 11) {
+    if (digits[2] !== '9') return false;
+    if (/^(\d)\1+$/.test(digits.slice(3))) return false;
+  }
+  return true;
+}
+
+export function formatBrCepInput(raw: string): string {
+  const digits = onlyDigits(raw).slice(0, 8);
+  if (digits.length <= 5) return digits;
+  return `${digits.slice(0, 5)}-${digits.slice(5, 8)}`;
+}
+
+export function isValidBrCep(raw: string): boolean {
+  const digits = onlyDigits(raw);
+  if (digits.length !== 8) return false;
+  if (/^(\d)\1+$/.test(digits)) return false;
+  return true;
+}
+
+export function formatBrStateInput(raw: string): string {
+  return raw
+    .replace(/[^a-zA-Z]/g, '')
+    .toUpperCase()
+    .slice(0, 2);
+}
+
+export function isValidBrState(raw: string): boolean {
+  const clean = raw.trim().toUpperCase();
+  if (!clean) return true;
+  return BRAZILIAN_UFS.has(clean);
+}
+
+export function formatAddressNumberInput(raw: string): string {
+  return raw.replace(/[^0-9a-zA-Z/\-\s]/g, '').slice(0, 10);
+}
+
 export function buildWhatsAppSendUrl(phone: string | undefined, message: string): string {
   const normalized = normalizeWhatsAppPhone(phone);
   const encodedText = encodeURIComponent(message);

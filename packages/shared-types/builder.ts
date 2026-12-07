@@ -97,6 +97,7 @@ export interface BuilderColorTokens {
   success: string;
   warning: string;
   error: string;
+  scrollbarColor?: string;
 }
 
 export interface BuilderTypographyTokens {

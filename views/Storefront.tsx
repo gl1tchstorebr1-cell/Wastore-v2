@@ -1,12 +1,21 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { RotateCcw, X, ZoomIn, ZoomOut } from 'lucide-react';
 import {
   buildOrderTrackingPath,
   buildOrderTrackingUrl,
   buildWhatsAppOrderMessage,
   buildWhatsAppSendUrl,
+  formatAddressNumberInput,
+  formatBrCepInput,
+  formatBrPhoneInput,
+  formatBrStateInput,
   generateOrderCode,
+  isValidBrCep,
+  isValidBrPhone,
+  isValidBrState,
+  onlyDigits,
 } from '@rules';
 import { useAppContext } from '../store';
 import { StoreHeader } from '../components/StoreHeader';
@@ -15,6 +24,7 @@ import { Receipt } from '../components/Receipt';
 import { BuilderRenderer } from '../components/builder/BuilderRenderer';
 import { localBuilderStorage } from '../src/services/builder/builderService';
 import { useViewportDevice } from '../src/lib/useViewportDevice';
+import { applyDocumentScrollbarColor } from '../src/lib/applyStoreBranding';
 import {
   Product,
   CartItem,
@@ -66,6 +76,12 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings, storeSl
   const [selectedOptionsByGroup, setSelectedOptionsByGroup] = useState<Record<string, string[]>>({});
   const [variationError, setVariationError] = useState<string | null>(null);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [cepStatus, setCepStatus] = useState<'idle' | 'loading' | 'found' | 'not_found'>('idle');
+  const [isHoverZooming, setIsHoverZooming] = useState(false);
+  const [zoomOrigin, setZoomOrigin] = useState<{ x: number; y: number }>({ x: 50, y: 50 });
+  const [isLightboxOpen, setIsLightboxOpen] = useState(false);
+  const [lightboxScale, setLightboxScale] = useState(1);
+  const [lightboxOrigin, setLightboxOrigin] = useState<{ x: number; y: number }>({ x: 50, y: 50 });
 
   const [checkoutStep, setCheckoutStep] = useState<'bag' | 'form'>('bag');
   const [checkoutData, setCheckoutData] = useState<CheckoutData>({
@@ -73,16 +89,37 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings, storeSl
     customerName: '',
     customerPhone: '',
     neighborhood: settings.neighborhood || '',
-    zipCode: settings.zipCode || '',
+    zipCode: formatBrCepInput(settings.zipCode || ''),
     number: '',
     street: settings.address || '',
     complement: settings.complement || '',
     landmark: settings.landmark || '',
     city: settings.city || '',
+    state: '',
     paymentMethod: 'À Vista',
     changeFor: '',
     couponCode: ''
   });
+
+  // Sincroniza a cor da barra de rolagem com a cor primária da loja na vitrine clássica
+  useEffect(() => {
+    if (localPublishedBuilder && localPublishedBuilder.pages?.length > 0) return;
+    if (previewSettings) return;
+    return applyDocumentScrollbarColor(settings.primaryColor);
+  }, [localPublishedBuilder, previewSettings, settings.primaryColor]);
+
+  // Fecha o lightbox de zoom com Esc
+  useEffect(() => {
+    if (!isLightboxOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsLightboxOpen(false);
+        setLightboxScale(1);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isLightboxOpen]);
 
   // Efeito para banners
   useEffect(() => {
@@ -116,6 +153,50 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings, storeSl
     setObservations('');
     setSelectedOptionsByGroup({});
     setVariationError(null);
+    setIsHoverZooming(false);
+    setZoomOrigin({ x: 50, y: 50 });
+    setIsLightboxOpen(false);
+    setLightboxScale(1);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const handleClassicCepChange = (rawValue: string) => {
+    const formatted = formatBrCepInput(rawValue);
+    setCheckoutData((prev) => ({ ...prev, zipCode: formatted }));
+    const digits = onlyDigits(formatted);
+    if (digits.length < 8) {
+      setCepStatus('idle');
+      return;
+    }
+    if (!isValidBrCep(formatted)) {
+      setCepStatus('not_found');
+      return;
+    }
+    setCepStatus('loading');
+    fetch(`https://viacep.com.br/ws/${digits}/json/`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { erro?: boolean; logradouro?: string; bairro?: string; localidade?: string; uf?: string } | null) => {
+        if (!data || data.erro) {
+          setCepStatus('not_found');
+          return;
+        }
+        setCepStatus('found');
+        setCheckoutData((prev) => {
+          if (onlyDigits(prev.zipCode) !== digits) return prev;
+          return {
+            ...prev,
+            street: data.logradouro || prev.street,
+            neighborhood: data.bairro || prev.neighborhood,
+            city: data.localidade || prev.city,
+            state: data.uf ? formatBrStateInput(data.uf) : prev.state,
+          };
+        });
+      })
+      .catch(() => {
+        setCepStatus('idle');
+      });
   };
 
   const toggleClassicOption = (group: ModifierGroup, option: ModifierOption) => {
@@ -194,9 +275,40 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings, storeSl
   const handleFinalizeOrder = async () => {
     setCheckoutError(null);
     if (cart.length === 0) return;
-    if (!checkoutData.customerName || !checkoutData.customerPhone) {
-      setCheckoutError('Por favor, preencha seu nome e telefone para continuar.');
+    const trimmedName = checkoutData.customerName.trim();
+    if (trimmedName.length < 3 || !/[a-zA-ZÀ-ÿ]{2,}/.test(trimmedName)) {
+      setCheckoutError('Informe seu nome completo (mínimo 3 letras).');
       return;
+    }
+    if (!isValidBrPhone(checkoutData.customerPhone)) {
+      setCheckoutError('Informe um WhatsApp válido com DDD (10 ou 11 dígitos, ex: (11) 99999-9999).');
+      return;
+    }
+    if (checkoutData.method === 'delivery') {
+      if (!isValidBrCep(checkoutData.zipCode)) {
+        setCheckoutError('Informe um CEP válido com 8 dígitos (ex: 01001-000).');
+        return;
+      }
+      if (checkoutData.street.trim().length < 3) {
+        setCheckoutError('Informe a Rua / Avenida para a entrega.');
+        return;
+      }
+      if (!checkoutData.number.trim()) {
+        setCheckoutError('Informe o número do endereço (ou S/N).');
+        return;
+      }
+      if (checkoutData.neighborhood.trim().length < 2) {
+        setCheckoutError('Informe o bairro para a entrega.');
+        return;
+      }
+      if (checkoutData.city.trim().length < 2) {
+        setCheckoutError('Informe a cidade para a entrega.');
+        return;
+      }
+      if (checkoutData.state?.trim() && !isValidBrState(checkoutData.state)) {
+        setCheckoutError('Informe uma UF válida com 2 letras (ex: SP, RJ, PE).');
+        return;
+      }
     }
     setIsFinalizing(true);
 
@@ -294,6 +406,8 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings, storeSl
     '--primary-color': settings.primaryColor,
     '--btn-radius': `${settings.buttonRadius}px`,
     '--card-radius': `${settings.cardRadius}px`,
+    '--scrollbar-thumb': settings.primaryColor,
+    '--scrollbar-thumb-hover': settings.primaryColor,
   } as React.CSSProperties;
 
   // Clip path para borda rasgada realista (picote térmico industrial)
@@ -443,12 +557,54 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings, storeSl
             Voltar ao Catálogo
           </button>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 sm:gap-14 items-start">
-            <div className="aspect-square rounded-2xl overflow-hidden shadow-lg bg-gray-50 border border-gray-100">
-              <img
-                src={selectedProduct.imageUrl}
-                className="w-full h-full object-cover"
-                alt={selectedProduct.name}
-              />
+            <div className="space-y-2.5">
+              <div
+                onMouseEnter={() => setIsHoverZooming(true)}
+                onMouseLeave={() => {
+                  setIsHoverZooming(false);
+                  setZoomOrigin({ x: 50, y: 50 });
+                }}
+                onMouseMove={(e) => {
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  const x = Math.min(100, Math.max(0, ((e.clientX - rect.left) / rect.width) * 100));
+                  const y = Math.min(100, Math.max(0, ((e.clientY - rect.top) / rect.height) * 100));
+                  setZoomOrigin({ x, y });
+                }}
+                onClick={() => {
+                  setLightboxScale(1);
+                  setLightboxOrigin({ x: 50, y: 50 });
+                  setIsLightboxOpen(true);
+                }}
+                className="relative aspect-square rounded-2xl overflow-hidden shadow-lg bg-gray-50 border border-gray-100 cursor-zoom-in select-none"
+              >
+                <img
+                  src={selectedProduct.imageUrl}
+                  referrerPolicy="no-referrer"
+                  style={{
+                    transform: isHoverZooming ? 'scale(2.15)' : 'scale(1)',
+                    transformOrigin: `${zoomOrigin.x}% ${zoomOrigin.y}%`,
+                  }}
+                  className="w-full h-full object-cover transition-transform duration-150 ease-out will-change-transform"
+                  alt={selectedProduct.name}
+                />
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setLightboxScale(1);
+                    setLightboxOrigin({ x: 50, y: 50 });
+                    setIsLightboxOpen(true);
+                  }}
+                  aria-label="Ampliar imagem do produto"
+                  className="absolute bottom-3 right-3 px-3 py-1.5 rounded-lg bg-white/95 text-gray-900 border border-gray-200 shadow-sm text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-white transition-colors"
+                >
+                  <ZoomIn className="w-3.5 h-3.5" />
+                  <span>Ampliar</span>
+                </button>
+              </div>
+              <p className="text-[11px] text-gray-400 hidden sm:block">
+                Passe o mouse para dar zoom ou clique na foto para ampliar em tela cheia.
+              </p>
             </div>
             <div className="space-y-6 sm:space-y-7">
               <div>
@@ -678,8 +834,52 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings, storeSl
                     <span className="w-6 h-px bg-gray-200"></span> 2. Seus Dados
                   </h2>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    <input type="text" value={checkoutData.customerName} onChange={e => setCheckoutData({...checkoutData, customerName: e.target.value})} className="w-full bg-gray-50 border border-gray-100 rounded-xl px-4 py-3 text-sm font-medium text-gray-800 outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-300 transition-all" placeholder="Nome Completo" />
-                    <input type="text" value={checkoutData.customerPhone} onChange={e => setCheckoutData({...checkoutData, customerPhone: e.target.value})} className="w-full bg-gray-50 border border-gray-100 rounded-xl px-4 py-3 text-sm font-medium text-gray-800 outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-300 transition-all" placeholder="WhatsApp (DDD)" />
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between">
+                        <label className="text-[11px] font-semibold text-gray-600">Nome completo *</label>
+                        <span className="text-[10px] text-gray-400">Mín. 3 letras</span>
+                      </div>
+                      <input
+                        type="text"
+                        maxLength={80}
+                        autoComplete="name"
+                        value={checkoutData.customerName}
+                        onChange={e => setCheckoutData({...checkoutData, customerName: e.target.value})}
+                        className="w-full bg-gray-50 border border-gray-100 rounded-xl px-4 py-3 text-sm font-medium text-gray-800 outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-300 transition-all"
+                        placeholder="Ex.: Maria Silva"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between">
+                        <label className="text-[11px] font-semibold text-gray-600">WhatsApp com DDD *</label>
+                        <span
+                          className={`text-[10px] font-semibold tabular-nums ${
+                            isValidBrPhone(checkoutData.customerPhone)
+                              ? 'text-emerald-600'
+                              : onlyDigits(checkoutData.customerPhone).length > 0
+                                ? 'text-amber-600'
+                                : 'text-gray-400'
+                          }`}
+                        >
+                          {onlyDigits(checkoutData.customerPhone).length}/11 dígitos
+                        </span>
+                      </div>
+                      <input
+                        type="tel"
+                        inputMode="numeric"
+                        maxLength={15}
+                        autoComplete="tel-national"
+                        value={checkoutData.customerPhone}
+                        onChange={e =>
+                          setCheckoutData({
+                            ...checkoutData,
+                            customerPhone: formatBrPhoneInput(e.target.value),
+                          })
+                        }
+                        className="w-full bg-gray-50 border border-gray-100 rounded-xl px-4 py-3 text-sm font-medium text-gray-800 tabular-nums outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-300 transition-all"
+                        placeholder="(11) 99999-9999"
+                      />
+                    </div>
                   </div>
                 </div>
 
@@ -689,13 +889,116 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings, storeSl
                       <span className="w-6 h-px bg-gray-200"></span> 3. Endereço de Entrega
                     </h2>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                      <input type="text" value={checkoutData.street} onChange={e => setCheckoutData({...checkoutData, street: e.target.value})} className="md:col-span-2 w-full bg-gray-50 border border-gray-100 rounded-xl px-4 py-3 text-sm font-medium text-gray-800 outline-none" placeholder="Rua / Avenida" />
-                      <input type="text" value={checkoutData.number} onChange={e => setCheckoutData({...checkoutData, number: e.target.value})} className="w-full bg-gray-50 border border-gray-100 rounded-xl px-4 py-3 text-sm font-medium text-gray-800 outline-none" placeholder="Nº" />
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between">
+                          <label className="text-[11px] font-semibold text-gray-600">CEP *</label>
+                          <span
+                            className={`text-[10px] font-semibold tabular-nums ${
+                              isValidBrCep(checkoutData.zipCode)
+                                ? 'text-emerald-600'
+                                : onlyDigits(checkoutData.zipCode).length > 0
+                                  ? 'text-amber-600'
+                                  : 'text-gray-400'
+                            }`}
+                          >
+                            {onlyDigits(checkoutData.zipCode).length}/8 dígitos
+                          </span>
+                        </div>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={9}
+                          autoComplete="postal-code"
+                          value={checkoutData.zipCode}
+                          onChange={e => handleClassicCepChange(e.target.value)}
+                          className="w-full bg-gray-50 border border-gray-100 rounded-xl px-4 py-3 text-sm font-medium text-gray-800 tabular-nums outline-none"
+                          placeholder="00000-000"
+                        />
+                        {cepStatus === 'loading' && (
+                          <p className="text-[10px] text-gray-400">Buscando CEP...</p>
+                        )}
+                        {cepStatus === 'found' && (
+                          <p className="text-[10px] text-emerald-600 font-medium">Endereço preenchido pelo CEP</p>
+                        )}
+                        {cepStatus === 'not_found' && (
+                          <p className="text-[10px] text-amber-600">CEP não encontrado — preencha manualmente</p>
+                        )}
+                      </div>
+                      <div className="md:col-span-2 space-y-1">
+                        <label className="text-[11px] font-semibold text-gray-600 block">Rua / Avenida *</label>
+                        <input
+                          type="text"
+                          maxLength={120}
+                          autoComplete="street-address"
+                          value={checkoutData.street}
+                          onChange={e => setCheckoutData({...checkoutData, street: e.target.value})}
+                          className="w-full bg-gray-50 border border-gray-100 rounded-xl px-4 py-3 text-sm font-medium text-gray-800 outline-none"
+                          placeholder="Ex.: Rua das Flores"
+                        />
+                      </div>
                     </div>
-                    <input type="text" value={checkoutData.neighborhood} onChange={e => setCheckoutData({...checkoutData, neighborhood: e.target.value})} className="w-full bg-gray-50 border border-gray-100 rounded-xl px-4 py-3 text-sm font-medium text-gray-800 outline-none" placeholder="Bairro" />
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                      <input type="text" value={checkoutData.zipCode} onChange={e => setCheckoutData({...checkoutData, zipCode: e.target.value})} className="w-full bg-gray-50 border border-gray-100 rounded-xl px-4 py-3 text-sm font-medium text-gray-800 outline-none" placeholder="CEP" />
-                      <input type="text" value={checkoutData.city} onChange={e => setCheckoutData({...checkoutData, city: e.target.value})} className="md:col-span-2 w-full bg-gray-50 border border-gray-100 rounded-xl px-4 py-3 text-sm font-medium text-gray-800 outline-none" placeholder="Cidade" />
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-semibold text-gray-600 block">Número *</label>
+                        <input
+                          type="text"
+                          maxLength={10}
+                          value={checkoutData.number}
+                          onChange={e =>
+                            setCheckoutData({
+                              ...checkoutData,
+                              number: formatAddressNumberInput(e.target.value),
+                            })
+                          }
+                          className="w-full bg-gray-50 border border-gray-100 rounded-xl px-4 py-3 text-sm font-medium text-gray-800 tabular-nums outline-none"
+                          placeholder="123 ou S/N"
+                        />
+                      </div>
+                      <div className="md:col-span-2 space-y-1">
+                        <label className="text-[11px] font-semibold text-gray-600 block">Bairro *</label>
+                        <input
+                          type="text"
+                          maxLength={80}
+                          value={checkoutData.neighborhood}
+                          onChange={e => setCheckoutData({...checkoutData, neighborhood: e.target.value})}
+                          className="w-full bg-gray-50 border border-gray-100 rounded-xl px-4 py-3 text-sm font-medium text-gray-800 outline-none"
+                          placeholder="Seu bairro"
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                      <div className="md:col-span-2 space-y-1">
+                        <label className="text-[11px] font-semibold text-gray-600 block">Cidade *</label>
+                        <input
+                          type="text"
+                          maxLength={80}
+                          value={checkoutData.city}
+                          onChange={e => setCheckoutData({...checkoutData, city: e.target.value})}
+                          className="w-full bg-gray-50 border border-gray-100 rounded-xl px-4 py-3 text-sm font-medium text-gray-800 outline-none"
+                          placeholder="Sua cidade"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between">
+                          <label className="text-[11px] font-semibold text-gray-600">UF</label>
+                          <span className="text-[10px] text-gray-400 tabular-nums">
+                            {(checkoutData.state || '').length}/2 letras
+                          </span>
+                        </div>
+                        <input
+                          type="text"
+                          maxLength={2}
+                          value={checkoutData.state || ''}
+                          onChange={e =>
+                            setCheckoutData({
+                              ...checkoutData,
+                              state: formatBrStateInput(e.target.value),
+                            })
+                          }
+                          className="w-full bg-gray-50 border border-gray-100 rounded-xl px-4 py-3 text-sm font-medium text-gray-800 uppercase outline-none"
+                          placeholder="SP"
+                        />
+                      </div>
                     </div>
                   </div>
                 )}
@@ -743,6 +1046,105 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings, storeSl
       )}
 
       <StoreFooter store={settings} onOpenHours={() => setIsHoursModalOpen(true)} />
+
+      {/* LIGHTBOX FULLSCREEN DE ZOOM DA IMAGEM DO PRODUTO */}
+      {isLightboxOpen && selectedProduct && (
+        <div
+          className="fixed inset-0 z-[150] bg-black/92 backdrop-blur-sm flex flex-col"
+          onClick={() => {
+            setIsLightboxOpen(false);
+            setLightboxScale(1);
+          }}
+        >
+          <div
+            className="px-4 sm:px-6 h-16 flex items-center justify-between gap-4 text-white border-b border-white/10 shrink-0"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <p className="text-sm font-semibold truncate">{selectedProduct.name}</p>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setLightboxScale((s) => Math.max(1, Number((s - 0.5).toFixed(2))))}
+                disabled={lightboxScale <= 1}
+                className="w-9 h-9 rounded-lg bg-white/10 hover:bg-white/20 disabled:opacity-35 flex items-center justify-center"
+                aria-label="Diminuir zoom"
+              >
+                <ZoomOut className="w-4 h-4" />
+              </button>
+              <span className="px-2 text-xs font-mono font-semibold tabular-nums min-w-[48px] text-center">
+                {Math.round(lightboxScale * 100)}%
+              </span>
+              <button
+                type="button"
+                onClick={() => setLightboxScale((s) => Math.min(3, Number((s + 0.5).toFixed(2))))}
+                disabled={lightboxScale >= 3}
+                className="w-9 h-9 rounded-lg bg-white/10 hover:bg-white/20 disabled:opacity-35 flex items-center justify-center"
+                aria-label="Aumentar zoom"
+              >
+                <ZoomIn className="w-4 h-4" />
+              </button>
+              {lightboxScale > 1 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLightboxScale(1);
+                    setLightboxOrigin({ x: 50, y: 50 });
+                  }}
+                  className="w-9 h-9 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center"
+                  aria-label="Resetar zoom"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setIsLightboxOpen(false);
+                  setLightboxScale(1);
+                }}
+                className="w-9 h-9 ml-2 rounded-lg bg-white/15 hover:bg-white/25 flex items-center justify-center"
+                aria-label="Fechar visualização ampliada"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+          </div>
+
+          <div className="flex-1 flex items-center justify-center p-4 sm:p-8 overflow-hidden">
+            <div
+              onClick={(e) => {
+                e.stopPropagation();
+                const rect = e.currentTarget.getBoundingClientRect();
+                const x = Math.min(100, Math.max(0, ((e.clientX - rect.left) / rect.width) * 100));
+                const y = Math.min(100, Math.max(0, ((e.clientY - rect.top) / rect.height) * 100));
+                setLightboxOrigin({ x, y });
+                setLightboxScale((prev) => (prev > 1.1 ? 1 : 2.25));
+              }}
+              onMouseMove={(e) => {
+                if (lightboxScale <= 1) return;
+                const rect = e.currentTarget.getBoundingClientRect();
+                const x = Math.min(100, Math.max(0, ((e.clientX - rect.left) / rect.width) * 100));
+                const y = Math.min(100, Math.max(0, ((e.clientY - rect.top) / rect.height) * 100));
+                setLightboxOrigin({ x, y });
+              }}
+              className={`relative max-w-4xl max-h-[75vh] overflow-hidden rounded-xl bg-black/40 select-none ${
+                lightboxScale > 1 ? 'cursor-zoom-out' : 'cursor-zoom-in'
+              }`}
+            >
+              <img
+                src={selectedProduct.imageUrl}
+                alt={selectedProduct.name}
+                referrerPolicy="no-referrer"
+                style={{
+                  transform: `scale(${lightboxScale})`,
+                  transformOrigin: `${lightboxOrigin.x}% ${lightboxOrigin.y}%`,
+                }}
+                className="max-h-[75vh] max-w-[88vw] object-contain transition-transform duration-150 ease-out will-change-transform"
+              />
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* MODAL DE FILTROS - CORREÇÃO BUG VISIBILIDADE */}
       {isFiltersModalOpen && (

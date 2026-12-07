@@ -204,6 +204,9 @@ export function sanitizeBuilderTokens(raw: unknown): BuilderDesignTokens {
       success: safeHex(c.success, '#16A34A'),
       warning: safeHex(c.warning, '#D97706'),
       error: safeHex(c.error, '#DC2626'),
+      ...(typeof c.scrollbarColor === 'string' && c.scrollbarColor.trim()
+        ? { scrollbarColor: safeHex(c.scrollbarColor, primary) }
+        : {}),
     },
     typography: {
       headingFont: safeFont(t.headingFont, 'Plus Jakarta Sans'),

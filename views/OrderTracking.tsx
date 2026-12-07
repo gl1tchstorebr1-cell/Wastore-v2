@@ -28,7 +28,10 @@ import {
 import { useAppContext } from '../store';
 import { OrderStatus } from '../types';
 import { frontendBrandingService } from '../src/services/branding/brandingService';
-import { applyStoreVisualIdentityToDocument } from '../src/lib/applyStoreBranding';
+import {
+  applyDocumentScrollbarColor,
+  applyStoreVisualIdentityToDocument,
+} from '../src/lib/applyStoreBranding';
 
 interface StepDefinition {
   key: OrderStatus;
@@ -119,6 +122,10 @@ export const OrderTracking: React.FC = () => {
       slug: resolved?.slug || effectiveSlug,
     };
   }, [storeResolution, order, settings, effectiveSlug]);
+
+  useEffect(() => {
+    return applyDocumentScrollbarColor(storeIdentity.primaryColor);
+  }, [storeIdentity.primaryColor]);
 
   const backToStoreHref = storeIdentity.slug ? `/loja/${storeIdentity.slug}` : '/admin/login';
   const backToStoreLabel = storeIdentity.slug ? 'Voltar para a loja' : 'Acessar painel';

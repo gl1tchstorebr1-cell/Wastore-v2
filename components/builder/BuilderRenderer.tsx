@@ -10,6 +10,7 @@ import {
   ArrowUp,
   Banknote,
   Check,
+  ChevronLeft,
   ChevronRight,
   Copy,
   CreditCard,
@@ -22,6 +23,7 @@ import {
   Minus,
   Plus,
   QrCode,
+  RotateCcw,
   Share2,
   ShieldCheck,
   ShoppingBag,
@@ -31,6 +33,8 @@ import {
   Trash2,
   Truck,
   X,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
 import type {
   BuilderDeviceMode,
@@ -44,9 +48,20 @@ import {
   buildOrderTrackingUrl,
   buildWhatsAppOrderMessage,
   buildWhatsAppSendUrl,
+  formatAddressNumberInput,
+  formatBrCepInput,
+  formatBrPhoneInput,
+  formatBrStateInput,
   generateOrderCode,
+  isValidBrCep,
+  isValidBrPhone,
+  isValidBrState,
+  onlyDigits,
 } from '@rules';
-import { ensureAllowedStoreFontLoaded } from '../../src/lib/applyStoreBranding';
+import {
+  applyDocumentScrollbarColor,
+  ensureAllowedStoreFontLoaded,
+} from '../../src/lib/applyStoreBranding';
 import { useAppContext } from '../../store';
 import {
   CartItem,
@@ -501,13 +516,20 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
   const [selectedCategory, setSelectedCategory] = useState('Tudo');
   const [wishlistIds, setWishlistIds] = useState<Set<string>>(() => new Set());
 
-  // Estados da Página de Produto (PDP estilo Shopify)
+  // Estados da Página de Produto (PDP estilo Shopify em página completa)
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [activeGalleryIdx, setActiveGalleryIdx] = useState(0);
   const [detailQty, setDetailQty] = useState(1);
   const [selectedOptionsByGroup, setSelectedOptionsByGroup] = useState<Record<string, string[]>>({});
   const [pdpValidationHint, setPdpValidationHint] = useState<string | null>(null);
   const [copiedShareLink, setCopiedShareLink] = useState(false);
+
+  // Estados de Zoom da Imagem do Produto (Lupa no hover + Lightbox fullscreen)
+  const [isHoverZooming, setIsHoverZooming] = useState(false);
+  const [zoomOrigin, setZoomOrigin] = useState<{ x: number; y: number }>({ x: 50, y: 50 });
+  const [isLightboxOpen, setIsLightboxOpen] = useState(false);
+  const [lightboxScale, setLightboxScale] = useState<number>(1);
+  const [lightboxOrigin, setLightboxOrigin] = useState<{ x: number; y: number }>({ x: 50, y: 50 });
 
   // Estados da Sacola e Checkout em 3 Etapas
   const [isCartOpen, setIsCartOpen] = useState(false);
@@ -516,6 +538,7 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
   const [step1Done, setStep1Done] = useState(false);
   const [step2Done, setStep2Done] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [cepStatus, setCepStatus] = useState<'idle' | 'loading' | 'found' | 'not_found'>('idle');
   const [isSubmittingOrder, setIsSubmittingOrder] = useState(false);
   const [orderCompleted, setOrderCompleted] = useState<{
     orderId: string;
@@ -554,6 +577,29 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
     couponCode: '',
   });
 
+  // Cor efetiva da barra de rolagem (cor personalizada no editor ou cor primária da loja)
+  const effectiveScrollbarColor =
+    builderDoc.tokens.colors.scrollbarColor || builderDoc.tokens.colors.primary;
+
+  // Sincroniza a cor da barra de rolagem do documento na vitrine pública (e restaura ao sair)
+  useEffect(() => {
+    if (mode !== 'public') return;
+    return applyDocumentScrollbarColor(effectiveScrollbarColor);
+  }, [mode, effectiveScrollbarColor]);
+
+  // Fecha o lightbox de zoom ao pressionar Esc
+  useEffect(() => {
+    if (!isLightboxOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsLightboxOpen(false);
+        setLightboxScale(1);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isLightboxOpen]);
+
   // Carrega as fontes seguras configuradas nos Design Tokens
   useEffect(() => {
     ensureAllowedStoreFontLoaded(builderDoc.tokens.typography.headingFont);
@@ -580,11 +626,16 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
     );
     if (!target) return;
     setSelectedProduct(null);
+    setIsLightboxOpen(false);
+    setLightboxScale(1);
     setIsCheckoutOpen(false);
     if (onActivePageChange) {
       onActivePageChange(target.id);
     } else {
       setInternalPageId(target.id);
+    }
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
 
@@ -603,6 +654,10 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
     setDetailQty(1);
     setPdpValidationHint(null);
     setCopiedShareLink(false);
+    setIsHoverZooming(false);
+    setZoomOrigin({ x: 50, y: 50 });
+    setIsLightboxOpen(false);
+    setLightboxScale(1);
 
     const initialMap: Record<string, string[]> = {};
     if (preselectedModifiers && preselectedModifiers.length > 0) {
@@ -620,6 +675,47 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
       }
     }
     setSelectedOptionsByGroup(initialMap);
+
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const handleCepInputChange = (rawValue: string) => {
+    const formatted = formatBrCepInput(rawValue);
+    setCheckoutData((prev) => ({ ...prev, zipCode: formatted }));
+    const digits = onlyDigits(formatted);
+    if (digits.length < 8) {
+      setCepStatus('idle');
+      return;
+    }
+    if (!isValidBrCep(formatted)) {
+      setCepStatus('not_found');
+      return;
+    }
+    setCepStatus('loading');
+    fetch(`https://viacep.com.br/ws/${digits}/json/`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { erro?: boolean; logradouro?: string; bairro?: string; localidade?: string; uf?: string } | null) => {
+        if (!data || data.erro) {
+          setCepStatus('not_found');
+          return;
+        }
+        setCepStatus('found');
+        setCheckoutData((prev) => {
+          if (onlyDigits(prev.zipCode) !== digits) return prev;
+          return {
+            ...prev,
+            street: data.logradouro || prev.street,
+            neighborhood: data.bairro || prev.neighborhood,
+            city: data.localidade || prev.city,
+            state: data.uf ? formatBrStateInput(data.uf) : prev.state,
+          };
+        });
+      })
+      .catch(() => {
+        setCepStatus('idle');
+      });
   };
 
   const toggleProductOption = (group: ModifierGroup, option: ModifierOption) => {
@@ -799,16 +895,53 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
     setIsCartOpen(false);
     setOrderCompleted(null);
     setCheckoutError(null);
-    setActiveStep(1);
-    setStep1Done(Boolean(checkoutData.customerName.trim() && checkoutData.customerPhone.trim()));
+    const step1Valid =
+      checkoutData.customerName.trim().length >= 3 && isValidBrPhone(checkoutData.customerPhone);
+    setActiveStep(step1Valid ? 2 : 1);
+    setStep1Done(step1Valid);
     setStep2Done(false);
     setIsCheckoutOpen(true);
   };
 
+  const validateStep1 = (): string | null => {
+    const name = checkoutData.customerName.trim();
+    if (name.length < 3 || !/[a-zA-ZÀ-ÿ]{2,}/.test(name)) {
+      return 'Informe seu nome completo (mínimo 3 letras).';
+    }
+    if (!isValidBrPhone(checkoutData.customerPhone)) {
+      return 'Informe um WhatsApp válido com DDD (10 ou 11 dígitos, ex: (11) 99999-9999).';
+    }
+    return null;
+  };
+
+  const validateStep2 = (): string | null => {
+    if (checkoutData.method !== 'delivery') return null;
+    if (!isValidBrCep(checkoutData.zipCode)) {
+      return 'Informe um CEP válido com 8 dígitos (ex: 01001-000).';
+    }
+    if (checkoutData.street.trim().length < 3) {
+      return 'Informe o endereço completo (Rua / Avenida).';
+    }
+    if (!checkoutData.number.trim()) {
+      return 'Informe o número do endereço (ou S/N).';
+    }
+    if (checkoutData.neighborhood.trim().length < 2) {
+      return 'Informe o bairro para a entrega.';
+    }
+    if (checkoutData.city.trim().length < 2) {
+      return 'Informe a cidade para a entrega.';
+    }
+    if (checkoutData.state?.trim() && !isValidBrState(checkoutData.state)) {
+      return 'Informe uma UF brasileira válida com 2 letras (ex: SP, RJ, PE).';
+    }
+    return null;
+  };
+
   const handleContinueStep1 = () => {
     setCheckoutError(null);
-    if (!checkoutData.customerName.trim() || checkoutData.customerPhone.replace(/\D/g, '').length < 8) {
-      setCheckoutError('Informe seu nome completo e WhatsApp com DDD para continuar.');
+    const err = validateStep1();
+    if (err) {
+      setCheckoutError(err);
       return;
     }
     setStep1Done(true);
@@ -817,11 +950,10 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
 
   const handleContinueStep2 = () => {
     setCheckoutError(null);
-    if (checkoutData.method === 'delivery') {
-      if (!checkoutData.street.trim() || !checkoutData.number.trim() || !checkoutData.neighborhood.trim()) {
-        setCheckoutError('Preencha Endereço, Número e Bairro para a entrega.');
-        return;
-      }
+    const err = validateStep2();
+    if (err) {
+      setCheckoutError(err);
+      return;
     }
     setStep2Done(true);
     setActiveStep(3);
@@ -830,9 +962,16 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
   const handleFinalizeOrder = async () => {
     setCheckoutError(null);
     if (cart.length === 0) return;
-    if (!checkoutData.customerName.trim() || !checkoutData.customerPhone.trim()) {
+    const step1Err = validateStep1();
+    if (step1Err) {
       setActiveStep(1);
-      setCheckoutError('Informe seu nome e WhatsApp para finalizar o pedido.');
+      setCheckoutError(step1Err);
+      return;
+    }
+    const step2Err = validateStep2();
+    if (step2Err) {
+      setActiveStep(2);
+      setCheckoutError(step2Err);
       return;
     }
     setIsSubmittingOrder(true);
@@ -954,8 +1093,18 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
     searchQuery,
     selectedCategory,
     wishlistIds,
-    onSearchChange: setSearchQuery,
-    onSelectCategory: setSelectedCategory,
+    onSearchChange: (q) => {
+      setSearchQuery(q);
+      if (selectedProduct && q.trim().length > 0) {
+        setSelectedProduct(null);
+      }
+    },
+    onSelectCategory: (cat) => {
+      setSelectedCategory(cat);
+      if (selectedProduct) {
+        setSelectedProduct(null);
+      }
+    },
     onNavigatePage: handleNavigatePage,
     onSelectProduct: openProductDetail,
     onQuickAddProduct: handleQuickAddProduct,
@@ -976,15 +1125,77 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
     ['--builder-accent' as string]: builderDoc.tokens.colors.accent,
     ['--builder-bg' as string]: builderDoc.tokens.colors.background,
     ['--builder-surface' as string]: builderDoc.tokens.colors.surface,
+    ['--scrollbar-thumb' as string]: effectiveScrollbarColor,
+    ['--scrollbar-thumb-hover' as string]: effectiveScrollbarColor,
   };
 
   const sectionIds = currentPage ? currentPage.sections.map((s) => s.id) : [];
+
+  // Separa seções de cabeçalho e rodapé para a Página Completa do Produto manter o chrome da loja
+  const { pdpHeaderSections, pdpFooterSections } = useMemo(() => {
+    const homePage =
+      builderDoc.pages.find((p) => p.systemKey === 'home') || builderDoc.pages[0];
+    const sourceSections = currentPage?.sections || [];
+    const fallbackSections = homePage?.sections || [];
+
+    const isHeaderSec = (s: BuilderSectionNode) =>
+      s.elements.some((el) => el.type === 'announcement_bar' || el.type === 'store_header');
+    const isFooterSec = (s: BuilderSectionNode) =>
+      s.elements.some((el) => el.type === 'store_footer');
+
+    const headers = sourceSections.filter(isHeaderSec);
+    const footers = sourceSections.filter(isFooterSec);
+    return {
+      pdpHeaderSections: headers.length > 0 ? headers : fallbackSections.filter(isHeaderSec),
+      pdpFooterSections: footers.length > 0 ? footers : fallbackSections.filter(isFooterSec),
+    };
+  }, [builderDoc.pages, currentPage]);
 
   const galleryImages = useMemo(() => {
     if (!selectedProduct) return [];
     const list = [selectedProduct.imageUrl, ...(selectedProduct.galleryUrls || [])].filter(Boolean);
     return Array.from(new Set(list));
   }, [selectedProduct]);
+
+  const isViewingProductPage = Boolean(selectedProduct && mode !== 'editor');
+  const activeProductImage =
+    galleryImages[activeGalleryIdx] || selectedProduct?.imageUrl || '';
+
+  const handleProductImageMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = Math.min(100, Math.max(0, ((e.clientX - rect.left) / rect.width) * 100));
+    const y = Math.min(100, Math.max(0, ((e.clientY - rect.top) / rect.height) * 100));
+    setZoomOrigin({ x, y });
+  };
+
+  const openImageLightbox = () => {
+    setLightboxScale(1);
+    setLightboxOrigin({ x: 50, y: 50 });
+    setIsLightboxOpen(true);
+  };
+
+  const handleLightboxZoomStep = (delta: number) => {
+    setLightboxScale((prev) => {
+      const next = Number((prev + delta).toFixed(2));
+      return Math.min(3, Math.max(1, next));
+    });
+  };
+
+  const handleLightboxImageClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = Math.min(100, Math.max(0, ((e.clientX - rect.left) / rect.width) * 100));
+    const y = Math.min(100, Math.max(0, ((e.clientY - rect.top) / rect.height) * 100));
+    setLightboxOrigin({ x, y });
+    setLightboxScale((prev) => (prev > 1.1 ? 1 : 2.25));
+  };
+
+  const handleLightboxMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (lightboxScale <= 1) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = Math.min(100, Math.max(0, ((e.clientX - rect.left) / rect.width) * 100));
+    const y = Math.min(100, Math.max(0, ((e.clientY - rect.top) / rect.height) * 100));
+    setLightboxOrigin({ x, y });
+  };
 
   return (
     <div
@@ -1013,458 +1224,696 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
         </div>
       )}
 
-      <SortableContext items={sectionIds} strategy={verticalListSortingStrategy}>
-        <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            gap: `${builderDoc.tokens.layout.sectionGap}px`,
-          }}
-        >
-          {currentPage?.sections.map((section, idx) => (
-            <React.Fragment key={section.id}>
-              {mode === 'editor' && (
-                <DropInsertionLine
-                  id={`drop-index-${idx}`}
-                  active={isDraggingFromCatalog}
-                  label={`Inserir antes de "${section.name}"`}
-                />
-              )}
+      {/* =====================================================================
+          PÁGINA COMPLETA DO PRODUTO (INTEGRADA NA LOJA — SEM POPUP)
+         ===================================================================== */}
+      {isViewingProductPage && selectedProduct ? (
+        <div className="min-h-screen flex flex-col">
+          {/* Cabeçalho da loja preservado */}
+          <div>
+            {pdpHeaderSections.map((section, idx) => (
               <SortableCanvasSection
+                key={`pdp-header-${section.id}`}
                 section={section}
                 sectionIndex={idx}
-                totalSections={currentPage.sections.length}
-                pageId={currentPage.id}
+                totalSections={pdpHeaderSections.length}
+                pageId={currentPage?.id || 'pdp'}
                 mode={mode}
                 device={device}
                 maxWidth={builderDoc.tokens.layout.maxWidth}
-                selection={selection}
-                onSelect={onSelect}
-                onMoveSection={onMoveSection}
-                onDuplicateSection={onDuplicateSection}
-                onToggleSectionHidden={onToggleSectionHidden}
-                onDeleteSection={onDeleteSection}
-                onDeleteElement={onDeleteElement}
-                onInlineUpdateElementProps={onInlineUpdateElementProps}
-                onResizeSectionHeight={onResizeSectionHeight}
+                selection={null}
                 renderCtx={renderCtx}
               />
-            </React.Fragment>
-          ))}
+            ))}
+          </div>
 
-          {mode === 'editor' && (
-            <DropInsertionLine
-              id={`drop-index-${currentPage?.sections.length ?? 0}`}
-              active={isDraggingFromCatalog || (currentPage?.sections.length ?? 0) === 0}
-              label="Solte aqui para adicionar ao final da página"
-            />
-          )}
-        </div>
-      </SortableContext>
-
-      {/* =====================================================================
-          PÁGINA COMPLETA DE DETALHE DO PRODUTO (PDP ESTILO SHOPIFY)
-         ===================================================================== */}
-      {selectedProduct && mode !== 'editor' && (
-        <div
-          className="fixed inset-0 z-[120] bg-black/60 backdrop-blur-sm overflow-y-auto"
-          onClick={() => setSelectedProduct(null)}
-        >
-          <div className="min-h-full flex items-start justify-center p-0 sm:p-6">
+          {/* Conteúdo principal da Página do Produto */}
+          <main
+            style={{
+              maxWidth: `${builderDoc.tokens.layout.maxWidth}px`,
+            }}
+            className="w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 flex-1 space-y-12"
+          >
+            {/* Breadcrumb + Voltar */}
             <div
-              style={{
-                backgroundColor: builderDoc.tokens.colors.background,
-                color: builderDoc.tokens.colors.textPrimary,
-                borderColor: builderDoc.tokens.colors.border,
-              }}
-              className="w-full max-w-5xl sm:rounded-2xl border shadow-2xl overflow-hidden my-auto"
-              onClick={(e) => e.stopPropagation()}
+              style={{ borderColor: builderDoc.tokens.colors.border }}
+              className="pb-4 border-b flex flex-wrap items-center justify-between gap-3"
             >
-              {/* Topo com breadcrumb e botão fechar */}
-              <div
-                style={{ borderColor: builderDoc.tokens.colors.border }}
-                className="px-5 sm:px-8 py-4 border-b flex items-center justify-between gap-4"
+              <nav
+                aria-label="Navegação estrutural"
+                className="flex items-center gap-1.5 text-xs text-slate-500 overflow-x-auto scrollbar-hide"
               >
-                <div className="flex items-center gap-1.5 text-xs text-slate-500 overflow-x-auto scrollbar-hide">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedProduct(null)}
-                    className="hover:underline shrink-0"
-                  >
-                    Início
-                  </button>
-                  <ChevronRight className="w-3.5 h-3.5 shrink-0" />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedCategory(selectedProduct.category);
-                      setSelectedProduct(null);
-                      handleNavigatePage('produtos');
-                    }}
-                    className="hover:underline shrink-0"
-                  >
-                    {selectedProduct.category}
-                  </button>
-                  <ChevronRight className="w-3.5 h-3.5 shrink-0" />
-                  <span className="font-semibold text-slate-900 truncate">
-                    {selectedProduct.name}
-                  </span>
-                </div>
                 <button
                   type="button"
                   onClick={() => setSelectedProduct(null)}
-                  className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 shrink-0"
-                  aria-label="Fechar produto"
+                  className="hover:underline shrink-0"
                 >
-                  <X className="w-5 h-5" />
+                  Início
                 </button>
-              </div>
+                <ChevronRight className="w-3.5 h-3.5 shrink-0" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedCategory(selectedProduct.category);
+                    setSelectedProduct(null);
+                  }}
+                  className="hover:underline shrink-0"
+                >
+                  {selectedProduct.category}
+                </button>
+                <ChevronRight className="w-3.5 h-3.5 shrink-0" />
+                <span className="font-semibold text-slate-900 truncate">
+                  {selectedProduct.name}
+                </span>
+              </nav>
 
-              {/* Corpo 2 colunas estilo Shopify */}
-              <div className="p-5 sm:p-8 lg:p-10 space-y-12">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-8 lg:gap-12 items-start">
-                  {/* Coluna Esquerda: Galeria */}
-                  <div className="space-y-3">
-                    <div
-                      style={{
-                        borderColor: builderDoc.tokens.colors.border,
-                        borderRadius: `${builderDoc.tokens.layout.cardRadius}px`,
-                      }}
-                      className="relative aspect-square bg-[#FAFAFA] border overflow-hidden"
-                    >
-                      <img
-                        src={galleryImages[activeGalleryIdx] || selectedProduct.imageUrl}
-                        alt={selectedProduct.name}
-                        className="w-full h-full object-cover"
-                      />
-                      {(getDiscountPct(selectedProduct) > 0 || selectedProduct.onOffer) && (
-                        <span className="absolute top-3 right-3 px-2.5 py-1 rounded bg-[#111827] text-white text-[11px] font-bold uppercase tracking-wider tabular-nums">
-                          {getDiscountPct(selectedProduct) > 0
-                            ? `${getDiscountPct(selectedProduct)}% OFF`
-                            : 'OFERTA'}
-                        </span>
-                      )}
-                    </div>
+              <button
+                type="button"
+                onClick={() => setSelectedProduct(null)}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-950 transition-colors shrink-0"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                Voltar à vitrine
+              </button>
+            </div>
 
-                    {galleryImages.length > 1 && (
-                      <div className="flex gap-2.5 overflow-x-auto pb-1">
-                        {galleryImages.map((img, i) => (
-                          <button
-                            key={img}
-                            type="button"
-                            onClick={() => setActiveGalleryIdx(i)}
-                            style={{
-                              borderColor:
-                                activeGalleryIdx === i
-                                  ? builderDoc.tokens.colors.primary
-                                  : builderDoc.tokens.colors.border,
-                            }}
-                            className="w-16 h-16 rounded-lg overflow-hidden border-2 shrink-0 bg-slate-50"
-                          >
-                            <img src={img} alt="" className="w-full h-full object-cover" />
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
+            {/* Grid principal 2 colunas estilo Shopify */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-start">
+              {/* Coluna Esquerda: Galeria com Zoom Lupa + Ampliar Fullscreen */}
+              <div className="space-y-3 lg:sticky lg:top-24">
+                <div
+                  style={{
+                    borderColor: builderDoc.tokens.colors.border,
+                    borderRadius: `${builderDoc.tokens.layout.cardRadius}px`,
+                  }}
+                  onMouseEnter={() => setIsHoverZooming(true)}
+                  onMouseLeave={() => {
+                    setIsHoverZooming(false);
+                    setZoomOrigin({ x: 50, y: 50 });
+                  }}
+                  onMouseMove={handleProductImageMouseMove}
+                  onClick={openImageLightbox}
+                  className="group/img relative aspect-square bg-[#FAFAFA] border overflow-hidden cursor-zoom-in select-none"
+                >
+                  <img
+                    src={activeProductImage}
+                    alt={selectedProduct.name}
+                    referrerPolicy="no-referrer"
+                    style={{
+                      transform: isHoverZooming ? 'scale(2.15)' : 'scale(1)',
+                      transformOrigin: `${zoomOrigin.x}% ${zoomOrigin.y}%`,
+                    }}
+                    className="w-full h-full object-cover transition-transform duration-150 ease-out will-change-transform"
+                  />
 
-                  {/* Coluna Direita: Info + Variações + CTAs */}
-                  <div className="space-y-5">
-                    <div>
-                      <div className="flex items-start justify-between gap-3">
-                        <h2
-                          style={{
-                            fontFamily: `'${builderDoc.tokens.typography.headingFont}', sans-serif`,
-                          }}
-                          className="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight"
-                        >
-                          {selectedProduct.name}
-                        </h2>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => handleToggleWishlist(selectedProduct.id)}
-                            className="w-9 h-9 rounded-full border border-slate-200 flex items-center justify-center text-slate-600 hover:text-rose-500"
-                            aria-label="Favoritar"
-                          >
-                            <Heart
-                              className={`w-4 h-4 ${
-                                wishlistIds.has(selectedProduct.id)
-                                  ? 'fill-rose-500 text-rose-500'
-                                  : ''
-                              }`}
-                            />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              navigator.clipboard?.writeText(window.location.href).catch(() => undefined);
-                              setCopiedShareLink(true);
-                              setTimeout(() => setCopiedShareLink(false), 1800);
-                            }}
-                            className="w-9 h-9 rounded-full border border-slate-200 flex items-center justify-center text-slate-600 hover:text-slate-900"
-                            aria-label="Compartilhar"
-                            title={copiedShareLink ? 'Link copiado!' : 'Compartilhar link'}
-                          >
-                            {copiedShareLink ? (
-                              <Check className="w-4 h-4 text-emerald-600" />
-                            ) : (
-                              <Share2 className="w-4 h-4" />
-                            )}
-                          </button>
-                        </div>
-                      </div>
-                      <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-400 mt-1.5">
-                        {selectedProduct.brand || selectedProduct.category}
-                      </p>
-                    </div>
+                  {(getDiscountPct(selectedProduct) > 0 || selectedProduct.onOffer) && (
+                    <span className="absolute top-3 left-3 px-2.5 py-1 rounded bg-[#111827] text-white text-[11px] font-bold uppercase tracking-wider tabular-nums pointer-events-none">
+                      {getDiscountPct(selectedProduct) > 0
+                        ? `${getDiscountPct(selectedProduct)}% OFF`
+                        : 'OFERTA'}
+                    </span>
+                  )}
 
-                    {/* Preço */}
-                    <div className="space-y-1 tabular-nums">
-                      {selectedProduct.promotionPrice &&
-                        selectedProduct.promotionPrice < selectedProduct.price && (
-                          <p className="text-sm text-slate-400 line-through">
-                            {formatMoney(selectedProduct.price)}
-                          </p>
-                        )}
-                      <p className="text-3xl font-extrabold tracking-tight">
-                        {formatMoney(selectedProductUnitPrice)}
-                      </p>
-                      <p className="text-xs text-slate-500">
-                        Aceita parcelamento. Combine a forma de pagamento no WhatsApp.
-                      </p>
-                    </div>
-
-                    {/* Seletor de Variações & Cores */}
-                    {selectedProduct.modifiers && selectedProduct.modifiers.length > 0 && (
-                      <div className="space-y-4 pt-2 border-t" style={{ borderColor: builderDoc.tokens.colors.border }}>
-                        {selectedProduct.modifiers.map((group) => {
-                          const chosenIds = selectedOptionsByGroup[group.id] || [];
-                          const hasColorDots =
-                            group.displayType === 'color_swatch' ||
-                            group.options.some((o) => Boolean(o.colorHex));
-                          return (
-                            <div key={group.id} className="space-y-2">
-                              <div className="flex items-center justify-between">
-                                <span className="text-xs font-bold text-slate-800">
-                                  {group.name}
-                                </span>
-                                <span className="text-[11px] text-slate-400">
-                                  {group.min > 0 ? 'Obrigatório' : 'Opcional'}
-                                  {group.max > 1 ? ` · até ${group.max}` : ''}
-                                </span>
-                              </div>
-                              <div className="flex flex-wrap gap-2">
-                                {group.options.map((opt) => {
-                                  const isSelected = chosenIds.includes(opt.id);
-                                  const outOfStock = opt.inStock === false;
-                                  return (
-                                    <button
-                                      key={opt.id}
-                                      type="button"
-                                      disabled={outOfStock}
-                                      onClick={() => toggleProductOption(group, opt)}
-                                      style={{
-                                        borderColor: isSelected
-                                          ? builderDoc.tokens.colors.primary
-                                          : builderDoc.tokens.colors.border,
-                                        backgroundColor: isSelected
-                                          ? `${builderDoc.tokens.colors.primary}10`
-                                          : '#FFFFFF',
-                                      }}
-                                      className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border-2 text-xs font-semibold transition-all ${
-                                        outOfStock
-                                          ? 'opacity-40 line-through cursor-not-allowed'
-                                          : 'hover:border-slate-400'
-                                      }`}
-                                    >
-                                      {hasColorDots && opt.colorHex && (
-                                        <span
-                                          className="w-4 h-4 rounded-full border border-slate-300 shrink-0"
-                                          style={{ backgroundColor: opt.colorHex }}
-                                        />
-                                      )}
-                                      <span>{opt.name}</span>
-                                      {opt.price > 0 && (
-                                        <span className="text-[11px] text-slate-500 tabular-nums">
-                                          +{formatMoney(opt.price)}
-                                        </span>
-                                      )}
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-
-                    {/* Quantidade */}
-                    <div className="space-y-2">
-                      <span className="text-xs font-bold text-slate-800 block">Quantidade</span>
-                      <div
-                        style={{ borderColor: builderDoc.tokens.colors.border }}
-                        className="inline-flex items-center gap-3 px-2 py-1 rounded-xl border bg-white"
-                      >
-                        <button
-                          type="button"
-                          onClick={() => setDetailQty((q) => Math.max(1, q - 1))}
-                          className="w-8 h-8 flex items-center justify-center text-slate-600 hover:text-slate-950"
-                        >
-                          <Minus className="w-3.5 h-3.5" />
-                        </button>
-                        <span className="font-bold text-sm tabular-nums w-6 text-center">
-                          {detailQty}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => setDetailQty((q) => q + 1)}
-                          className="w-8 h-8 flex items-center justify-center text-slate-600 hover:text-slate-950"
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Aviso de variação obrigatória faltando (idêntico ao print Shopify) */}
-                    {(missingRequiredGroups.length > 0 || pdpValidationHint) && (
-                      <p className="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-3 py-2 rounded-lg">
-                        {pdpValidationHint || `Selecione: ${missingRequiredGroups.join(', ')}`}
-                      </p>
-                    )}
-
-                    {/* Botões ADICIONAR AO CARRINHO (outline) + COMPRAR AGORA (verde WhatsApp) */}
-                    <div className="space-y-2.5 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => handlePdpAdd(false)}
-                        style={{
-                          borderColor: builderDoc.tokens.colors.border,
-                          borderRadius: `${builderDoc.tokens.buttons.radius}px`,
-                          height: '46px',
-                        }}
-                        className="w-full border font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 bg-white hover:bg-slate-50 transition-colors"
-                      >
-                        <ShoppingCart className="w-4 h-4" />
-                        ADICIONAR AO CARRINHO
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handlePdpAdd(true)}
-                        style={{
-                          backgroundColor: builderDoc.tokens.colors.primary,
-                          color: builderDoc.tokens.buttons.textColor,
-                          borderRadius: `${builderDoc.tokens.buttons.radius}px`,
-                          height: '46px',
-                          opacity: missingRequiredGroups.length > 0 ? 0.65 : 1,
-                        }}
-                        className="w-full font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 hover:brightness-95 transition-all"
-                      >
-                        <MessageCircle className="w-4 h-4" />
-                        COMPRAR AGORA
-                      </button>
-                    </div>
-
-                    {/* Selo PIX e garantias */}
-                    <div className="space-y-2.5 pt-2">
-                      <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-slate-200 text-[11px] font-semibold text-slate-700">
-                        <QrCode className="w-3.5 h-3.5 text-emerald-700" />
-                        Aceitamos PIX
-                      </div>
-                      <p className="text-[11px] text-slate-500">
-                        Compra finalizada pelo WhatsApp: você confere o pedido no carrinho e informa seus dados no checkout.
-                      </p>
-                      <div
-                        style={{ borderColor: builderDoc.tokens.colors.border }}
-                        className="pt-3 border-t space-y-1.5 text-xs text-slate-600"
-                      >
-                        <p className="flex items-center gap-2">
-                          <Truck className="w-3.5 h-3.5 text-slate-400" />
-                          Envio rápido e seguro para toda a região
-                        </p>
-                        <p className="flex items-center gap-2">
-                          <ShieldCheck className="w-3.5 h-3.5 text-slate-400" />
-                          Respondemos em poucos minutos pelo WhatsApp
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Descrição */}
-                    {selectedProduct.description && (
-                      <div
-                        style={{ borderColor: builderDoc.tokens.colors.border }}
-                        className="pt-4 border-t space-y-1.5"
-                      >
-                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-800">
-                          Descrição
-                        </h4>
-                        <p className="text-sm text-slate-600 leading-relaxed whitespace-pre-line">
-                          {selectedProduct.description}
-                        </p>
-                      </div>
-                    )}
-                  </div>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openImageLightbox();
+                    }}
+                    aria-label="Ampliar imagem do produto"
+                    className="absolute bottom-3 right-3 px-3 py-1.5 rounded-lg bg-white/95 text-slate-900 border border-slate-200 shadow-sm text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-white transition-colors"
+                  >
+                    <ZoomIn className="w-3.5 h-3.5" />
+                    <span>Ampliar</span>
+                  </button>
                 </div>
 
-                {/* Produtos similares */}
-                {similarProducts.length > 0 && (
-                  <div
-                    style={{ borderColor: builderDoc.tokens.colors.border }}
-                    className="pt-8 border-t space-y-5"
-                  >
-                    <h3
+                <p className="text-[11px] text-slate-400 hidden sm:block">
+                  Passe o mouse sobre a foto para dar zoom ou clique para ampliar em tela cheia.
+                </p>
+
+                {galleryImages.length > 1 && (
+                  <div className="flex gap-2.5 overflow-x-auto pb-1">
+                    {galleryImages.map((img, i) => (
+                      <button
+                        key={img}
+                        type="button"
+                        onClick={() => setActiveGalleryIdx(i)}
+                        style={{
+                          borderColor:
+                            activeGalleryIdx === i
+                              ? builderDoc.tokens.colors.primary
+                              : builderDoc.tokens.colors.border,
+                        }}
+                        className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden border-2 shrink-0 bg-slate-50 transition-all"
+                      >
+                        <img
+                          src={img}
+                          alt={`${selectedProduct.name} - foto ${i + 1}`}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover"
+                        />
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Coluna Direita: Info + Variações + CTAs */}
+              <div className="space-y-5">
+                <div>
+                  <div className="flex items-start justify-between gap-3">
+                    <h1
                       style={{
                         fontFamily: `'${builderDoc.tokens.typography.headingFont}', sans-serif`,
                       }}
-                      className="text-xl font-bold text-center"
+                      className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight leading-tight"
                     >
-                      Produtos similares
-                    </h3>
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                      {similarProducts.map((sim) => {
-                        const simPrice = sim.promotionPrice || sim.price;
-                        const simDisc = getDiscountPct(sim);
-                        return (
-                          <div
-                            key={sim.id}
-                            onClick={() => openProductDetail(sim)}
-                            style={{ borderColor: builderDoc.tokens.colors.border }}
-                            className="border rounded-xl overflow-hidden bg-white cursor-pointer hover:shadow-md transition-shadow flex flex-col"
-                          >
-                            <div className="relative aspect-square bg-[#FAFAFA]">
-                              <img
-                                src={sim.imageUrl}
-                                alt={sim.name}
-                                className="w-full h-full object-cover"
-                              />
-                              {simDisc > 0 && (
-                                <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-[#111827] text-white text-[9px] font-bold">
-                                  {simDisc}% OFF
-                                </span>
-                              )}
-                            </div>
-                            <div className="p-3 flex-1 flex flex-col">
-                              <span className="text-[10px] font-bold uppercase text-slate-400 truncate">
-                                {sim.brand || sim.category}
-                              </span>
-                              <p className="text-xs font-semibold line-clamp-2 mt-0.5">
-                                {sim.name}
-                              </p>
-                              <p className="mt-auto pt-2 text-sm font-extrabold tabular-nums">
-                                {formatMoney(simPrice)}
-                              </p>
-                            </div>
-                          </div>
-                        );
-                      })}
+                      {selectedProduct.name}
+                    </h1>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleToggleWishlist(selectedProduct.id)}
+                        className="w-9 h-9 rounded-full border border-slate-200 flex items-center justify-center text-slate-600 hover:text-rose-500"
+                        aria-label="Favoritar"
+                      >
+                        <Heart
+                          className={`w-4 h-4 ${
+                            wishlistIds.has(selectedProduct.id)
+                              ? 'fill-rose-500 text-rose-500'
+                              : ''
+                          }`}
+                        />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(window.location.href).catch(() => undefined);
+                          setCopiedShareLink(true);
+                          setTimeout(() => setCopiedShareLink(false), 1800);
+                        }}
+                        className="w-9 h-9 rounded-full border border-slate-200 flex items-center justify-center text-slate-600 hover:text-slate-900"
+                        aria-label="Compartilhar"
+                        title={copiedShareLink ? 'Link copiado!' : 'Compartilhar link'}
+                      >
+                        {copiedShareLink ? (
+                          <Check className="w-4 h-4 text-emerald-600" />
+                        ) : (
+                          <Share2 className="w-4 h-4" />
+                        )}
+                      </button>
                     </div>
+                  </div>
+                  <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-400 mt-1.5">
+                    {selectedProduct.brand || selectedProduct.category}
+                  </p>
+                </div>
+
+                {/* Preço */}
+                <div className="space-y-1 tabular-nums">
+                  {selectedProduct.promotionPrice &&
+                    selectedProduct.promotionPrice < selectedProduct.price && (
+                      <p className="text-sm text-slate-400 line-through">
+                        {formatMoney(selectedProduct.price)}
+                      </p>
+                    )}
+                  <p className="text-3xl sm:text-4xl font-extrabold tracking-tight">
+                    {formatMoney(selectedProductUnitPrice)}
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    Aceita parcelamento. Combine a forma de pagamento no WhatsApp.
+                  </p>
+                </div>
+
+                {/* Seletor de Variações & Cores */}
+                {selectedProduct.modifiers && selectedProduct.modifiers.length > 0 && (
+                  <div
+                    className="space-y-4 pt-3 border-t"
+                    style={{ borderColor: builderDoc.tokens.colors.border }}
+                  >
+                    {selectedProduct.modifiers.map((group) => {
+                      const chosenIds = selectedOptionsByGroup[group.id] || [];
+                      const hasColorDots =
+                        group.displayType === 'color_swatch' ||
+                        group.options.some((o) => Boolean(o.colorHex));
+                      return (
+                        <div key={group.id} className="space-y-2">
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-bold text-slate-800">
+                              {group.name}
+                            </span>
+                            <span className="text-[11px] text-slate-400">
+                              {group.min > 0 ? 'Obrigatório' : 'Opcional'}
+                              {group.max > 1 ? ` · até ${group.max}` : ''}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            {group.options.map((opt) => {
+                              const isSelected = chosenIds.includes(opt.id);
+                              const outOfStock = opt.inStock === false;
+                              return (
+                                <button
+                                  key={opt.id}
+                                  type="button"
+                                  disabled={outOfStock}
+                                  onClick={() => toggleProductOption(group, opt)}
+                                  style={{
+                                    borderColor: isSelected
+                                      ? builderDoc.tokens.colors.primary
+                                      : builderDoc.tokens.colors.border,
+                                    backgroundColor: isSelected
+                                      ? `${builderDoc.tokens.colors.primary}10`
+                                      : '#FFFFFF',
+                                  }}
+                                  className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border-2 text-xs font-semibold transition-all ${
+                                    outOfStock
+                                      ? 'opacity-40 line-through cursor-not-allowed'
+                                      : 'hover:border-slate-400'
+                                  }`}
+                                >
+                                  {hasColorDots && opt.colorHex && (
+                                    <span
+                                      className="w-4 h-4 rounded-full border border-slate-300 shrink-0"
+                                      style={{ backgroundColor: opt.colorHex }}
+                                    />
+                                  )}
+                                  <span>{opt.name}</span>
+                                  {opt.price > 0 && (
+                                    <span className="text-[11px] text-slate-500 tabular-nums">
+                                      +{formatMoney(opt.price)}
+                                    </span>
+                                  )}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* Quantidade */}
+                <div className="space-y-2">
+                  <span className="text-xs font-bold text-slate-800 block">Quantidade</span>
+                  <div
+                    style={{ borderColor: builderDoc.tokens.colors.border }}
+                    className="inline-flex items-center gap-3 px-2 py-1 rounded-xl border bg-white"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setDetailQty((q) => Math.max(1, q - 1))}
+                      className="w-8 h-8 flex items-center justify-center text-slate-600 hover:text-slate-950"
+                      aria-label="Diminuir quantidade"
+                    >
+                      <Minus className="w-3.5 h-3.5" />
+                    </button>
+                    <span className="font-bold text-sm tabular-nums w-6 text-center">
+                      {detailQty}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setDetailQty((q) => q + 1)}
+                      className="w-8 h-8 flex items-center justify-center text-slate-600 hover:text-slate-950"
+                      aria-label="Aumentar quantidade"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Aviso de variação obrigatória faltando */}
+                {(missingRequiredGroups.length > 0 || pdpValidationHint) && (
+                  <p className="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-3 py-2 rounded-lg">
+                    {pdpValidationHint || `Selecione: ${missingRequiredGroups.join(', ')}`}
+                  </p>
+                )}
+
+                {/* Botões ADICIONAR AO CARRINHO (outline) + COMPRAR AGORA (cor da loja) */}
+                <div className="space-y-2.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => handlePdpAdd(false)}
+                    style={{
+                      borderColor: builderDoc.tokens.colors.border,
+                      borderRadius: `${builderDoc.tokens.buttons.radius}px`,
+                      height: '48px',
+                    }}
+                    className="w-full border font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 bg-white hover:bg-slate-50 transition-colors"
+                  >
+                    <ShoppingCart className="w-4 h-4" />
+                    ADICIONAR AO CARRINHO
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handlePdpAdd(true)}
+                    style={{
+                      backgroundColor: builderDoc.tokens.colors.primary,
+                      color: builderDoc.tokens.buttons.textColor,
+                      borderRadius: `${builderDoc.tokens.buttons.radius}px`,
+                      height: '48px',
+                      opacity: missingRequiredGroups.length > 0 ? 0.65 : 1,
+                    }}
+                    className="w-full font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 hover:brightness-95 transition-all"
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                    COMPRAR AGORA
+                  </button>
+                </div>
+
+                {/* Selo PIX e garantias */}
+                <div className="space-y-2.5 pt-2">
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-slate-200 text-[11px] font-semibold text-slate-700">
+                    <QrCode className="w-3.5 h-3.5 text-emerald-700" />
+                    Aceitamos PIX
+                  </div>
+                  <p className="text-[11px] text-slate-500">
+                    Compra finalizada pelo WhatsApp: você confere o pedido no carrinho e informa seus dados no checkout.
+                  </p>
+                  <div
+                    style={{ borderColor: builderDoc.tokens.colors.border }}
+                    className="pt-3 border-t space-y-1.5 text-xs text-slate-600"
+                  >
+                    <p className="flex items-center gap-2">
+                      <Truck className="w-3.5 h-3.5 text-slate-400" />
+                      Envio rápido e seguro para toda a região
+                    </p>
+                    <p className="flex items-center gap-2">
+                      <ShieldCheck className="w-3.5 h-3.5 text-slate-400" />
+                      Respondemos em poucos minutos pelo WhatsApp
+                    </p>
+                  </div>
+                </div>
+
+                {/* Descrição */}
+                {selectedProduct.description && (
+                  <div
+                    style={{ borderColor: builderDoc.tokens.colors.border }}
+                    className="pt-4 border-t space-y-1.5"
+                  >
+                    <h2 className="text-xs font-bold uppercase tracking-wider text-slate-800">
+                      Descrição
+                    </h2>
+                    <p className="text-sm text-slate-600 leading-relaxed whitespace-pre-line">
+                      {selectedProduct.description}
+                    </p>
                   </div>
                 )}
               </div>
             </div>
+
+            {/* Produtos similares */}
+            {similarProducts.length > 0 && (
+              <section
+                style={{ borderColor: builderDoc.tokens.colors.border }}
+                className="pt-10 border-t space-y-6"
+              >
+                <h2
+                  style={{
+                    fontFamily: `'${builderDoc.tokens.typography.headingFont}', sans-serif`,
+                  }}
+                  className="text-xl font-bold text-center"
+                >
+                  Produtos similares
+                </h2>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-5">
+                  {similarProducts.map((sim) => {
+                    const simPrice = sim.promotionPrice || sim.price;
+                    const simDisc = getDiscountPct(sim);
+                    return (
+                      <div
+                        key={sim.id}
+                        onClick={() => openProductDetail(sim)}
+                        style={{ borderColor: builderDoc.tokens.colors.border }}
+                        className="border rounded-xl overflow-hidden bg-white cursor-pointer hover:shadow-md transition-shadow flex flex-col"
+                      >
+                        <div className="relative aspect-square bg-[#FAFAFA]">
+                          <img
+                            src={sim.imageUrl}
+                            alt={sim.name}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover"
+                          />
+                          {simDisc > 0 && (
+                            <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-[#111827] text-white text-[9px] font-bold">
+                              {simDisc}% OFF
+                            </span>
+                          )}
+                        </div>
+                        <div className="p-3 flex-1 flex flex-col">
+                          <span className="text-[10px] font-bold uppercase text-slate-400 truncate">
+                            {sim.brand || sim.category}
+                          </span>
+                          <p className="text-xs font-semibold line-clamp-2 mt-0.5">
+                            {sim.name}
+                          </p>
+                          <p className="mt-auto pt-2 text-sm font-extrabold tabular-nums">
+                            {formatMoney(simPrice)}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+          </main>
+
+          {/* Rodapé da loja preservado */}
+          <div>
+            {pdpFooterSections.map((section, idx) => (
+              <SortableCanvasSection
+                key={`pdp-footer-${section.id}`}
+                section={section}
+                sectionIndex={idx}
+                totalSections={pdpFooterSections.length}
+                pageId={currentPage?.id || 'pdp'}
+                mode={mode}
+                device={device}
+                maxWidth={builderDoc.tokens.layout.maxWidth}
+                selection={null}
+                renderCtx={renderCtx}
+              />
+            ))}
           </div>
+        </div>
+      ) : (
+        <SortableContext items={sectionIds} strategy={verticalListSortingStrategy}>
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: `${builderDoc.tokens.layout.sectionGap}px`,
+            }}
+          >
+            {currentPage?.sections.map((section, idx) => (
+              <React.Fragment key={section.id}>
+                {mode === 'editor' && (
+                  <DropInsertionLine
+                    id={`drop-index-${idx}`}
+                    active={isDraggingFromCatalog}
+                    label={`Inserir antes de "${section.name}"`}
+                  />
+                )}
+                <SortableCanvasSection
+                  section={section}
+                  sectionIndex={idx}
+                  totalSections={currentPage.sections.length}
+                  pageId={currentPage.id}
+                  mode={mode}
+                  device={device}
+                  maxWidth={builderDoc.tokens.layout.maxWidth}
+                  selection={selection}
+                  onSelect={onSelect}
+                  onMoveSection={onMoveSection}
+                  onDuplicateSection={onDuplicateSection}
+                  onToggleSectionHidden={onToggleSectionHidden}
+                  onDeleteSection={onDeleteSection}
+                  onDeleteElement={onDeleteElement}
+                  onInlineUpdateElementProps={onInlineUpdateElementProps}
+                  onResizeSectionHeight={onResizeSectionHeight}
+                  renderCtx={renderCtx}
+                />
+              </React.Fragment>
+            ))}
+
+            {mode === 'editor' && (
+              <DropInsertionLine
+                id={`drop-index-${currentPage?.sections.length ?? 0}`}
+                active={isDraggingFromCatalog || (currentPage?.sections.length ?? 0) === 0}
+                label="Solte aqui para adicionar ao final da página"
+              />
+            )}
+          </div>
+        </SortableContext>
+      )}
+
+      {/* =====================================================================
+          LIGHTBOX FULLSCREEN DE ZOOM DA IMAGEM DO PRODUTO
+         ===================================================================== */}
+      {isLightboxOpen && selectedProduct && mode !== 'editor' && (
+        <div
+          className="fixed inset-0 z-[150] bg-black/92 backdrop-blur-sm flex flex-col"
+          onClick={() => {
+            setIsLightboxOpen(false);
+            setLightboxScale(1);
+          }}
+        >
+          {/* Barra de controles do Zoom */}
+          <div
+            className="px-4 sm:px-6 h-16 flex items-center justify-between gap-4 text-white border-b border-white/10 shrink-0"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="min-w-0">
+              <p className="text-sm font-semibold truncate">{selectedProduct.name}</p>
+              {galleryImages.length > 1 && (
+                <p className="text-[11px] text-white/60 tabular-nums">
+                  Foto {activeGalleryIdx + 1} de {galleryImages.length}
+                </p>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => handleLightboxZoomStep(-0.5)}
+                disabled={lightboxScale <= 1}
+                className="w-9 h-9 rounded-lg bg-white/10 hover:bg-white/20 disabled:opacity-35 flex items-center justify-center transition-colors"
+                aria-label="Diminuir zoom"
+                title="Diminuir zoom"
+              >
+                <ZoomOut className="w-4 h-4" />
+              </button>
+              <span className="px-2 text-xs font-mono font-semibold tabular-nums min-w-[48px] text-center">
+                {Math.round(lightboxScale * 100)}%
+              </span>
+              <button
+                type="button"
+                onClick={() => handleLightboxZoomStep(0.5)}
+                disabled={lightboxScale >= 3}
+                className="w-9 h-9 rounded-lg bg-white/10 hover:bg-white/20 disabled:opacity-35 flex items-center justify-center transition-colors"
+                aria-label="Aumentar zoom"
+                title="Aumentar zoom"
+              >
+                <ZoomIn className="w-4 h-4" />
+              </button>
+              {lightboxScale > 1 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLightboxScale(1);
+                    setLightboxOrigin({ x: 50, y: 50 });
+                  }}
+                  className="w-9 h-9 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors"
+                  aria-label="Resetar zoom"
+                  title="Resetar zoom"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setIsLightboxOpen(false);
+                  setLightboxScale(1);
+                }}
+                className="w-9 h-9 ml-2 rounded-lg bg-white/15 hover:bg-white/25 flex items-center justify-center transition-colors"
+                aria-label="Fechar visualização ampliada"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+          </div>
+
+          {/* Palco central da imagem ampliada */}
+          <div className="flex-1 relative flex items-center justify-center p-4 sm:p-8 overflow-hidden">
+            {galleryImages.length > 1 && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setLightboxScale(1);
+                  setActiveGalleryIdx((idx) =>
+                    idx === 0 ? galleryImages.length - 1 : idx - 1
+                  );
+                }}
+                className="absolute left-3 sm:left-6 z-10 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition-colors"
+                aria-label="Foto anterior"
+              >
+                <ChevronLeft className="w-5 h-5" />
+              </button>
+            )}
+
+            <div
+              onClick={(e) => {
+                e.stopPropagation();
+                handleLightboxImageClick(e);
+              }}
+              onMouseMove={handleLightboxMouseMove}
+              className={`relative max-w-4xl max-h-[75vh] overflow-hidden rounded-xl bg-black/40 select-none ${
+                lightboxScale > 1 ? 'cursor-zoom-out' : 'cursor-zoom-in'
+              }`}
+            >
+              <img
+                src={activeProductImage}
+                alt={selectedProduct.name}
+                referrerPolicy="no-referrer"
+                style={{
+                  transform: `scale(${lightboxScale})`,
+                  transformOrigin: `${lightboxOrigin.x}% ${lightboxOrigin.y}%`,
+                }}
+                className="max-h-[75vh] max-w-[88vw] object-contain transition-transform duration-150 ease-out will-change-transform"
+              />
+            </div>
+
+            {galleryImages.length > 1 && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setLightboxScale(1);
+                  setActiveGalleryIdx((idx) => (idx + 1) % galleryImages.length);
+                }}
+                className="absolute right-3 sm:right-6 z-10 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition-colors"
+                aria-label="Próxima foto"
+              >
+                <ChevronRight className="w-5 h-5" />
+              </button>
+            )}
+          </div>
+
+          {/* Miniaturas no rodapé do Lightbox */}
+          {galleryImages.length > 1 && (
+            <div
+              className="px-4 py-3 border-t border-white/10 flex items-center justify-center gap-2 overflow-x-auto shrink-0"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {galleryImages.map((img, i) => (
+                <button
+                  key={img}
+                  type="button"
+                  onClick={() => {
+                    setActiveGalleryIdx(i);
+                    setLightboxScale(1);
+                  }}
+                  className={`w-14 h-14 rounded-lg overflow-hidden border-2 shrink-0 transition-opacity ${
+                    activeGalleryIdx === i
+                      ? 'border-white opacity-100'
+                      : 'border-transparent opacity-50 hover:opacity-80'
+                  }`}
+                >
+                  <img
+                    src={img}
+                    alt=""
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover"
+                  />
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -1775,46 +2224,79 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                       )}
                     </div>
 
-                    {activeStep === 1 && (
-                      <div className="mt-5 space-y-4">
-                        <div className="space-y-1.5">
-                          <label className="text-xs font-semibold text-slate-700 block">
-                            Nome completo *
-                          </label>
-                          <input
-                            type="text"
-                            value={checkoutData.customerName}
-                            onChange={(e) =>
-                              setCheckoutData({ ...checkoutData, customerName: e.target.value })
-                            }
-                            placeholder="Como você prefere ser chamado"
-                            className="w-full h-11 px-3.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-slate-500"
-                          />
+                    {activeStep === 1 && (() => {
+                      const phoneDigits = onlyDigits(checkoutData.customerPhone);
+                      const phoneValid = isValidBrPhone(checkoutData.customerPhone);
+                      return (
+                        <div className="mt-5 space-y-4">
+                          <div className="space-y-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <label className="text-xs font-semibold text-slate-700">
+                                Nome completo *
+                              </label>
+                              <span className="text-[11px] text-slate-400">
+                                Mínimo 3 letras
+                              </span>
+                            </div>
+                            <input
+                              type="text"
+                              maxLength={80}
+                              autoComplete="name"
+                              value={checkoutData.customerName}
+                              onChange={(e) =>
+                                setCheckoutData({ ...checkoutData, customerName: e.target.value })
+                              }
+                              placeholder="Ex.: Maria Silva"
+                              className="w-full h-11 px-3.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-slate-500"
+                            />
+                          </div>
+                          <div className="space-y-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <label className="text-xs font-semibold text-slate-700">
+                                WhatsApp com DDD *
+                              </label>
+                              <span
+                                className={`text-[11px] font-semibold tabular-nums ${
+                                  phoneValid
+                                    ? 'text-emerald-600'
+                                    : phoneDigits.length > 0
+                                      ? 'text-amber-600'
+                                      : 'text-slate-400'
+                                }`}
+                              >
+                                {phoneDigits.length}/11 dígitos
+                              </span>
+                            </div>
+                            <input
+                              type="tel"
+                              inputMode="numeric"
+                              maxLength={15}
+                              autoComplete="tel-national"
+                              value={checkoutData.customerPhone}
+                              onChange={(e) =>
+                                setCheckoutData({
+                                  ...checkoutData,
+                                  customerPhone: formatBrPhoneInput(e.target.value),
+                                })
+                              }
+                              placeholder="(11) 99999-9999"
+                              className="w-full h-11 px-3.5 rounded-xl border border-slate-200 text-sm tabular-nums outline-none focus:border-slate-500"
+                            />
+                            <p className="text-[11px] text-slate-400">
+                              Digite DDD + número (10 dígitos para fixo ou 11 para celular).
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={handleContinueStep1}
+                            style={{ backgroundColor: builderDoc.tokens.colors.primary }}
+                            className="w-full h-11 rounded-xl text-white font-bold text-sm hover:brightness-95 transition-all"
+                          >
+                            Continuar
+                          </button>
                         </div>
-                        <div className="space-y-1.5">
-                          <label className="text-xs font-semibold text-slate-700 block">
-                            WhatsApp *
-                          </label>
-                          <input
-                            type="tel"
-                            value={checkoutData.customerPhone}
-                            onChange={(e) =>
-                              setCheckoutData({ ...checkoutData, customerPhone: e.target.value })
-                            }
-                            placeholder="(11) 99999-9999"
-                            className="w-full h-11 px-3.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-slate-500"
-                          />
-                        </div>
-                        <button
-                          type="button"
-                          onClick={handleContinueStep1}
-                          style={{ backgroundColor: builderDoc.tokens.colors.primary }}
-                          className="w-full h-11 rounded-xl text-white font-bold text-sm hover:brightness-95 transition-all"
-                        >
-                          Continuar
-                        </button>
-                      </div>
-                    )}
+                      );
+                    })()}
                   </div>
 
                   {/* ETAPA 2 — Entrega */}
@@ -1858,147 +2340,250 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                       )}
                     </div>
 
-                    {activeStep === 2 && (
-                      <div className="mt-5 space-y-4">
-                        <div className="grid grid-cols-2 gap-3">
-                          <button
-                            type="button"
-                            onClick={() => setCheckoutData({ ...checkoutData, method: 'delivery' })}
-                            style={{
-                              borderColor:
-                                checkoutData.method === 'delivery'
-                                  ? builderDoc.tokens.colors.primary
-                                  : '#E2E8F0',
-                              backgroundColor:
-                                checkoutData.method === 'delivery'
-                                  ? `${builderDoc.tokens.colors.primary}0D`
-                                  : '#FFFFFF',
-                            }}
-                            className="p-3.5 rounded-xl border-2 text-left transition-all"
-                          >
-                            <Truck className="w-4 h-4 mb-1.5" />
-                            <p className="text-xs font-bold">Entrega</p>
-                            <p className="text-[11px] text-slate-500">Receber no endereço</p>
-                          </button>
+                    {activeStep === 2 && (() => {
+                      const cepDigits = onlyDigits(checkoutData.zipCode);
+                      const cepValid = isValidBrCep(checkoutData.zipCode);
+                      const ufValue = checkoutData.state || '';
+                      const ufValid = !ufValue || isValidBrState(ufValue);
+                      return (
+                        <div className="mt-5 space-y-4">
+                          <div className="grid grid-cols-2 gap-3">
+                            <button
+                              type="button"
+                              onClick={() => setCheckoutData({ ...checkoutData, method: 'delivery' })}
+                              style={{
+                                borderColor:
+                                  checkoutData.method === 'delivery'
+                                    ? builderDoc.tokens.colors.primary
+                                    : '#E2E8F0',
+                                backgroundColor:
+                                  checkoutData.method === 'delivery'
+                                    ? `${builderDoc.tokens.colors.primary}0D`
+                                    : '#FFFFFF',
+                              }}
+                              className="p-3.5 rounded-xl border-2 text-left transition-all"
+                            >
+                              <Truck className="w-4 h-4 mb-1.5" />
+                              <p className="text-xs font-bold">Entrega</p>
+                              <p className="text-[11px] text-slate-500">Receber no endereço</p>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => setCheckoutData({ ...checkoutData, method: 'pickup' })}
+                              style={{
+                                borderColor:
+                                  checkoutData.method === 'pickup'
+                                    ? builderDoc.tokens.colors.primary
+                                    : '#E2E8F0',
+                                backgroundColor:
+                                  checkoutData.method === 'pickup'
+                                    ? `${builderDoc.tokens.colors.primary}0D`
+                                    : '#FFFFFF',
+                              }}
+                              className="p-3.5 rounded-xl border-2 text-left transition-all"
+                            >
+                              <Store className="w-4 h-4 mb-1.5" />
+                              <p className="text-xs font-bold">Retirada</p>
+                              <p className="text-[11px] text-slate-500">Retirar na loja</p>
+                            </button>
+                          </div>
+
+                          {checkoutData.method === 'delivery' && (
+                            <div className="space-y-3">
+                              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                <div className="space-y-1">
+                                  <div className="flex items-center justify-between">
+                                    <label className="text-[11px] font-semibold text-slate-600">
+                                      CEP *
+                                    </label>
+                                    <span
+                                      className={`text-[10px] font-semibold tabular-nums ${
+                                        cepValid
+                                          ? 'text-emerald-600'
+                                          : cepDigits.length > 0
+                                            ? 'text-amber-600'
+                                            : 'text-slate-400'
+                                      }`}
+                                    >
+                                      {cepDigits.length}/8 dígitos
+                                    </span>
+                                  </div>
+                                  <input
+                                    type="text"
+                                    inputMode="numeric"
+                                    maxLength={9}
+                                    autoComplete="postal-code"
+                                    placeholder="00000-000"
+                                    value={checkoutData.zipCode}
+                                    onChange={(e) => handleCepInputChange(e.target.value)}
+                                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm tabular-nums outline-none focus:border-slate-500"
+                                  />
+                                  {cepStatus === 'loading' && (
+                                    <p className="text-[10px] text-slate-400">Buscando CEP...</p>
+                                  )}
+                                  {cepStatus === 'found' && (
+                                    <p className="text-[10px] text-emerald-600 font-medium">
+                                      Endereço preenchido pelo CEP
+                                    </p>
+                                  )}
+                                  {cepStatus === 'not_found' && (
+                                    <p className="text-[10px] text-amber-600">
+                                      CEP não localizado — preencha manualmente
+                                    </p>
+                                  )}
+                                </div>
+
+                                <div className="sm:col-span-2 space-y-1">
+                                  <label className="text-[11px] font-semibold text-slate-600 block">
+                                    Endereço (Rua / Av.) *
+                                  </label>
+                                  <input
+                                    type="text"
+                                    maxLength={120}
+                                    autoComplete="street-address"
+                                    placeholder="Ex.: Rua das Flores"
+                                    value={checkoutData.street}
+                                    onChange={(e) =>
+                                      setCheckoutData({ ...checkoutData, street: e.target.value })
+                                    }
+                                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm outline-none focus:border-slate-500"
+                                  />
+                                </div>
+                              </div>
+
+                              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                                <div className="space-y-1">
+                                  <div className="flex items-center justify-between">
+                                    <label className="text-[11px] font-semibold text-slate-600">
+                                      Número *
+                                    </label>
+                                    <span className="text-[10px] text-slate-400">Ex: 123 / S/N</span>
+                                  </div>
+                                  <input
+                                    type="text"
+                                    maxLength={10}
+                                    placeholder="123"
+                                    value={checkoutData.number}
+                                    onChange={(e) =>
+                                      setCheckoutData({
+                                        ...checkoutData,
+                                        number: formatAddressNumberInput(e.target.value),
+                                      })
+                                    }
+                                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm tabular-nums outline-none focus:border-slate-500"
+                                  />
+                                </div>
+                                <div className="col-span-1 sm:col-span-2 space-y-1">
+                                  <label className="text-[11px] font-semibold text-slate-600 block">
+                                    Complemento
+                                  </label>
+                                  <input
+                                    type="text"
+                                    maxLength={60}
+                                    placeholder="Apto, bloco, casa (opcional)"
+                                    value={checkoutData.complement}
+                                    onChange={(e) =>
+                                      setCheckoutData({ ...checkoutData, complement: e.target.value })
+                                    }
+                                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm outline-none focus:border-slate-500"
+                                  />
+                                </div>
+                              </div>
+
+                              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                <div className="space-y-1">
+                                  <label className="text-[11px] font-semibold text-slate-600 block">
+                                    Bairro *
+                                  </label>
+                                  <input
+                                    type="text"
+                                    maxLength={80}
+                                    placeholder="Seu bairro"
+                                    value={checkoutData.neighborhood}
+                                    onChange={(e) =>
+                                      setCheckoutData({ ...checkoutData, neighborhood: e.target.value })
+                                    }
+                                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm outline-none focus:border-slate-500"
+                                  />
+                                </div>
+                                <div className="space-y-1">
+                                  <label className="text-[11px] font-semibold text-slate-600 block">
+                                    Cidade *
+                                  </label>
+                                  <input
+                                    type="text"
+                                    maxLength={80}
+                                    placeholder="Sua cidade"
+                                    value={checkoutData.city}
+                                    onChange={(e) =>
+                                      setCheckoutData({ ...checkoutData, city: e.target.value })
+                                    }
+                                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm outline-none focus:border-slate-500"
+                                  />
+                                </div>
+                                <div className="space-y-1">
+                                  <div className="flex items-center justify-between">
+                                    <label className="text-[11px] font-semibold text-slate-600">
+                                      UF
+                                    </label>
+                                    <span
+                                      className={`text-[10px] font-semibold tabular-nums ${
+                                        ufValue.length === 2
+                                          ? ufValid
+                                            ? 'text-emerald-600'
+                                            : 'text-red-600'
+                                          : 'text-slate-400'
+                                      }`}
+                                    >
+                                      {ufValue.length}/2 letras
+                                    </span>
+                                  </div>
+                                  <input
+                                    type="text"
+                                    placeholder="SP"
+                                    maxLength={2}
+                                    value={ufValue}
+                                    onChange={(e) =>
+                                      setCheckoutData({
+                                        ...checkoutData,
+                                        state: formatBrStateInput(e.target.value),
+                                      })
+                                    }
+                                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm uppercase outline-none focus:border-slate-500"
+                                  />
+                                </div>
+                              </div>
+
+                              <div className="space-y-1">
+                                <label className="text-[11px] font-semibold text-slate-600 block">
+                                  Ponto de referência (opcional)
+                                </label>
+                                <input
+                                  type="text"
+                                  maxLength={120}
+                                  placeholder="Ex.: Próximo à padaria central"
+                                  value={checkoutData.landmark}
+                                  onChange={(e) =>
+                                    setCheckoutData({ ...checkoutData, landmark: e.target.value })
+                                  }
+                                  className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm outline-none focus:border-slate-500"
+                                />
+                              </div>
+                            </div>
+                          )}
 
                           <button
                             type="button"
-                            onClick={() => setCheckoutData({ ...checkoutData, method: 'pickup' })}
-                            style={{
-                              borderColor:
-                                checkoutData.method === 'pickup'
-                                  ? builderDoc.tokens.colors.primary
-                                  : '#E2E8F0',
-                              backgroundColor:
-                                checkoutData.method === 'pickup'
-                                  ? `${builderDoc.tokens.colors.primary}0D`
-                                  : '#FFFFFF',
-                            }}
-                            className="p-3.5 rounded-xl border-2 text-left transition-all"
+                            onClick={handleContinueStep2}
+                            style={{ backgroundColor: builderDoc.tokens.colors.primary }}
+                            className="w-full h-11 rounded-xl text-white font-bold text-sm hover:brightness-95 transition-all"
                           >
-                            <Store className="w-4 h-4 mb-1.5" />
-                            <p className="text-xs font-bold">Retirada</p>
-                            <p className="text-[11px] text-slate-500">Retirar na loja</p>
+                            Continuar para pagamento
                           </button>
                         </div>
-
-                        {checkoutData.method === 'delivery' && (
-                          <div className="space-y-3">
-                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                              <input
-                                type="text"
-                                placeholder="CEP"
-                                value={checkoutData.zipCode}
-                                onChange={(e) =>
-                                  setCheckoutData({ ...checkoutData, zipCode: e.target.value })
-                                }
-                                className="h-10 px-3 rounded-xl border border-slate-200 text-sm outline-none focus:border-slate-500"
-                              />
-                              <input
-                                type="text"
-                                placeholder="Endereço (Rua / Av.) *"
-                                value={checkoutData.street}
-                                onChange={(e) =>
-                                  setCheckoutData({ ...checkoutData, street: e.target.value })
-                                }
-                                className="sm:col-span-2 h-10 px-3 rounded-xl border border-slate-200 text-sm outline-none focus:border-slate-500"
-                              />
-                            </div>
-                            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                              <input
-                                type="text"
-                                placeholder="Número *"
-                                value={checkoutData.number}
-                                onChange={(e) =>
-                                  setCheckoutData({ ...checkoutData, number: e.target.value })
-                                }
-                                className="h-10 px-3 rounded-xl border border-slate-200 text-sm outline-none focus:border-slate-500"
-                              />
-                              <input
-                                type="text"
-                                placeholder="Complemento"
-                                value={checkoutData.complement}
-                                onChange={(e) =>
-                                  setCheckoutData({ ...checkoutData, complement: e.target.value })
-                                }
-                                className="col-span-1 sm:col-span-2 h-10 px-3 rounded-xl border border-slate-200 text-sm outline-none focus:border-slate-500"
-                              />
-                            </div>
-                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                              <input
-                                type="text"
-                                placeholder="Bairro *"
-                                value={checkoutData.neighborhood}
-                                onChange={(e) =>
-                                  setCheckoutData({ ...checkoutData, neighborhood: e.target.value })
-                                }
-                                className="h-10 px-3 rounded-xl border border-slate-200 text-sm outline-none focus:border-slate-500"
-                              />
-                              <input
-                                type="text"
-                                placeholder="Cidade"
-                                value={checkoutData.city}
-                                onChange={(e) =>
-                                  setCheckoutData({ ...checkoutData, city: e.target.value })
-                                }
-                                className="h-10 px-3 rounded-xl border border-slate-200 text-sm outline-none focus:border-slate-500"
-                              />
-                              <input
-                                type="text"
-                                placeholder="UF (ex: SP)"
-                                maxLength={2}
-                                value={checkoutData.state || ''}
-                                onChange={(e) =>
-                                  setCheckoutData({
-                                    ...checkoutData,
-                                    state: e.target.value.toUpperCase(),
-                                  })
-                                }
-                                className="h-10 px-3 rounded-xl border border-slate-200 text-sm outline-none focus:border-slate-500"
-                              />
-                            </div>
-                            <input
-                              type="text"
-                              placeholder="Ponto de referência (opcional)"
-                              value={checkoutData.landmark}
-                              onChange={(e) =>
-                                setCheckoutData({ ...checkoutData, landmark: e.target.value })
-                              }
-                              className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm outline-none focus:border-slate-500"
-                            />
-                          </div>
-                        )}
-
-                        <button
-                          type="button"
-                          onClick={handleContinueStep2}
-                          style={{ backgroundColor: builderDoc.tokens.colors.primary }}
-                          className="w-full h-11 rounded-xl text-white font-bold text-sm hover:brightness-95 transition-all"
-                        >
-                          Continuar para pagamento
-                        </button>
-                      </div>
-                    )}
+                      );
+                    })()}
                   </div>
 
                   {/* ETAPA 3 — Pagamento */}

@@ -40,6 +40,24 @@ export function ensureAllowedStoreFontLoaded(fontFamily: AllowedStoreFont): void
   }
 }
 
+export function applyDocumentScrollbarColor(colorHex?: string): () => void {
+  if (typeof document === 'undefined' || !colorHex || !/^#[0-9A-Fa-f]{6}$/.test(colorHex)) {
+    return () => {};
+  }
+  const root = document.documentElement;
+  const prevThumb = root.style.getPropertyValue('--scrollbar-thumb');
+  const prevHover = root.style.getPropertyValue('--scrollbar-thumb-hover');
+  root.style.setProperty('--scrollbar-thumb', colorHex);
+  root.style.setProperty('--scrollbar-thumb-hover', colorHex);
+
+  return () => {
+    if (prevThumb) root.style.setProperty('--scrollbar-thumb', prevThumb);
+    else root.style.removeProperty('--scrollbar-thumb');
+    if (prevHover) root.style.setProperty('--scrollbar-thumb-hover', prevHover);
+    else root.style.removeProperty('--scrollbar-thumb-hover');
+  };
+}
+
 /**
  * Aplica dinamicamente a identidade visual de uma loja ao documento (CSS variables,
  * fonte permitida, título e favicon validado) sem permitir CSS/JS arbitrário.
@@ -60,6 +78,8 @@ export function applyStoreVisualIdentityToDocument(identity: StoreVisualIdentity
     '--store-bg',
     '--store-text',
     '--store-font',
+    '--scrollbar-thumb',
+    '--scrollbar-thumb-hover',
   ] as const;
 
   const previousVars = new Map<string, string>();
@@ -74,6 +94,8 @@ export function applyStoreVisualIdentityToDocument(identity: StoreVisualIdentity
   root.style.setProperty('--store-bg', identity.backgroundColor);
   root.style.setProperty('--store-text', identity.textColor);
   root.style.setProperty('--store-font', `'${identity.fontFamily}', sans-serif`);
+  root.style.setProperty('--scrollbar-thumb', identity.primaryColor);
+  root.style.setProperty('--scrollbar-thumb-hover', identity.primaryColor);
 
   ensureAllowedStoreFontLoaded(identity.fontFamily);
   document.title = identity.commercialName || identity.storeName;

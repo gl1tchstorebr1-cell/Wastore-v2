@@ -102,6 +102,17 @@ export const TenantStorefront: React.FC<TenantStorefrontProps> = ({
   }
 
   if (errorInfo || !resolution || !mappedSettings) {
+    const isServiceUnavailable =
+      errorInfo?.code === 'SERVICE_UNAVAILABLE' ||
+      errorInfo?.code === 'NETWORK_ERROR' ||
+      errorInfo?.code === 'INTERNAL_SERVER_ERROR';
+
+    // Em desenvolvimento/preview, se o banco PostgreSQL estiver indisponível ou com credencial local desatualizada,
+    // renderiza a vitrine local (incluindo o layout publicado do Editor Visual) para não travar o preview da loja.
+    if (import.meta.env.DEV && mode === 'slug' && isServiceUnavailable) {
+      return <Storefront storeSlug={slug || baseSettings.subdomain} />;
+    }
+
     const isInactive = errorInfo?.code === 'STORE_INACTIVE';
 
     return (
@@ -111,27 +122,43 @@ export const TenantStorefront: React.FC<TenantStorefrontProps> = ({
             <AlertCircle className="w-6 h-6" />
           </div>
           <h1 className="text-lg font-bold text-slate-900">
-            {isInactive ? 'Estabelecimento indisponível' : 'Estabelecimento não encontrado'}
+            {isServiceUnavailable
+              ? 'Serviço temporariamente indisponível'
+              : isInactive
+                ? 'Estabelecimento indisponível'
+                : 'Estabelecimento não encontrado'}
           </h1>
           <p className="text-sm text-slate-600">
             {errorInfo?.message ||
               'Verifique o endereço digitado ou confirme se o domínio foi verificado.'}
           </p>
           <div className="pt-2 flex flex-col sm:flex-row gap-2 justify-center">
-            <Link
-              to="/admin/login"
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 transition-colors"
-            >
-              <Home className="w-4 h-4" />
-              Acessar painel
-            </Link>
-            <Link
-              to="/cadastrar-loja"
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 text-sm font-semibold hover:bg-slate-50 transition-colors"
-            >
-              <Store className="w-4 h-4" />
-              Criar minha loja
-            </Link>
+            {isServiceUnavailable ? (
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 transition-colors"
+              >
+                Tentar novamente
+              </button>
+            ) : (
+              <>
+                <Link
+                  to="/admin/login"
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 transition-colors"
+                >
+                  <Home className="w-4 h-4" />
+                  Acessar painel
+                </Link>
+                <Link
+                  to="/cadastrar-loja"
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 text-sm font-semibold hover:bg-slate-50 transition-colors"
+                >
+                  <Store className="w-4 h-4" />
+                  Criar minha loja
+                </Link>
+              </>
+            )}
           </div>
         </div>
       </div>

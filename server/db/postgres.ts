@@ -60,6 +60,11 @@ export function getPostgresPool(envOverride?: ServerEnvConfig): Pool | null {
       : false,
   });
 
+  // Evita crash por erro não tratado em conexões ociosas encerradas pelo Supabase/PgBouncer
+  poolInstance.on('error', () => {
+    // Erros de conexão serão tratados individualmente por requisição no middleware
+  });
+
   return poolInstance;
 }
 

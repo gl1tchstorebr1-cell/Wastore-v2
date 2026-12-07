@@ -37,6 +37,64 @@ interface BodyParserLikeError extends Error {
   type?: string;
 }
 
+interface DatabaseLikeError extends Error {
+  code?: string;
+}
+
+const DB_UNAVAILABLE_CODES = new Set([
+  '28P01', // invalid_password
+  '28000', // invalid_authorization_specification
+  '08000',
+  '08001',
+  '08003',
+  '08004',
+  '08006',
+  '08007',
+  '57P01', // admin_shutdown
+  '57P02', // crash_shutdown
+  '57P03', // cannot_connect_now
+  '53300', // too_many_connections
+  'ECONNREFUSED',
+  'ENOTFOUND',
+  'ETIMEDOUT',
+  'EHOSTUNREACH',
+  'ECONNRESET',
+  'EAI_AGAIN',
+]);
+
+function isDatabaseConnectivityOrAuthError(err: unknown): {
+  matched: boolean;
+  code?: string;
+  isAuthError: boolean;
+} {
+  if (!err || typeof err !== 'object') {
+    return { matched: false, isAuthError: false };
+  }
+  const dbErr = err as DatabaseLikeError;
+  const code = typeof dbErr.code === 'string' ? dbErr.code : undefined;
+  const msg = typeof dbErr.message === 'string' ? dbErr.message : '';
+
+  const isAuthError =
+    code === '28P01' ||
+    code === '28000' ||
+    /password authentication failed/i.test(msg);
+
+  if (isAuthError) {
+    return { matched: true, code: code ?? '28P01', isAuthError: true };
+  }
+
+  if (
+    (code && DB_UNAVAILABLE_CODES.has(code)) ||
+    /timeout exceeded when trying to connect|PostgreSQL não configurado|Tenant or user not found/i.test(
+      msg
+    )
+  ) {
+    return { matched: true, code, isAuthError: false };
+  }
+
+  return { matched: false, isAuthError: false };
+}
+
 export function createErrorHandlerMiddleware(options: {
   environment: AppEnvironment;
   logger: Logger;
@@ -87,6 +145,32 @@ export function createErrorHandlerMiddleware(options: {
         requestId,
       };
       res.status(400).json(body);
+      return;
+    }
+
+    const dbIssue = isDatabaseConnectivityOrAuthError(err);
+    if (dbIssue.matched) {
+      options.logger.warn('Database connectivity or authentication unavailable', {
+        requestId,
+        method: req.method,
+        path: req.originalUrl,
+        dbCode: dbIssue.code,
+        reason: dbIssue.isAuthError
+          ? 'PostgreSQL authentication failed (check DATABASE_URL credentials)'
+          : 'PostgreSQL connection unavailable',
+      });
+
+      const body: ApiErrorResponse = {
+        ok: false,
+        error: {
+          code: 'SERVICE_UNAVAILABLE',
+          message: dbIssue.isAuthError
+            ? 'Falha na autenticação com o banco de dados. Verifique as credenciais em DATABASE_URL.'
+            : 'Serviço de banco de dados temporariamente indisponível. Tente novamente em instantes.',
+        },
+        requestId,
+      };
+      res.status(503).json(body);
       return;
     }
 

@@ -711,7 +711,7 @@ export const BuilderLeftPanel: React.FC<BuilderLeftPanelProps> = ({
                           />
                           <input
                             type="text"
-                            value={tokens.colors[key]}
+                            value={tokens.colors[key] || ''}
                             onChange={(e) => {
                               const val = e.target.value;
                               if (/^#[0-9A-Fa-f]{0,6}$/.test(val)) {
@@ -726,6 +726,65 @@ export const BuilderLeftPanel: React.FC<BuilderLeftPanelProps> = ({
                         </div>
                       </div>
                     ))}
+
+                    {/* Cor personalizada da Scrollbar (por padrão acompanha a cor primária) */}
+                    <div className="pt-2.5 mt-2.5 border-t border-slate-100 space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <span className="text-xs text-slate-700 font-medium block">
+                            Barra de rolagem
+                          </span>
+                          <span className="text-[10px] text-slate-400">
+                            {tokens.colors.scrollbarColor
+                              ? 'Cor personalizada'
+                              : 'Acompanha a cor primária'}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="color"
+                            value={tokens.colors.scrollbarColor || tokens.colors.primary}
+                            onChange={(e) => {
+                              const val = e.target.value.toUpperCase();
+                              onUpdateTokens((prev) => ({
+                                ...prev,
+                                colors: { ...prev.colors, scrollbarColor: val },
+                              }));
+                            }}
+                            className="w-7 h-7 rounded cursor-pointer border border-slate-200 p-0.5 bg-white"
+                          />
+                          <input
+                            type="text"
+                            value={tokens.colors.scrollbarColor || tokens.colors.primary}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              if (/^#[0-9A-Fa-f]{0,6}$/.test(val)) {
+                                onUpdateTokens((prev) => ({
+                                  ...prev,
+                                  colors: { ...prev.colors, scrollbarColor: val.toUpperCase() },
+                                }));
+                              }
+                            }}
+                            className="w-[74px] h-7 px-2 rounded border border-slate-200 font-mono text-[11px] uppercase"
+                          />
+                        </div>
+                      </div>
+                      {tokens.colors.scrollbarColor && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onUpdateTokens((prev) => {
+                              const nextColors = { ...prev.colors };
+                              delete nextColors.scrollbarColor;
+                              return { ...prev, colors: nextColors };
+                            })
+                          }
+                          className="text-[11px] font-semibold text-blue-600 hover:text-blue-800"
+                        >
+                          Voltar para a cor primária da loja
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </>
               )}
