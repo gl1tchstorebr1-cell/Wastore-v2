@@ -10,6 +10,7 @@ import { frontendBrandingService } from '../src/services/branding/brandingServic
 import { ApiClientError } from '../src/services/api/errors';
 import { applyStoreVisualIdentityToDocument } from '../src/lib/applyStoreBranding';
 import { useViewportDevice } from '../src/lib/useViewportDevice';
+import { InstallAppButton } from '../components/pwa';
 
 interface TenantStorefrontProps {
   mode?: 'slug' | 'host';
@@ -229,6 +230,7 @@ export const TenantStorefront: React.FC<TenantStorefrontProps> = ({
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
+            <InstallAppButton variant="compact" label="Instalar" />
             <span
               style={{ backgroundColor: identity.accentColor }}
               className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold text-white"

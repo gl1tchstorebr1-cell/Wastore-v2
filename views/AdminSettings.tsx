@@ -7,14 +7,21 @@ import {
   Truck,
   Phone,
   User,
+  Smartphone,
   CheckCircle2,
   AlertCircle,
 } from 'lucide-react';
 import { useAppContext } from '../store';
 import { StoreSettings } from '../types';
 import { Card, PageHeader, Button, Input, Textarea, Select, Field } from '../components/admin/AdminUI';
+import {
+  ConnectionStatus,
+  InstallAppBanner,
+  InstallAppButton,
+  PushNotificationPermission,
+} from '../components/pwa';
 
-type TabId = 'general' | 'appearance' | 'payment' | 'delivery' | 'contact' | 'user';
+type TabId = 'general' | 'appearance' | 'payment' | 'delivery' | 'contact' | 'user' | 'app';
 
 const TABS: { id: TabId; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: 'general', label: 'Geral', icon: Store },
@@ -23,6 +30,7 @@ const TABS: { id: TabId; label: string; icon: React.ComponentType<{ className?: 
   { id: 'delivery', label: 'Entrega', icon: Truck },
   { id: 'contact', label: 'Contato', icon: Phone },
   { id: 'user', label: 'Responsável', icon: User },
+  { id: 'app', label: 'App & Push', icon: Smartphone },
 ];
 
 const RadioGroup: React.FC<{ value: boolean; onChange: (v: boolean) => void }> = ({ value, onChange }) => (
@@ -85,9 +93,11 @@ export const AdminSettings: React.FC = () => {
         description="Gerencie as preferências gerais, pagamentos, entrega e contato da sua loja."
         icon={<SettingsIcon className="w-5 h-5" />}
         actions={
-          <Button onClick={handleSave} disabled={isSaving} className="w-full sm:w-auto">
-            {isSaving ? 'Salvando…' : 'Salvar alterações'}
-          </Button>
+          activeTab !== 'app' ? (
+            <Button onClick={handleSave} disabled={isSaving} className="w-full sm:w-auto">
+              {isSaving ? 'Salvando…' : 'Salvar alterações'}
+            </Button>
+          ) : undefined
         }
       />
 
@@ -484,11 +494,36 @@ export const AdminSettings: React.FC = () => {
             </div>
           )}
 
-          <div className="mt-6 pt-4 border-t border-gray-100 flex justify-end sm:hidden">
-            <Button onClick={handleSave} disabled={isSaving} className="w-full">
-              {isSaving ? 'Salvando…' : 'Salvar alterações'}
-            </Button>
-          </div>
+          {activeTab === 'app' && (
+            <div className="space-y-5 animate-in fade-in duration-300">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-gray-100">
+                <div>
+                  <h2 className="text-base font-semibold text-gray-900">
+                    Aplicativo (PWA) e Notificações Push
+                  </h2>
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    Instale o ZapStore no seu dispositivo e gerencie alertas de pedidos em tempo real.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <ConnectionStatus showStandaloneBadge />
+                  <InstallAppButton variant="primary" />
+                </div>
+              </div>
+
+              <InstallAppBanner />
+
+              <PushNotificationPermission mode="merchant" />
+            </div>
+          )}
+
+          {activeTab !== 'app' && (
+            <div className="mt-6 pt-4 border-t border-gray-100 flex justify-end sm:hidden">
+              <Button onClick={handleSave} disabled={isSaving} className="w-full">
+                {isSaving ? 'Salvando…' : 'Salvar alterações'}
+              </Button>
+            </div>
+          )}
         </Card>
       </div>
     </div>

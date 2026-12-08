@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="ZapStore">
+  <defs>
+    <linearGradient id="zsBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e3a8a" />
+      <stop offset="55%" stop-color="#1d4ed8" />
+      <stop offset="100%" stop-color="#2563eb" />
+    </linearGradient>
+    <radialGradient id="zsGlow" cx="28%" cy="22%" r="65%">
+      <stop offset="0%" stop-color="#93c5fd" stop-opacity="0.32" />
+      <stop offset="100%" stop-color="#1d4ed8" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#zsBg)" />
+  <rect width="512" height="512" rx="112" fill="url(#zsGlow)" />
+  <path
+    d="M286 78L136 278h118l-24 156 152-204H264l22-152z"
+    fill="#ffffff"
+  />
+</svg>

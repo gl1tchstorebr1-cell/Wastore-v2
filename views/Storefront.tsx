@@ -1,6 +1,6 @@
 
-import React, { useState, useMemo, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { RotateCcw, X, ZoomIn, ZoomOut } from 'lucide-react';
 import {
   buildOrderTrackingPath,
@@ -45,6 +45,7 @@ type StoreView = 'catalog' | 'product-detail' | 'checkout';
 
 export const Storefront: React.FC<StorefrontProps> = ({ previewSettings, storeSlug }) => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { 
     settings: globalSettings, products, categories, createOrder, 
     cart, addToCart, removeFromCart, updateCartQty, clearCart 
@@ -100,6 +101,73 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings, storeSl
     changeFor: '',
     couponCode: ''
   });
+  const [qrBanner, setQrBanner] = useState<{ title: string; couponCode?: string } | null>(null);
+  const [qrOffersOnly, setQrOffersOnly] = useState(false);
+  const [qrCopiedCoupon, setQrCopiedCoupon] = useState(false);
+  const handledQrSearchRef = useRef<string>('');
+
+  // Deep-link de QR Codes da Loja (?produto=, ?acao=add-to-cart, ?categoria=, ?cupom=, ?secao=)
+  useEffect(() => {
+    if (previewSettings) return;
+    const rawSearch = location.search;
+    if (!rawSearch || handledQrSearchRef.current === rawSearch) return;
+    const params = new URLSearchParams(rawSearch);
+    const produtoId = params.get('produto');
+    const acao = params.get('acao');
+    const categoria = params.get('categoria');
+    const cupom = params.get('cupom');
+    const secao = params.get('secao');
+
+    if (!produtoId && !categoria && !cupom && !secao) return;
+    handledQrSearchRef.current = rawSearch;
+
+    if (cupom) {
+      const cleanCoupon = cupom.trim().toUpperCase().slice(0, 40);
+      setCheckoutData((prev) => ({ ...prev, couponCode: cleanCoupon }));
+      setQrBanner({
+        title: `Cupom ${cleanCoupon} ativado via QR Code!`,
+        couponCode: cleanCoupon,
+      });
+    }
+
+    if (secao === 'ofertas') {
+      setQrOffersOnly(true);
+      setQrBanner((prev) => prev || { title: 'Exibindo ofertas especiais da loja.' });
+    }
+
+    if (categoria) {
+      const match = categories.find(
+        (c) => c.name.toLowerCase() === categoria.trim().toLowerCase()
+      );
+      if (match) {
+        setSelectedCategory(match.name);
+      } else if (categoria.trim().toLowerCase() === 'ofertas') {
+        setQrOffersOnly(true);
+      }
+    }
+
+    if (produtoId) {
+      const product = products.find((p) => p.id === produtoId && p.active);
+      if (product) {
+        if (acao === 'add-to-cart' && (!product.modifiers || product.modifiers.length === 0)) {
+          const unitPrice = product.promotionPrice || product.price;
+          addToCart({
+            ...product,
+            quantity: 1,
+            chosenModifiers: [],
+            observations: '',
+            finalPrice: unitPrice,
+          });
+          setView('checkout');
+          setCheckoutStep('bag');
+        } else {
+          setSelectedProduct(product);
+          setView('product-detail');
+          setDetailQty(1);
+        }
+      }
+    }
+  }, [location.search, previewSettings, products, categories, addToCart]);
 
   // Sincroniza a cor da barra de rolagem com a cor primária da loja na vitrine clássica
   useEffect(() => {
@@ -142,9 +210,10 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings, storeSl
       const matchesSearch = p.name.toLowerCase().includes(searchNormalized) || p.description.toLowerCase().includes(searchNormalized);
       const matchesCategory = selectedCategory === 'Tudo' || p.category === selectedCategory;
       const matchesPrice = p.price <= priceFilter;
-      return p.active && matchesSearch && matchesCategory && matchesPrice;
+      const matchesOffer = !qrOffersOnly || Boolean(p.onOffer || (p.promotionPrice && p.promotionPrice < p.price));
+      return p.active && matchesSearch && matchesCategory && matchesPrice && matchesOffer;
     });
-  }, [products, searchQuery, selectedCategory, priceFilter]);
+  }, [products, searchQuery, selectedCategory, priceFilter, qrOffersOnly]);
 
   const openClassicProductDetail = (p: Product) => {
     setSelectedProduct(p);
@@ -447,6 +516,48 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings, storeSl
 
       {view === 'catalog' && (
         <main className="max-w-7xl mx-auto px-3 sm:px-4 py-4 sm:py-8 animate-in fade-in duration-700">
+          {qrBanner && (
+            <div className="mb-4 rounded-2xl bg-blue-50 border border-blue-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-sm text-blue-950">
+              <div className="flex items-center gap-2 font-medium">
+                <span>{qrBanner.title}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                {qrBanner.couponCode && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(qrBanner.couponCode!).catch(() => {});
+                      setQrCopiedCoupon(true);
+                      window.setTimeout(() => setQrCopiedCoupon(false), 2000);
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-blue-700 text-white text-xs font-semibold hover:bg-blue-800 whitespace-nowrap"
+                  >
+                    {qrCopiedCoupon ? 'Código copiado!' : `Copiar ${qrBanner.couponCode}`}
+                  </button>
+                )}
+                {qrOffersOnly && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQrOffersOnly(false);
+                      setQrBanner(null);
+                    }}
+                    className="px-3 py-1.5 rounded-lg border border-blue-300 text-blue-800 text-xs font-semibold hover:bg-blue-100 whitespace-nowrap"
+                  >
+                    Ver catálogo completo
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setQrBanner(null)}
+                  className="p-1 text-blue-700 hover:bg-blue-100 rounded-lg"
+                  aria-label="Fechar aviso"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          )}
           {settings.banners.length > 0 && (
             <div className="mb-6 sm:mb-10 overflow-hidden rounded-2xl aspect-[16/10] sm:aspect-[21/9] md:aspect-[3/1] relative shadow-lg">
               <div className="flex h-full transition-transform duration-1000 ease-in-out" style={{ transform: `translateX(-${currentBannerIndex * 100}%)` }}>

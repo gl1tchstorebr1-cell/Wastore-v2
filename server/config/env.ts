@@ -30,6 +30,10 @@ export interface ServerEnvConfig {
   databasePoolMax: number;
   databaseStatementTimeoutMs: number;
   isPostgresConfigured: boolean;
+  vapidPublicKey: string;
+  vapidPrivateKey: string;
+  vapidSubject: string;
+  isWebPushConfigured: boolean;
 }
 
 export class EnvValidationError extends Error {
@@ -322,6 +326,23 @@ export function validateServerEnv(
     issues
   );
 
+  const vapidPublicKey = cleanEnvValue(rawEnv.VAPID_PUBLIC_KEY || '');
+  const vapidPrivateKey = cleanEnvValue(rawEnv.VAPID_PRIVATE_KEY || '');
+  const vapidSubject = cleanEnvValue(rawEnv.VAPID_SUBJECT || `mailto:suporte@${appRootDomain}`);
+
+  if ((vapidPublicKey && !vapidPrivateKey) || (!vapidPublicKey && vapidPrivateKey)) {
+    issues.push(
+      'VAPID_PUBLIC_KEY e VAPID_PRIVATE_KEY devem ser informadas em conjunto para habilitar Web Push.'
+    );
+  }
+  if (
+    vapidSubject &&
+    !vapidSubject.startsWith('mailto:') &&
+    !isValidHttpUrl(vapidSubject)
+  ) {
+    issues.push('VAPID_SUBJECT deve ser um endereço mailto: ou URL HTTPS válida.');
+  }
+
   if (issues.length > 0) {
     throw new EnvValidationError(issues);
   }
@@ -349,6 +370,10 @@ export function validateServerEnv(
     databasePoolMax,
     databaseStatementTimeoutMs,
     isPostgresConfigured: Boolean(databaseUrl),
+    vapidPublicKey,
+    vapidPrivateKey,
+    vapidSubject,
+    isWebPushConfigured: Boolean(vapidPublicKey && vapidPrivateKey && vapidSubject),
   };
 }
 

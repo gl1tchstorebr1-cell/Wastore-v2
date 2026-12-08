@@ -100,6 +100,41 @@ export function applyStoreVisualIdentityToDocument(identity: StoreVisualIdentity
   ensureAllowedStoreFontLoaded(identity.fontFamily);
   document.title = identity.commercialName || identity.storeName;
 
+  // Sincroniza meta theme-color, título iOS e manifest dinâmico para identidade PWA por tenant
+  let themeColorMeta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  const previousThemeColor = themeColorMeta?.content ?? null;
+  let createdThemeColor = false;
+  if (identity.primaryColor && /^#[0-9A-Fa-f]{6}$/.test(identity.primaryColor)) {
+    if (!themeColorMeta) {
+      themeColorMeta = document.createElement('meta');
+      themeColorMeta.name = 'theme-color';
+      document.head.appendChild(themeColorMeta);
+      createdThemeColor = true;
+    }
+    themeColorMeta.content = identity.primaryColor;
+  }
+
+  const appleTitleMeta = document.querySelector<HTMLMetaElement>(
+    'meta[name="apple-mobile-web-app-title"]'
+  );
+  const previousAppleTitle = appleTitleMeta?.content ?? null;
+  if (appleTitleMeta) {
+    appleTitleMeta.content = (identity.commercialName || identity.storeName).slice(0, 24);
+  }
+
+  let manifestLink = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
+  const previousManifestHref = manifestLink?.getAttribute('href') ?? null;
+  let createdManifestLink = false;
+  if (identity.slug) {
+    if (!manifestLink) {
+      manifestLink = document.createElement('link');
+      manifestLink.rel = 'manifest';
+      document.head.appendChild(manifestLink);
+      createdManifestLink = true;
+    }
+    manifestLink.href = `/api/public/stores/manifest?slug=${encodeURIComponent(identity.slug)}`;
+  }
+
   let existingFavicon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
   const previousFaviconHref = existingFavicon?.href ?? null;
   let createdFavicon = false;
@@ -122,6 +157,17 @@ export function applyStoreVisualIdentityToDocument(identity: StoreVisualIdentity
       } else {
         root.style.removeProperty(name);
       }
+    }
+    if (themeColorMeta) {
+      if (createdThemeColor) themeColorMeta.remove();
+      else if (previousThemeColor !== null) themeColorMeta.content = previousThemeColor;
+    }
+    if (appleTitleMeta && previousAppleTitle !== null) {
+      appleTitleMeta.content = previousAppleTitle;
+    }
+    if (manifestLink) {
+      if (createdManifestLink) manifestLink.remove();
+      else if (previousManifestHref) manifestLink.href = previousManifestHref;
     }
     if (existingFavicon) {
       if (createdFavicon) {

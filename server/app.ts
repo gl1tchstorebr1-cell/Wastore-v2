@@ -8,6 +8,8 @@ import { createAuthRouter } from './modules/auth/auth.routes.ts';
 import { createHealthRouter } from './modules/health/health.routes.ts';
 import { createOnboardingRouter } from './modules/onboarding/onboarding.routes.ts';
 import { createPublicStoresRouter } from './modules/publicStores/publicStores.routes.ts';
+import { createPushRouter } from './modules/push/push.routes.ts';
+import { createPublicQrRouter } from './modules/qrcodes/publicQr.routes.ts';
 import { createStoresRouter } from './modules/stores/stores.routes.ts';
 import { createSuperAdminRouter } from './modules/superAdmin/superAdmin.routes.ts';
 import {
@@ -25,6 +27,11 @@ import {
   createStoreOnboardingService,
   type StoreOnboardingServiceOptions,
 } from './services/storeOnboardingService.ts';
+import {
+  createPushNotificationService,
+  type PushNotificationServiceOptions,
+} from './services/pushNotificationService.ts';
+import { createQrCodeService } from './services/qrCodeService.ts';
 import { createStoreResolverService } from './services/storeResolverService.ts';
 import { createSuperAdminService } from './services/superAdminService.ts';
 
@@ -36,6 +43,7 @@ export interface CreateApiAppOptions {
   tokenVerifier?: AccessTokenVerifier;
   onboardingOptions?: Pick<StoreOnboardingServiceOptions, 'onAfterStoreInsert'>;
   brandingOptions?: Pick<StoreBrandingServiceOptions, 'storageUploader' | 'dnsTxtResolver'>;
+  pushOptions?: Pick<PushNotificationServiceOptions, 'pushDispatcher'>;
 }
 
 export interface ApiAppBundle {
@@ -88,7 +96,10 @@ export function createApiApp(options: CreateApiAppOptions = {}): ApiAppBundle {
   const storesMiddlewareStack: express.RequestHandler[] = [
     corsMiddleware,
     (req, res, next) => {
-      if (req.method === 'POST' && /^\/[^/]+\/branding\/assets\/?$/.test(req.path)) {
+      if (
+        (req.method === 'POST' && /^\/[^/]+\/branding\/assets\/?$/.test(req.path)) ||
+        /^\/[^/]+\/qrcodes(\/.*)?$/.test(req.path)
+      ) {
         return brandingAssetJsonParser(req, res, next);
       }
       if (/^\/[^/]+\/builder(\/.*)?$/.test(req.path)) {
@@ -132,19 +143,33 @@ export function createApiApp(options: CreateApiAppOptions = {}): ApiAppBundle {
     db: options.db,
     storeOnboardingService,
   });
+  const pushNotificationService = createPushNotificationService({
+    env,
+    db: options.db,
+    pushDispatcher: options.pushOptions?.pushDispatcher,
+  });
+  const qrCodeService = createQrCodeService({
+    env,
+    db: options.db,
+  });
 
   const healthRouter = createHealthRouter(env);
   const authRouter = createAuthRouter({ authService, authorizationService });
+  const pushRouter = createPushRouter({ pushNotificationService });
+  const publicQrRouter = createPublicQrRouter({ qrCodeService });
   const storesRouter = createStoresRouter({
     authService,
     authorizationService,
     storeResolverService,
     storeBrandingService,
     storeBuilderService,
+    pushNotificationService,
+    qrCodeService,
   });
   const publicStoresRouter = createPublicStoresRouter({
     env,
     storeBrandingService,
+    pushNotificationService,
   });
   const onboardingRouter = createOnboardingRouter({
     authService,
@@ -160,6 +185,8 @@ export function createApiApp(options: CreateApiAppOptions = {}): ApiAppBundle {
   app.use('/health', ...apiMiddlewareStack, healthRouter);
   app.use('/api/health', ...apiMiddlewareStack, healthRouter);
   app.use('/api/auth', ...apiMiddlewareStack, authRouter);
+  app.use('/api/push', ...apiMiddlewareStack, pushRouter);
+  app.use('/api/public/qrcodes', ...apiMiddlewareStack, publicQrRouter);
   app.use('/api/public/stores', ...apiMiddlewareStack, publicStoresRouter);
   app.use('/api/stores', ...storesMiddlewareStack, storesRouter);
   app.use('/api/onboarding', ...apiMiddlewareStack, onboardingRouter);

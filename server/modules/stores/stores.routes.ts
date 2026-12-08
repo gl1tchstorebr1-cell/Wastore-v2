@@ -5,6 +5,8 @@ import { createRequireAuthorizedStorePermission } from '../../middleware/authori
 import { createStoreContextMiddleware } from '../../middleware/storeContextMiddleware.ts';
 import type { AuthService } from '../../services/authService.ts';
 import type { AuthorizationService } from '../../services/authorizationService.ts';
+import type { PushNotificationService } from '../../services/pushNotificationService.ts';
+import type { QrCodeService } from '../../services/qrCodeService.ts';
 import type { StoreBrandingService } from '../../services/storeBrandingService.ts';
 import type { StoreBuilderService } from '../../services/storeBuilderService.ts';
 import type { StoreResolverService } from '../../services/storeResolverService.ts';
@@ -15,6 +17,8 @@ export interface StoresRouterDeps {
   storeResolverService: StoreResolverService;
   storeBrandingService: StoreBrandingService;
   storeBuilderService: StoreBuilderService;
+  pushNotificationService?: PushNotificationService;
+  qrCodeService?: QrCodeService;
 }
 
 function getParam(req: Request, key: string): string {
@@ -590,6 +594,382 @@ export function createStoresRouter(deps: StoresRouterDeps): Router {
         res.status(200).json({
           ok: true,
           data: result,
+          requestId: req.context?.requestId,
+        });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+
+  // =========================================================================
+  // NOTIFICAÇÕES PUSH WEB (VAPID) — MULTI-TENANT + RLS
+  // =========================================================================
+  router.get(
+    '/:storeId/push/subscriptions',
+    requireAuth,
+    requireStoreContext,
+    requirePermission('store:read'),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        if (!deps.pushNotificationService) {
+          res.status(200).json({ ok: true, data: [], requestId: req.context?.requestId });
+          return;
+        }
+        const subs = await deps.pushNotificationService.listMerchantSubscriptions(
+          req.auth!,
+          req.storeContext!.storeId
+        );
+        res.status(200).json({
+          ok: true,
+          data: subs,
+          requestId: req.context?.requestId,
+        });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+
+  router.post(
+    '/:storeId/push/subscriptions',
+    requireAuth,
+    requireStoreContext,
+    requirePermission('store:read'),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        if (!deps.pushNotificationService) {
+          res.status(503).json({
+            ok: false,
+            error: { code: 'PUSH_UNAVAILABLE', message: 'Serviço push indisponível.' },
+          });
+          return;
+        }
+        const saved = await deps.pushNotificationService.upsertMerchantSubscription(
+          req.auth!,
+          req.storeContext!.storeId,
+          req.body,
+          req.header('user-agent') || undefined
+        );
+        res.status(201).json({
+          ok: true,
+          data: saved,
+          requestId: req.context?.requestId,
+        });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+
+  router.delete(
+    '/:storeId/push/subscriptions/:subscriptionId',
+    requireAuth,
+    requireStoreContext,
+    requirePermission('store:read'),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        if (!deps.pushNotificationService) {
+          res.status(503).json({
+            ok: false,
+            error: { code: 'PUSH_UNAVAILABLE', message: 'Serviço push indisponível.' },
+          });
+          return;
+        }
+        const result = await deps.pushNotificationService.deleteMerchantSubscription(
+          req.auth!,
+          req.storeContext!.storeId,
+          getParam(req, 'subscriptionId')
+        );
+        res.status(200).json({
+          ok: true,
+          data: result,
+          requestId: req.context?.requestId,
+        });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+
+  router.get(
+    '/:storeId/push/preferences',
+    requireAuth,
+    requireStoreContext,
+    requirePermission('store:read'),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        if (!deps.pushNotificationService) {
+          res.status(503).json({
+            ok: false,
+            error: { code: 'PUSH_UNAVAILABLE', message: 'Serviço push indisponível.' },
+          });
+          return;
+        }
+        const prefs = await deps.pushNotificationService.getMerchantPreferences(
+          req.auth!,
+          req.storeContext!.storeId
+        );
+        res.status(200).json({
+          ok: true,
+          data: prefs,
+          requestId: req.context?.requestId,
+        });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+
+  router.patch(
+    '/:storeId/push/preferences',
+    requireAuth,
+    requireStoreContext,
+    requirePermission('store:read'),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        if (!deps.pushNotificationService) {
+          res.status(503).json({
+            ok: false,
+            error: { code: 'PUSH_UNAVAILABLE', message: 'Serviço push indisponível.' },
+          });
+          return;
+        }
+        const prefs = await deps.pushNotificationService.updateMerchantPreferences(
+          req.auth!,
+          req.storeContext!.storeId,
+          req.body
+        );
+        res.status(200).json({
+          ok: true,
+          data: prefs,
+          requestId: req.context?.requestId,
+        });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+
+  router.post(
+    '/:storeId/push/send',
+    requireAuth,
+    requireStoreContext,
+    requirePermission('orders:manage'),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        if (!deps.pushNotificationService) {
+          res.status(503).json({
+            ok: false,
+            error: { code: 'PUSH_UNAVAILABLE', message: 'Serviço push indisponível.' },
+          });
+          return;
+        }
+        const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
+          string,
+          unknown
+        >;
+        const summary = await deps.pushNotificationService.sendStorePushNotification(
+          req.storeContext!.storeId,
+          {
+            ...body,
+            storeSlug: req.storeContext!.store.slug,
+          }
+        );
+        res.status(200).json({
+          ok: true,
+          data: summary,
+          requestId: req.context?.requestId,
+        });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+
+  // =========================================================================
+  // QR CODES DA LOJA — MULTI-TENANT + RBAC 5 PAPÉIS + RLS
+  // =========================================================================
+  router.get(
+    '/:storeId/qrcodes',
+    requireAuth,
+    requireStoreContext,
+    requirePermission('store:read'),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        if (!deps.qrCodeService) {
+          res.status(200).json({ ok: true, data: [], requestId: req.context?.requestId });
+          return;
+        }
+        const items = await deps.qrCodeService.listStoreQrCodes(
+          req.auth!,
+          req.storeContext!.storeId,
+          req.storeContext!.role,
+          {
+            search: typeof req.query.search === 'string' ? req.query.search : undefined,
+            qrType: typeof req.query.qrType === 'string' ? req.query.qrType : undefined,
+            mode: typeof req.query.mode === 'string' ? req.query.mode : undefined,
+          }
+        );
+        res.status(200).json({
+          ok: true,
+          data: items,
+          requestId: req.context?.requestId,
+        });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+
+  router.post(
+    '/:storeId/qrcodes',
+    requireAuth,
+    requireStoreContext,
+    requirePermission('store:read'),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        if (!deps.qrCodeService) {
+          res.status(503).json({
+            ok: false,
+            error: { code: 'QR_SERVICE_UNAVAILABLE', message: 'Serviço de QR Codes indisponível.' },
+          });
+          return;
+        }
+        const created = await deps.qrCodeService.createStoreQrCode(
+          req.auth!,
+          req.storeContext!.storeId,
+          req.storeContext!.role,
+          req.body
+        );
+        res.status(201).json({
+          ok: true,
+          data: created,
+          requestId: req.context?.requestId,
+        });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+
+  router.patch(
+    '/:storeId/qrcodes/:qrId',
+    requireAuth,
+    requireStoreContext,
+    requirePermission('store:read'),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        if (!deps.qrCodeService) {
+          res.status(503).json({
+            ok: false,
+            error: { code: 'QR_SERVICE_UNAVAILABLE', message: 'Serviço de QR Codes indisponível.' },
+          });
+          return;
+        }
+        const updated = await deps.qrCodeService.updateStoreQrCode(
+          req.auth!,
+          req.storeContext!.storeId,
+          req.storeContext!.role,
+          getParam(req, 'qrId'),
+          req.body
+        );
+        res.status(200).json({
+          ok: true,
+          data: updated,
+          requestId: req.context?.requestId,
+        });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+
+  router.post(
+    '/:storeId/qrcodes/:qrId/duplicate',
+    requireAuth,
+    requireStoreContext,
+    requirePermission('store:read'),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        if (!deps.qrCodeService) {
+          res.status(503).json({
+            ok: false,
+            error: { code: 'QR_SERVICE_UNAVAILABLE', message: 'Serviço de QR Codes indisponível.' },
+          });
+          return;
+        }
+        const copy = await deps.qrCodeService.duplicateStoreQrCode(
+          req.auth!,
+          req.storeContext!.storeId,
+          req.storeContext!.role,
+          getParam(req, 'qrId')
+        );
+        res.status(201).json({
+          ok: true,
+          data: copy,
+          requestId: req.context?.requestId,
+        });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+
+  router.post(
+    '/:storeId/qrcodes/:qrId/download',
+    requireAuth,
+    requireStoreContext,
+    requirePermission('store:read'),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        if (!deps.qrCodeService) {
+          res.status(503).json({
+            ok: false,
+            error: { code: 'QR_SERVICE_UNAVAILABLE', message: 'Serviço de QR Codes indisponível.' },
+          });
+          return;
+        }
+        const result = await deps.qrCodeService.incrementDownloadCount(
+          req.auth!,
+          req.storeContext!.storeId,
+          req.storeContext!.role,
+          getParam(req, 'qrId')
+        );
+        res.status(200).json({
+          ok: true,
+          data: result,
+          requestId: req.context?.requestId,
+        });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+
+  router.delete(
+    '/:storeId/qrcodes/:qrId',
+    requireAuth,
+    requireStoreContext,
+    requirePermission('store:read'),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        if (!deps.qrCodeService) {
+          res.status(503).json({
+            ok: false,
+            error: { code: 'QR_SERVICE_UNAVAILABLE', message: 'Serviço de QR Codes indisponível.' },
+          });
+          return;
+        }
+        const deleted = await deps.qrCodeService.deleteStoreQrCode(
+          req.auth!,
+          req.storeContext!.storeId,
+          req.storeContext!.role,
+          getParam(req, 'qrId')
+        );
+        res.status(200).json({
+          ok: true,
+          data: deleted,
           requestId: req.context?.requestId,
         });
       } catch (error) {

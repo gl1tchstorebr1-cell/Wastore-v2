@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { Suspense, useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, useLocation, Navigate, useNavigate } from 'react-router-dom';
 import { Ban, Building2, ExternalLink, LogOut, Menu, ShieldAlert, Store, Volume2, VolumeX } from 'lucide-react';
 import type { AppPermission } from '@shared';
@@ -6,30 +6,14 @@ import { AppProvider, useAppContext } from './store';
 import { AuthProvider, useAuth } from './src/contexts/AuthContext';
 import { StoreProvider, useStoreContext } from './src/contexts/StoreContext';
 import { ThemeProvider, useTheme } from './src/contexts/ThemeContext';
+import { PWAProvider } from './src/contexts/PWAContext';
 import { ThemeToggle } from './src/components/ui/theme-toggle';
 import { frontendAuthorizationService } from './src/services/auth/authorizationService';
-import { AdminDashboard } from './views/AdminDashboard';
-import { AdminProducts } from './views/AdminProducts';
-import { AdminCategories } from './views/AdminCategories';
-import { AdminCoupons } from './views/AdminCoupons';
-import { AdminOrders } from './views/AdminOrders';
-import { AdminSettings } from './views/AdminSettings';
-import { AdminPlan } from './views/AdminPlan';
-import { AdminGallery } from './views/AdminGallery';
-import { VisualEditor } from './views/VisualEditor';
 import { Login } from './views/Login';
 import { ResetPassword } from './views/ResetPassword';
-import { AdminTeam } from './views/AdminTeam';
 import { StoreSignup } from './views/StoreSignup';
 import { ActivateStoreInvite } from './views/ActivateStoreInvite';
-import { AdminBranding } from './views/AdminBranding';
 import { TenantStorefront } from './views/TenantStorefront';
-import { AdminLoyalty } from './views/AdminLoyalty';
-import { AdminFinance } from './views/AdminFinance';
-import { AdminReviews } from './views/AdminReviews';
-import { AdminTracking } from './views/AdminTracking';
-import { OrderTracking } from './views/OrderTracking';
-import { LandingPage } from './views/LandingPage';
 import { LegalTerms } from './views/LegalTerms';
 import { LegalPrivacy } from './views/LegalPrivacy';
 import { SupportCenter } from './views/SupportCenter';
@@ -38,14 +22,103 @@ import { AdminOrderToast } from './components/admin/AdminOrderToast';
 import { Button, Card } from './components/admin/AdminUI';
 import { StoreOnboardingForm } from './components/onboarding/StoreOnboardingForm';
 import { SuperAdminLayout } from './components/super-admin/SuperAdminLayout';
-import { SuperAdminDashboard } from './views/super-admin/SuperAdminDashboard';
-import { SuperAdminStores } from './views/super-admin/SuperAdminStores';
-import { SuperAdminStoreDetail } from './views/super-admin/SuperAdminStoreDetail';
-import { SuperAdminUsers } from './views/super-admin/SuperAdminUsers';
-import { SuperAdminPlans } from './views/super-admin/SuperAdminPlans';
-import { SuperAdminSettings } from './views/super-admin/SuperAdminSettings';
-import { SuperAdminAuditLogs } from './views/super-admin/SuperAdminAuditLogs';
+import {
+  InstallAppButton,
+  InstallAppModal,
+  OfflineIndicator,
+  UpdateAvailable,
+} from './components/pwa';
 import { frontendOnboardingService } from './src/services/onboarding/onboardingService';
+
+const AdminDashboard = React.lazy(() =>
+  import('./views/AdminDashboard').then((m) => ({ default: m.AdminDashboard }))
+);
+const AdminProducts = React.lazy(() =>
+  import('./views/AdminProducts').then((m) => ({ default: m.AdminProducts }))
+);
+const AdminCategories = React.lazy(() =>
+  import('./views/AdminCategories').then((m) => ({ default: m.AdminCategories }))
+);
+const AdminCoupons = React.lazy(() =>
+  import('./views/AdminCoupons').then((m) => ({ default: m.AdminCoupons }))
+);
+const AdminOrders = React.lazy(() =>
+  import('./views/AdminOrders').then((m) => ({ default: m.AdminOrders }))
+);
+const AdminSettings = React.lazy(() =>
+  import('./views/AdminSettings').then((m) => ({ default: m.AdminSettings }))
+);
+const AdminPlan = React.lazy(() =>
+  import('./views/AdminPlan').then((m) => ({ default: m.AdminPlan }))
+);
+const AdminGallery = React.lazy(() =>
+  import('./views/AdminGallery').then((m) => ({ default: m.AdminGallery }))
+);
+const VisualEditor = React.lazy(() =>
+  import('./views/VisualEditor').then((m) => ({ default: m.VisualEditor }))
+);
+const AdminTeam = React.lazy(() =>
+  import('./views/AdminTeam').then((m) => ({ default: m.AdminTeam }))
+);
+const AdminBranding = React.lazy(() =>
+  import('./views/AdminBranding').then((m) => ({ default: m.AdminBranding }))
+);
+const AdminLoyalty = React.lazy(() =>
+  import('./views/AdminLoyalty').then((m) => ({ default: m.AdminLoyalty }))
+);
+const AdminFinance = React.lazy(() =>
+  import('./views/AdminFinance').then((m) => ({ default: m.AdminFinance }))
+);
+const AdminReviews = React.lazy(() =>
+  import('./views/AdminReviews').then((m) => ({ default: m.AdminReviews }))
+);
+const AdminTracking = React.lazy(() =>
+  import('./views/AdminTracking').then((m) => ({ default: m.AdminTracking }))
+);
+const AdminQRCodes = React.lazy(() =>
+  import('./views/AdminQRCodes').then((m) => ({ default: m.AdminQRCodes }))
+);
+const DynamicQrRedirect = React.lazy(() =>
+  import('./views/DynamicQrRedirect').then((m) => ({ default: m.DynamicQrRedirect }))
+);
+const OrderTracking = React.lazy(() =>
+  import('./views/OrderTracking').then((m) => ({ default: m.OrderTracking }))
+);
+const LandingPage = React.lazy(() =>
+  import('./views/LandingPage').then((m) => ({ default: m.LandingPage }))
+);
+const SuperAdminDashboard = React.lazy(() =>
+  import('./views/super-admin/SuperAdminDashboard').then((m) => ({ default: m.SuperAdminDashboard }))
+);
+const SuperAdminStores = React.lazy(() =>
+  import('./views/super-admin/SuperAdminStores').then((m) => ({ default: m.SuperAdminStores }))
+);
+const SuperAdminStoreDetail = React.lazy(() =>
+  import('./views/super-admin/SuperAdminStoreDetail').then((m) => ({
+    default: m.SuperAdminStoreDetail,
+  }))
+);
+const SuperAdminUsers = React.lazy(() =>
+  import('./views/super-admin/SuperAdminUsers').then((m) => ({ default: m.SuperAdminUsers }))
+);
+const SuperAdminPlans = React.lazy(() =>
+  import('./views/super-admin/SuperAdminPlans').then((m) => ({ default: m.SuperAdminPlans }))
+);
+const SuperAdminSettings = React.lazy(() =>
+  import('./views/super-admin/SuperAdminSettings').then((m) => ({ default: m.SuperAdminSettings }))
+);
+const SuperAdminAuditLogs = React.lazy(() =>
+  import('./views/super-admin/SuperAdminAuditLogs').then((m) => ({ default: m.SuperAdminAuditLogs }))
+);
+
+const RouteLoadingFallback: React.FC = () => (
+  <div className="min-h-[50vh] flex items-center justify-center p-6">
+    <div className="text-center space-y-2.5">
+      <div className="w-8 h-8 border-2 border-blue-700 border-t-transparent rounded-full animate-spin mx-auto" />
+      <p className="text-xs font-medium text-gray-500">Carregando módulo...</p>
+    </div>
+  </div>
+);
 
 const NoStoreOnboarding: React.FC = () => {
   const { accessToken, accessContext, refreshAccessContext, selectActiveStore, signOut } = useAuth();
@@ -408,6 +481,7 @@ const ROUTE_LABELS: Record<string, string> = {
   '/admin/finance': 'Financeiro',
   '/admin/reviews': 'Avaliações',
   '/admin/tracking': 'Rastreio',
+  '/admin/qrcodes': 'QR Codes',
   '/admin/team': 'Equipe',
 };
 
@@ -508,6 +582,8 @@ const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
                 ))}
               </select>
             )}
+
+            <InstallAppButton variant="compact" />
 
             <button
               type="button"
@@ -616,9 +692,13 @@ const App: React.FC = () => {
       <AuthProvider>
         <StoreProvider>
           <ThemeProvider>
-            <Router>
-            <Routes>
+            <PWAProvider>
+              <Router>
+              <OfflineIndicator />
+              <Suspense fallback={<RouteLoadingFallback />}>
+              <Routes>
               <Route path="/" element={<RootEntry />} />
+              <Route path="/q/:shortCode" element={<DynamicQrRedirect />} />
               <Route path="/loja/:slug" element={<TenantStorefront mode="slug" />} />
               <Route path="/loja/:slug/pedido/:id" element={<OrderTracking />} />
               <Route path="/cadastrar-loja" element={<StoreSignup />} />
@@ -759,6 +839,16 @@ const App: React.FC = () => {
                 }
               />
               <Route
+                path="/admin/qrcodes"
+                element={
+                  <ProtectedRoute requiredPermission="store:read">
+                    <AdminLayout>
+                      <AdminQRCodes />
+                    </AdminLayout>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
                 path="/admin/team"
                 element={
                   <ProtectedRoute requiredPermission="team:read">
@@ -861,8 +951,12 @@ const App: React.FC = () => {
               <Route path="/pedido/:id" element={<OrderTracking />} />
               <Route path="*" element={<Navigate to="/" />} />
             </Routes>
-            <AdminToastBridge />
-            </Router>
+              </Suspense>
+              <AdminToastBridge />
+              <UpdateAvailable />
+              <InstallAppModal />
+              </Router>
+            </PWAProvider>
           </ThemeProvider>
         </StoreProvider>
       </AuthProvider>

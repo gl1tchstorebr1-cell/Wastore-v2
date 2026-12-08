@@ -18,6 +18,7 @@ import {
 import { useAuth } from '../../src/contexts/AuthContext';
 import { useTheme } from '../../src/contexts/ThemeContext';
 import { ThemeToggle } from '../../src/components/ui/theme-toggle';
+import { InstallAppButton } from '../pwa';
 
 interface SuperAdminNavItem {
   label: string;
@@ -280,6 +281,8 @@ export const SuperAdminLayout: React.FC<{ children: React.ReactNode }> = ({ chil
             <span className="hidden lg:inline-flex items-center text-xs text-gray-500 dark:text-gray-400 truncate max-w-[220px]">
               {accessContext?.user.email}
             </span>
+
+            <InstallAppButton variant="compact" />
 
             <div className="inline-flex items-center gap-2 rounded-xl sm:rounded-full border border-gray-200 bg-white px-2 sm:px-3 py-1.5 shadow-sm dark:border-gray-700 dark:bg-gray-900 shrink-0">
               <span className="hidden sm:inline text-[11px] font-semibold text-gray-500 dark:text-gray-400">

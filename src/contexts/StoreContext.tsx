@@ -11,6 +11,7 @@ import type {
 import { ApiClientError } from '../services/api/errors';
 import { frontendStoreResolverService } from '../services/tenant/storeResolverService';
 import { useAuth } from './AuthContext';
+import { clearTenantServiceWorkerCache } from '../lib/pwa/serviceWorkerBridge';
 
 export type StoreContextStatus =
   | 'idle'
@@ -161,6 +162,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const selectStore = useCallback(
     (storeId: string) => {
+      void clearTenantServiceWorkerCache();
       selectActiveStore(storeId);
     },
     [selectActiveStore]

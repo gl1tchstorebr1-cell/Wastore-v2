@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
+import { InstallAppButton } from '../pwa';
 
 interface PublicSiteLayoutProps {
   children: React.ReactNode;
@@ -122,6 +123,9 @@ export const PublicSiteLayout: React.FC<PublicSiteLayoutProps> = ({ children }) 
             >
               Criar loja grátis
             </Link>
+            <div className="pt-1">
+              <InstallAppButton variant="secondary" className="w-full" />
+            </div>
           </div>
         )}
       </header>
@@ -147,6 +151,9 @@ export const PublicSiteLayout: React.FC<PublicSiteLayoutProps> = ({ children }) 
             <p className="text-xs text-slate-500">
               Conformidade LGPD (Lei nº 13.709/2018) · Infraestrutura Multi-Tenant isolada
             </p>
+            <div className="pt-1">
+              <InstallAppButton variant="secondary" />
+            </div>
           </div>
 
           <div className="md:col-span-2 space-y-3">

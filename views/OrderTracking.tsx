@@ -32,6 +32,7 @@ import {
   applyDocumentScrollbarColor,
   applyStoreVisualIdentityToDocument,
 } from '../src/lib/applyStoreBranding';
+import { InstallAppButton, PushNotificationPermission } from '../components/pwa';
 
 interface StepDefinition {
   key: OrderStatus;
@@ -348,7 +349,8 @@ export const OrderTracking: React.FC = () => {
             </button>
           </nav>
 
-          <div className="shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
+            <InstallAppButton variant="compact" label="Instalar" />
             <a
               href={whatsappSupportUrl}
               target="_blank"
@@ -810,6 +812,18 @@ export const OrderTracking: React.FC = () => {
                 </span>
               </div>
             </div>
+
+            {/* Notificações Push do pedido */}
+            {effectiveSlug && !isCancelled && !isDone && (
+              <div className="pt-3 border-t border-slate-100">
+                <PushNotificationPermission
+                  mode="customer"
+                  storeSlug={effectiveSlug}
+                  orderId={order.id}
+                  compact
+                />
+              </div>
+            )}
 
             {/* Ações */}
             <div className="pt-2 space-y-2.5">

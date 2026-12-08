@@ -23,6 +23,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Menu,
+  QrCode,
 } from 'lucide-react';
 import type { AppPermission } from '@shared';
 import { sanitizeStoreLogoUrl, useAppContext } from '../../store';
@@ -68,6 +69,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: 'Editor Visual', path: '/admin/editor', icon: Palette, permission: 'settings:write' },
       { label: 'Identidade Visual', path: '/admin/branding', icon: Sparkles, permission: 'settings:write' },
+      { label: 'QR Codes', path: '/admin/qrcodes', icon: QrCode, permission: 'store:read' },
     ],
   },
   {

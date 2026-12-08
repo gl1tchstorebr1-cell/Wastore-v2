@@ -11,6 +11,8 @@ import { webEnv } from '../config/env';
 import { frontendAuthService } from '../services/auth/authService';
 import { frontendAuthorizationService } from '../services/auth/authorizationService';
 import { useAppContext } from '../../store';
+import { clearPrivateServiceWorkerCaches } from '../lib/pwa/serviceWorkerBridge';
+import { clearAllOfflineOperations } from '../lib/pwa/offlineQueue';
 
 const ACTIVE_STORE_STORAGE_KEY = 'zapstore_active_store_id';
 
@@ -187,6 +189,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setAccessError(null);
         setIsLoadingAccess(false);
         saveStoreId(null);
+        void clearPrivateServiceWorkerCaches();
+        void clearAllOfflineOperations();
         return;
       }
 
@@ -247,6 +251,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setAccessError(null);
     setIsLoadingAccess(false);
     saveStoreId(null);
+    await Promise.all([
+      clearPrivateServiceWorkerCaches(),
+      clearAllOfflineOperations(),
+    ]);
   }, [isLegacyLoggedIn, legacyLogoutFn, session]);
 
   const requestPasswordReset = useCallback(async (email: string) => {
