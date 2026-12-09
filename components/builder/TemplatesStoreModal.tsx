@@ -35,6 +35,7 @@ interface TemplatesStoreModalProps {
 
 const TEMPLATE_FILTER_TABS = [
   'Todos',
+  'Sushi & Japonesa',
   'Tênis & Sneakers',
   'Suplementos',
   'Roupas & Moda',
@@ -77,6 +78,83 @@ const TemplateStructuralPreview: React.FC<{ template: BuilderTemplateDefinition 
 
   const previewProducts = demoCatalog.products.slice(0, cols);
   const heroArt = template.previewImageUrl || demoCatalog.products[0]?.imageUrl || '';
+
+  if (template.id === 'kim-sushi-izakaya') {
+    const sushiProducts = demoCatalog.products.slice(0, 5);
+    return (
+      <div
+        style={{ backgroundColor: '#0A0A0A', fontFamily: "'Jost', sans-serif" }}
+        className="w-full aspect-[16/10] rounded-xl overflow-hidden border border-white/15 flex flex-col select-none shadow-xs"
+      >
+        {/* Header Izakaya */}
+        <div className="h-6 px-3 border-b border-white/10 flex items-center justify-between shrink-0 bg-[#0A0A0A]">
+          <span className="text-[7.5px] font-light uppercase tracking-[0.22em] text-[#F2F2F2] truncate">
+            {demoCatalog.demoStoreName}
+          </span>
+          <div className="flex items-center gap-2">
+            <span className="w-4 h-0.5 rounded-full bg-white/60" />
+            <span className="w-4 h-0.5 rounded-full bg-white/30" />
+            <span className="w-9 h-3 rounded-full border border-white/60 bg-black/30" />
+          </div>
+        </div>
+
+        {/* Hero escuro com platter de sushi à direita */}
+        <div className="h-[78px] relative overflow-hidden px-3.5 flex flex-col justify-center shrink-0 bg-[#0A0A0A]">
+          {heroArt && (
+            <img
+              src={heroArt}
+              alt={demoCatalog.nicheLabel}
+              className="absolute inset-0 w-full h-full object-cover object-right opacity-90"
+            />
+          )}
+          <div className="absolute inset-0 bg-gradient-to-r from-[#0A0A0A] via-[#0A0A0A]/80 to-transparent" />
+          <div className="relative z-10 max-w-[58%] space-y-1">
+            <span className="block text-[9px] font-light uppercase tracking-[0.22em] text-[#F2F2F2]">
+              {demoCatalog.demoStoreName}
+            </span>
+            <span className="block text-[6px] uppercase tracking-[0.18em] text-[#9B9B9B]">
+              SABOR AUTÊNTICO JAPONÊS
+            </span>
+            <span className="inline-block w-12 h-3 rounded-full border border-white/65 bg-black/40 mt-0.5" />
+          </div>
+        </div>
+
+        {/* Grade 5 colunas #121212 */}
+        <div className="p-2 flex-1 flex flex-col gap-1.5 bg-[#0A0A0A]">
+          <div className="flex items-center justify-center gap-1">
+            <span className="h-2.5 px-2 rounded-full bg-[#F2F2F2] text-[#0A0A0A] text-[5.5px] font-medium flex items-center">
+              Sushis
+            </span>
+            <span className="h-2.5 px-1.5 rounded-full border border-white/25 text-white/60 text-[5.5px] flex items-center">
+              Sashimis
+            </span>
+            <span className="h-2.5 px-1.5 rounded-full border border-white/25 text-white/60 text-[5.5px] flex items-center">
+              Combinados
+            </span>
+          </div>
+          <div className="grid grid-cols-5 gap-1 flex-1">
+            {sushiProducts.map((prod) => (
+              <div
+                key={prod.id}
+                className="rounded-md border border-white/15 bg-[#121212] p-0.5 flex flex-col gap-0.5 overflow-hidden"
+              >
+                <div className="flex-1 rounded-[3px] bg-[#0e0e0e] overflow-hidden min-h-[24px]">
+                  <img
+                    src={prod.imageUrl}
+                    alt={prod.name}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                <span className="text-[5px] font-medium text-[#F2F2F2] truncate px-0.5">
+                  {prod.name}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (isShopify) {
     return (

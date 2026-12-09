@@ -8,6 +8,7 @@ import {
   calculateProductRating,
   generateOrderCode,
 } from './packages/business-rules';
+import { sanitizeDeliveryLocation } from './packages/validation';
 
 interface AppContextType {
   settings: StoreSettings;
@@ -420,8 +421,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const createOrder = async (order: Partial<Order>) => {
     const earned = calculateEarnedPoints(order.finalValue || 0, settings);
+    const validDeliveryLocation =
+      order.method === 'delivery' ? sanitizeDeliveryLocation(order.deliveryLocation) : undefined;
     const newOrder = {
       ...order,
+      deliveryLocation: validDeliveryLocation,
       store_id: order.store_id || settings.id,
       id: order.id || generateOrderCode(),
       createdAt: new Date().toISOString(),

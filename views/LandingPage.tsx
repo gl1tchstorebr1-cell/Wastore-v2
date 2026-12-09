@@ -29,6 +29,7 @@ import type { StoreSettings } from '../types';
 const COMMERCIAL_WHATSAPP = '5581920011857';
 
 const HERO_NICHE_IDS = [
+  { id: 'kim-sushi-izakaya', label: 'Sushi & Japonesa' },
   { id: 'sneaker-drop-pro', label: 'Tênis' },
   { id: 'shopify-commerce-pro', label: 'Suplementos' },
   { id: 'fashion-lookbook-d2c', label: 'Roupas' },
@@ -39,6 +40,7 @@ const HERO_NICHE_IDS = [
 
 const GALLERY_FILTER_TABS = [
   'Todos',
+  'Sushi & Japonesa',
   'Tênis & Sneakers',
   'Suplementos',
   'Roupas & Moda',
@@ -88,7 +90,7 @@ const PRICING_PLANS: PricingPlanCard[] = [
     ctaLabel: 'Testar Starter por 14 dias',
     features: [
       'Tudo do plano Gratuito',
-      'Editor Visual completo com os 13 templates',
+      'Editor Visual completo com os 14 templates',
       'Importação de catálogo de exemplo por nicho',
       'Cupons de desconto, fidelidade e avaliações',
       'Gestão de pedidos em Kanban + Dashboard executivo',
@@ -136,7 +138,7 @@ const LANDING_FAQS = [
   },
   {
     q: 'Preciso saber programar ou contratar designer para montar a loja?',
-    a: 'Não. Você escolhe um dos 13 templates prontos (Tênis, Suplementos, Roupas, Autopeças, Pet Shop, Pizzaria, Eletrônicos e outros), troca cores, textos e seções no Editor Visual arrasta-e-solta e publica em segundos.',
+    a: 'Não. Você escolhe um dos 14 templates prontos (Sushi & Japonesa, Tênis, Suplementos, Roupas, Autopeças, Pet Shop, Pizzaria, Eletrônicos e outros), troca cores, textos e seções no Editor Visual arrasta-e-solta e publica em segundos.',
   },
   {
     q: 'Como funciona o pedido no WhatsApp e a página de status?',
@@ -270,9 +272,9 @@ export const LandingPage: React.FC = () => {
               </h1>
 
               <p className="text-base text-slate-600 leading-relaxed max-w-xl">
-                Escolha entre 13 modelos prontos para tênis, suplementos, roupas, autopeças, pet
-                shop ou pizzaria. Personalize sem código, receba pedidos completos com CEP validado
-                e envie status ao vivo para cada cliente.
+                Escolha entre 14 modelos prontos para sushi, tênis, suplementos, roupas, autopeças,
+                pet shop ou pizzaria. Personalize sem código, receba pedidos completos com CEP
+                validado e envie status ao vivo para cada cliente.
               </p>
 
               <div className="flex flex-wrap items-center gap-4 pt-1">
@@ -396,7 +398,7 @@ export const LandingPage: React.FC = () => {
           <div className="mt-10 pt-8 border-t border-slate-200 grid grid-cols-2 lg:grid-cols-4 gap-6">
             <div>
               <p className="text-2xl sm:text-3xl font-extrabold text-slate-950 tabular-nums">
-                13 modelos
+                14 modelos
               </p>
               <p className="text-xs text-slate-600 mt-1">
                 Templates multi-nicho prontos com catálogo de exemplo

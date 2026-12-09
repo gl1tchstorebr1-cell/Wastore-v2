@@ -7,14 +7,17 @@ import {
   ChevronRight,
   Clock,
   Copy,
+  CreditCard,
   Heart,
   Image as ImageIcon,
   Instagram,
   Mail,
   MapPin,
+  Menu,
   MessageCircle,
   Phone,
   Play,
+  Plus,
   QrCode,
   RefreshCw,
   Search,
@@ -28,6 +31,7 @@ import {
   Tag,
   Ticket,
   Truck,
+  X,
 } from 'lucide-react';
 import type {
   BuilderDesignTokens,
@@ -161,6 +165,53 @@ function resolveInstagramHref(url?: string): string | undefined {
   return `https://instagram.com/${cleaned.replace(/^@/, '')}`;
 }
 
+const SEIGAIHA_WAVE_BG = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='20' viewBox='0 0 40 20'%3E%3Cg fill='none' stroke='%23fff' stroke-opacity='.07'%3E%3Cg id='a'%3E%3Ccircle cx='0' cy='20' r='19'/%3E%3Ccircle cx='0' cy='20' r='14'/%3E%3Ccircle cx='0' cy='20' r='9'/%3E%3Ccircle cx='0' cy='20' r='4'/%3E%3C/g%3E%3Cuse href='%23a' x='40'/%3E%3Cuse href='%23a' x='20' y='-10'/%3E%3C/g%3E%3C/svg%3E")`;
+
+const IzakayaWaveCrest: React.FC<{ className?: string }> = ({ className = 'w-20 h-auto' }) => (
+  <svg
+    viewBox="0 0 120 42"
+    fill="none"
+    stroke="#d9d9d9"
+    strokeWidth="0.9"
+    aria-hidden="true"
+    className={className}
+  >
+    <g>
+      <path d="M40 22 A20 20 0 0 1 80 22" />
+      <path d="M45 22 A15 15 0 0 1 75 22" />
+      <path d="M50 22 A10 10 0 0 1 70 22" />
+      <path d="M55 22 A5 5 0 0 1 65 22" />
+    </g>
+    <g transform="translate(-20,10)">
+      <path d="M40 22 A20 20 0 0 1 80 22" />
+      <path d="M45 22 A15 15 0 0 1 75 22" />
+      <path d="M50 22 A10 10 0 0 1 70 22" />
+      <path d="M55 22 A5 5 0 0 1 65 22" />
+    </g>
+    <g transform="translate(20,10)">
+      <path d="M40 22 A20 20 0 0 1 80 22" />
+      <path d="M45 22 A15 15 0 0 1 75 22" />
+      <path d="M50 22 A10 10 0 0 1 70 22" />
+      <path d="M55 22 A5 5 0 0 1 65 22" />
+    </g>
+    <g transform="translate(-38,20)">
+      <path d="M40 22 A20 20 0 0 1 80 22" />
+      <path d="M45 22 A15 15 0 0 1 75 22" />
+      <path d="M50 22 A10 10 0 0 1 70 22" />
+    </g>
+    <g transform="translate(0,20)">
+      <path d="M40 22 A20 20 0 0 1 80 22" />
+      <path d="M45 22 A15 15 0 0 1 75 22" />
+      <path d="M50 22 A10 10 0 0 1 70 22" />
+    </g>
+    <g transform="translate(38,20)">
+      <path d="M40 22 A20 20 0 0 1 80 22" />
+      <path d="M45 22 A15 15 0 0 1 75 22" />
+      <path d="M50 22 A10 10 0 0 1 70 22" />
+    </g>
+  </svg>
+);
+
 export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ element, ctx }) => {
   const { tokens, store, products, categories, coupons, reviews, device, mode } = ctx;
   const { colors, typography, buttons, layout } = tokens;
@@ -169,6 +220,7 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
   const [editingField, setEditingField] = useState<string | null>(null);
   const [cardSwatches, setCardSwatches] = useState<Record<string, SwatchOptionRef>>({});
+  const [izakayaMobileMenuOpen, setIzakayaMobileMenuOpen] = useState(false);
 
   // Estados dos filtros laterais estilo Shopify (para product_grid com showFacetedFilters)
   const [sortBy, setSortBy] = useState<'relevance' | 'price_asc' | 'price_desc' | 'discount'>(
@@ -442,9 +494,114 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
     const isWishlisted = ctx.wishlistIds?.has(product.id) ?? false;
 
     const isShopify = cardStyle === 'shopify';
+    const isIzakaya = cardStyle === 'izakaya';
     const isMinimal = cardStyle === 'minimal';
     const isEditorial = cardStyle === 'editorial';
     const isTech = cardStyle === 'tech';
+
+    if (isIzakaya) {
+      return (
+        <div
+          key={product.id}
+          onClick={() => {
+            if (mode !== 'editor') ctx.onSelectProduct(product, getChosenCardModifier(product));
+          }}
+          style={{
+            backgroundColor: colors.surface || '#121212',
+            borderColor: 'rgba(255,255,255,0.14)',
+            borderRadius: `${layout.cardRadius || 14}px`,
+            fontFamily: `'${typography.bodyFont}', sans-serif`,
+          }}
+          className={`group flex flex-col overflow-hidden border transition-all duration-300 ${
+            mode !== 'editor'
+              ? 'cursor-pointer hover:-translate-y-0.5 hover:border-white/40'
+              : ''
+          }`}
+        >
+          {/* Imagem em estúdio escuro com brilho sutil terracota */}
+          <div
+            style={{
+              background:
+                'radial-gradient(circle at 50% 55%, rgba(184,70,26,0.22), #0e0e0e 72%)',
+            }}
+            className="relative aspect-[1/0.86] overflow-hidden"
+          >
+            {product.imageUrl ? (
+              <img
+                src={product.imageUrl}
+                alt={product.name}
+                loading="lazy"
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
+              />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center text-white/25">
+                <ImageIcon className="w-8 h-8" />
+              </div>
+            )}
+            {discountPct > 0 && (
+              <span
+                style={{ backgroundColor: colors.primary }}
+                className="absolute top-2.5 left-2.5 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-white rounded-full"
+              >
+                -{discountPct}%
+              </span>
+            )}
+          </div>
+
+          <div className="flex-1 flex flex-col p-3.5 sm:p-4">
+            <h4
+              style={{
+                fontFamily: `'${typography.headingFont}', sans-serif`,
+                color: colors.textPrimary || '#F2F2F2',
+              }}
+              className="text-[15px] font-medium leading-snug line-clamp-1"
+            >
+              {product.name}
+            </h4>
+            <p
+              style={{ color: colors.textSecondary || '#9B9B9B' }}
+              className="text-[12.5px] font-light leading-snug line-clamp-1 mt-0.5"
+            >
+              {product.description || product.category}
+            </p>
+
+            <div className="mt-auto pt-3 flex items-center justify-between gap-2">
+              <div className="flex items-baseline gap-1.5 tabular-nums">
+                <span
+                  style={{ color: colors.textPrimary || '#F2F2F2' }}
+                  className="text-[16px] font-medium tracking-wide"
+                >
+                  {formatPrice(finalPrice)}
+                </span>
+                {product.promotionPrice && product.promotionPrice < product.price && (
+                  <span
+                    style={{ color: colors.textSecondary || '#9B9B9B' }}
+                    className="text-[11px] line-through opacity-70"
+                  >
+                    {formatPrice(product.price)}
+                  </span>
+                )}
+              </div>
+
+              {mode !== 'editor' && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    ctx.onQuickAddProduct(product, getChosenCardModifier(product));
+                  }}
+                  aria-label={`Adicionar ${product.name} à sacola`}
+                  className="w-8 h-8 rounded-full border border-white/25 bg-black/30 text-[#F2F2F2] hover:bg-white hover:text-black hover:border-white flex items-center justify-center shrink-0 transition-colors"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      );
+    }
 
     if (isShopify) {
       return (
@@ -463,7 +620,10 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
           }`}
         >
           {/* Imagem + Badges */}
-          <div className="relative aspect-square overflow-hidden bg-[#FAFAFA]">
+          <div
+            style={{ backgroundColor: colors.background }}
+            className="relative aspect-square overflow-hidden"
+          >
             {product.imageUrl ? (
               <img
                 src={product.imageUrl}
@@ -471,19 +631,25 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
               />
             ) : (
-              <div className="w-full h-full flex items-center justify-center text-slate-300">
+              <div
+                style={{ color: colors.textSecondary }}
+                className="w-full h-full flex items-center justify-center opacity-40"
+              >
                 <ImageIcon className="w-8 h-8" />
               </div>
             )}
 
-            {/* % OFF ou Oferta (top-left escuro estilo Shopify) */}
+            {/* % OFF ou Oferta */}
             {(discountPct > 0 || product.onOffer) && (
-              <span className="absolute top-2.5 left-2.5 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded bg-[#111827] text-white tabular-nums">
+              <span
+                style={{ backgroundColor: colors.primary, color: buttons.textColor }}
+                className="absolute top-2.5 left-2.5 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded tabular-nums"
+              >
                 {discountPct > 0 ? `${discountPct}% OFF` : 'OFERTA'}
               </span>
             )}
 
-            {/* Botão Favoritar (top-right circular branco) */}
+            {/* Botão Favoritar */}
             <button
               type="button"
               onClick={(e) => {
@@ -491,7 +657,12 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
                 if (mode !== 'editor') ctx.onToggleWishlist?.(product.id);
               }}
               aria-label="Favoritar produto"
-              className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-white/95 border border-slate-200/80 shadow-sm flex items-center justify-center text-slate-600 hover:text-rose-500 transition-colors"
+              style={{
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+                color: colors.textSecondary,
+              }}
+              className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full border shadow-sm flex items-center justify-center hover:text-rose-500 transition-colors"
             >
               <Heart
                 className={`w-3.5 h-3.5 ${isWishlisted ? 'fill-rose-500 text-rose-500' : ''}`}
@@ -501,8 +672,8 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
             {/* Selo opcional (ex: Últimas unidades) */}
             {product.badgeText && (
               <span
-                style={{ backgroundColor: colors.primary }}
-                className="absolute bottom-2.5 right-2.5 px-2.5 py-0.5 text-[10px] font-semibold text-white rounded-md shadow-sm"
+                style={{ backgroundColor: colors.primary, color: buttons.textColor }}
+                className="absolute bottom-2.5 right-2.5 px-2.5 py-0.5 text-[10px] font-semibold rounded-md shadow-sm"
               >
                 {product.badgeText}
               </span>
@@ -511,7 +682,10 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
 
           {/* Info + Swatches + Ações */}
           <div className="flex-1 flex flex-col p-3.5 sm:p-4">
-            <span className="text-[10px] font-bold uppercase tracking-[0.08em] text-slate-400 truncate mb-1">
+            <span
+              style={{ color: colors.textSecondary }}
+              className="text-[10px] font-bold uppercase tracking-[0.08em] truncate mb-1 opacity-80"
+            >
               {product.brand || product.category}
             </span>
             <h4
@@ -527,7 +701,10 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
             {/* Preço empilhado estilo Shopify */}
             <div className="mt-2.5 tabular-nums">
               {product.promotionPrice && product.promotionPrice < product.price ? (
-                <p className="text-[11px] text-slate-400 line-through leading-none mb-0.5">
+                <p
+                  style={{ color: colors.textSecondary }}
+                  className="text-[11px] line-through leading-none mb-0.5 opacity-75"
+                >
                   {formatPrice(product.price)}
                 </p>
               ) : (
@@ -556,17 +733,21 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
                         setCardSwatches((prev) => ({ ...prev, [product.id]: sw }));
                       }}
                       className={`w-4 h-4 rounded-full border transition-all ${
-                        isPicked
-                          ? 'ring-2 ring-offset-1 ring-slate-800 scale-110 border-white'
-                          : 'border-slate-300 hover:scale-110'
+                        isPicked ? 'ring-2 ring-offset-1 scale-110' : 'hover:scale-110'
                       }`}
-                      style={{ backgroundColor: sw.colorHex }}
+                      style={{
+                        backgroundColor: sw.colorHex,
+                        borderColor: isPicked ? colors.primary : colors.border,
+                      }}
                       aria-label={`Selecionar ${sw.optionName}`}
                     />
                   );
                 })}
                 {swatches.length > 6 && (
-                  <span className="text-[10px] font-semibold text-slate-400">
+                  <span
+                    style={{ color: colors.textSecondary }}
+                    className="text-[10px] font-semibold"
+                  >
                     +{swatches.length - 6}
                   </span>
                 )}
@@ -823,6 +1004,168 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
       const showCart = element.props.showCart !== false;
       const showNav = element.props.showNavigation !== false;
       const isShopifyHeader = layout.headerVariant === 'shopify';
+      const isIzakayaHeader = layout.headerVariant === 'izakaya';
+
+      if (isIzakayaHeader) {
+        const brandSubtitle = String(element.props.brandSubtitle || '寿司 · 日本料理');
+        const ctaLabel = String(element.props.ctaText || 'Faça seu pedido');
+        const navItems = [
+          { label: 'Início', pageId: 'inicio' },
+          { label: 'Cardápio', pageId: 'produtos' },
+          { label: 'Sobre', pageId: 'sobre' },
+          { label: 'Contato', pageId: 'contato' },
+        ];
+
+        return (
+          <header
+            style={{
+              backgroundColor: 'rgba(10, 10, 10, 0.94)',
+              color: colors.textPrimary || '#F2F2F2',
+              borderBottom: '1px solid rgba(255,255,255,0.12)',
+              fontFamily: `'${typography.bodyFont}', sans-serif`,
+            }}
+            className="w-full sticky top-0 z-30 backdrop-blur-md"
+          >
+            <div
+              style={{ maxWidth: `${layout.maxWidth}px`, minHeight: `${Math.max(70, layout.headerHeight)}px` }}
+              className="mx-auto px-4 sm:px-6 flex items-center justify-between gap-4"
+            >
+              {/* Brand lockup com brasão Seigaiha ou logo real da loja */}
+              <button
+                type="button"
+                onClick={() => {
+                  if (mode !== 'editor') {
+                    ctx.onSelectCategory('Tudo');
+                    ctx.onNavigatePage('inicio');
+                  }
+                }}
+                className="inline-flex flex-col items-center leading-none text-center shrink-0 group"
+              >
+                {store.logoUrl ? (
+                  <img
+                    src={store.logoUrl}
+                    alt={store.name}
+                    className="h-9 w-auto max-w-[120px] object-contain mb-1"
+                  />
+                ) : (
+                  <IzakayaWaveCrest className="w-[74px] sm:w-[86px] h-auto opacity-95 group-hover:opacity-100 transition-opacity" />
+                )}
+                <span
+                  style={{
+                    fontFamily: `'${typography.headingFont}', sans-serif`,
+                    color: colors.textPrimary || '#F2F2F2',
+                  }}
+                  className="text-[14px] sm:text-[16px] font-light uppercase tracking-[0.24em] mt-1"
+                >
+                  {store.name}
+                </span>
+                {brandSubtitle && (
+                  <span
+                    style={{ color: colors.textSecondary || '#9B9B9B' }}
+                    className="text-[8.5px] tracking-[0.3em] mt-1 opacity-80"
+                  >
+                    {brandSubtitle}
+                  </span>
+                )}
+              </button>
+
+              {/* Navegação central limpa */}
+              {showNav && device !== 'mobile' && (
+                <nav className="flex items-center gap-7 lg:gap-10">
+                  {navItems.map((item) => {
+                    const isActive =
+                      ctx.activePageId === item.pageId ||
+                      (item.pageId === 'inicio' && ctx.activePageId === 'page-home') ||
+                      (item.pageId === 'produtos' && ctx.activePageId === 'page-products') ||
+                      (item.pageId === 'sobre' && ctx.activePageId === 'page-about') ||
+                      (item.pageId === 'contato' && ctx.activePageId === 'page-contact');
+                    return (
+                      <button
+                        key={item.pageId}
+                        type="button"
+                        onClick={() => {
+                          if (mode === 'editor') return;
+                          if (item.pageId === 'produtos' && ctx.activePageId === 'page-home') {
+                            const menuEl = document.getElementById('produtos');
+                            if (menuEl) {
+                              menuEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                              return;
+                            }
+                          }
+                          ctx.onNavigatePage(item.pageId);
+                        }}
+                        className={`relative py-1 text-[14px] font-light transition-colors ${
+                          isActive ? 'text-white' : 'text-white/75 hover:text-white'
+                        }`}
+                      >
+                        {item.label}
+                        {isActive && (
+                          <span className="absolute left-0 right-0 -bottom-0.5 h-[1.5px] bg-white" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </nav>
+              )}
+
+              {/* Ações à direita: Pill CTA + Sacola Shopify + Menu Mobile */}
+              <div className="flex items-center gap-2.5 shrink-0">
+                {showCart && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (mode === 'editor') return;
+                      if (ctx.cartCount > 0) {
+                        ctx.onOpenCart();
+                      } else {
+                        const menuEl = document.getElementById('produtos');
+                        if (menuEl) menuEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        else ctx.onOpenCart();
+                      }
+                    }}
+                    className="inline-flex items-center gap-2 px-4 sm:px-5 h-10 rounded-full border border-white/65 bg-black/25 text-[#F2F2F2] text-xs sm:text-[13.5px] font-normal hover:bg-white hover:text-black transition-colors"
+                  >
+                    <ShoppingBag className="w-3.5 h-3.5 shrink-0" />
+                    <span className="whitespace-nowrap">
+                      {ctx.cartCount > 0 ? `Sacola (${ctx.cartCount})` : ctaLabel}
+                    </span>
+                  </button>
+                )}
+
+                {showNav && device === 'mobile' && (
+                  <button
+                    type="button"
+                    onClick={() => setIzakayaMobileMenuOpen((v) => !v)}
+                    aria-label="Abrir menu"
+                    className="w-10 h-10 rounded-full border border-white/30 bg-black/30 text-white flex items-center justify-center"
+                  >
+                    {izakayaMobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Menu mobile suspenso */}
+            {showNav && device === 'mobile' && izakayaMobileMenuOpen && (
+              <div className="border-t border-white/10 bg-[#0A0A0A] px-4 py-3 flex flex-col gap-1">
+                {navItems.map((item) => (
+                  <button
+                    key={item.pageId}
+                    type="button"
+                    onClick={() => {
+                      setIzakayaMobileMenuOpen(false);
+                      if (mode !== 'editor') ctx.onNavigatePage(item.pageId);
+                    }}
+                    className="w-full text-left py-2.5 px-2 text-sm font-light text-white/85 hover:text-white border-b border-white/[0.06] last:border-b-0"
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </header>
+        );
+      }
 
       if (isShopifyHeader) {
         const showUtilityBar = element.props.showUtilityBar !== false;
@@ -843,8 +1186,12 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
             {/* Faixa utilitária de contato (WhatsApp / Telefone / E-mail / Instagram) */}
             {showUtilityBar && device !== 'mobile' && (store.whatsapp || store.contactEmail || store.instagramUrl) && (
               <div
-                style={{ borderBottom: `1px solid ${colors.border}` }}
-                className="w-full px-4 sm:px-6 py-1.5 text-[11px] text-slate-600 bg-white"
+                style={{
+                  borderBottom: `1px solid ${colors.border}`,
+                  backgroundColor: colors.surface,
+                  color: colors.textSecondary,
+                }}
+                className="w-full px-4 sm:px-6 py-1.5 text-[11px]"
               >
                 <div
                   style={{ maxWidth: `${layout.maxWidth}px` }}
@@ -857,21 +1204,21 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
                         target="_blank"
                         rel="noopener noreferrer"
                         onClick={(e) => mode === 'editor' && e.preventDefault()}
-                        className="inline-flex items-center gap-1.5 hover:text-slate-900"
+                        className="inline-flex items-center gap-1.5 hover:opacity-80 transition-opacity"
                       >
-                        <MessageCircle className="w-3.5 h-3.5 text-emerald-700" />
+                        <MessageCircle className="w-3.5 h-3.5" style={{ color: colors.success }} />
                         <span>WhatsApp</span>
                       </a>
                     )}
                     {store.whatsapp && (
                       <span className="inline-flex items-center gap-1.5">
-                        <Phone className="w-3 h-3 text-slate-400" />
+                        <Phone className="w-3 h-3 opacity-70" />
                         <span>{store.whatsapp}</span>
                       </span>
                     )}
                     {store.contactEmail && (
                       <span className="inline-flex items-center gap-1.5">
-                        <Mail className="w-3 h-3 text-slate-400" />
+                        <Mail className="w-3 h-3 opacity-70" />
                         <span>{store.contactEmail}</span>
                       </span>
                     )}
@@ -882,7 +1229,7 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={(e) => mode === 'editor' && e.preventDefault()}
-                      className="inline-flex items-center gap-1.5 hover:text-slate-900 font-medium"
+                      className="inline-flex items-center gap-1.5 hover:opacity-80 font-medium transition-opacity"
                     >
                       <Instagram className="w-3.5 h-3.5" />
                       <span>{instaHandle}</span>
@@ -999,9 +1346,9 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
                         }}
                         placeholder="Buscar..."
                         style={{ color: colors.textPrimary }}
-                        className="bg-transparent text-xs outline-none flex-1 placeholder:text-slate-400"
+                        className="bg-transparent text-xs outline-none flex-1 placeholder:opacity-55"
                       />
-                      <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                      <Search className="w-3.5 h-3.5 opacity-55 shrink-0" style={{ color: colors.textSecondary }} />
                     </div>
                   )}
 
@@ -1009,14 +1356,15 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
                     <button
                       type="button"
                       onClick={() => mode !== 'editor' && ctx.onNavigatePage('produtos')}
-                      className="relative w-9 h-9 rounded-full flex items-center justify-center text-slate-700 hover:bg-slate-100 transition-colors"
+                      style={{ color: colors.textPrimary }}
+                      className="relative w-9 h-9 rounded-full flex items-center justify-center hover:opacity-75 transition-opacity"
                       aria-label="Favoritos"
                     >
                       <Heart className="w-4 h-4" />
                       {wishlistCount > 0 && (
                         <span
-                          style={{ backgroundColor: colors.primary }}
-                          className="absolute top-0.5 right-0.5 min-w-[16px] h-4 px-1 rounded-full text-[9px] font-bold text-white flex items-center justify-center tabular-nums"
+                          style={{ backgroundColor: colors.primary, color: buttons.textColor }}
+                          className="absolute top-0.5 right-0.5 min-w-[16px] h-4 px-1 rounded-full text-[9px] font-bold flex items-center justify-center tabular-nums"
                         >
                           {wishlistCount}
                         </span>
@@ -1028,14 +1376,15 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
                     <button
                       type="button"
                       onClick={() => mode !== 'editor' && ctx.onOpenCart()}
-                      className="relative w-9 h-9 rounded-full flex items-center justify-center text-slate-800 hover:bg-slate-100 transition-colors"
+                      style={{ color: colors.textPrimary }}
+                      className="relative w-9 h-9 rounded-full flex items-center justify-center hover:opacity-75 transition-opacity"
                       aria-label="Abrir sacola"
                     >
                       <ShoppingBag className="w-4 h-4" />
                       {ctx.cartCount > 0 && (
                         <span
-                          style={{ backgroundColor: colors.primary }}
-                          className="absolute top-0.5 right-0.5 min-w-[16px] h-4 px-1 rounded-full text-[9px] font-bold text-white flex items-center justify-center tabular-nums"
+                          style={{ backgroundColor: colors.primary, color: buttons.textColor }}
+                          className="absolute top-0.5 right-0.5 min-w-[16px] h-4 px-1 rounded-full text-[9px] font-bold flex items-center justify-center tabular-nums"
                         >
                           {ctx.cartCount}
                         </span>
@@ -1234,6 +1583,167 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
       const resolvedImage = customImageUrl || fallbackBanner || activeProducts[0]?.imageUrl || '';
       const darkHero = Boolean(element.props.darkHero);
       const heroHeight = element.style.height || 380;
+
+      if (heroLayout === 'izakaya') {
+        const brandSubtitle = String(element.props.brandSubtitle || '寿司 · 日本料理');
+        const perks = Array.isArray(element.props.perks)
+          ? (element.props.perks as string[])
+          : ['Delivery Rápido', 'Qualidade Garantida', 'Sabor Incomparável'];
+
+        return (
+          <div
+            style={{
+              minHeight: device === 'mobile' ? '490px' : `${Math.max(540, heroHeight)}px`,
+              backgroundColor: colors.background || '#0A0A0A',
+              fontFamily: `'${typography.bodyFont}', sans-serif`,
+            }}
+            className="relative w-full overflow-hidden flex items-center border-b border-white/[0.08]"
+          >
+            {/* Padrão japonês Seigaiha sutil à esquerda */}
+            <div
+              aria-hidden="true"
+              style={{
+                backgroundImage: SEIGAIHA_WAVE_BG,
+                backgroundSize: '40px 20px',
+                maskImage: 'linear-gradient(90deg, #000 0%, rgba(0,0,0,0.45) 45%, transparent 78%)',
+                WebkitMaskImage:
+                  'linear-gradient(90deg, #000 0%, rgba(0,0,0,0.45) 45%, transparent 78%)',
+              }}
+              className="absolute inset-0 pointer-events-none"
+            />
+
+            {/* Brilho quente terracota + foto de estúdio à direita */}
+            <div
+              aria-hidden="true"
+              style={{
+                background: `radial-gradient(62% 72% at 76% 52%, ${colors.primary || '#B8461A'}88 0%, rgba(138,50,19,0.22) 48%, transparent 75%)`,
+              }}
+              className="absolute inset-0 pointer-events-none"
+            />
+
+            {resolvedImage && (
+              <img
+                src={resolvedImage}
+                alt={title}
+                className={`absolute inset-0 w-full h-full object-cover ${
+                  device === 'mobile' ? 'object-center opacity-45' : 'object-right opacity-95'
+                }`}
+              />
+            )}
+
+            {/* Scrim cinematográfico escuro à esquerda para leitura impecável */}
+            <div
+              aria-hidden="true"
+              style={{
+                background:
+                  device === 'mobile'
+                    ? 'linear-gradient(180deg, rgba(10,10,10,0.78) 0%, rgba(10,10,10,0.88) 100%)'
+                    : 'linear-gradient(90deg, #0A0A0A 0%, rgba(10,10,10,0.95) 34%, rgba(10,10,10,0.55) 56%, rgba(10,10,10,0.12) 100%)',
+              }}
+              className="absolute inset-0 pointer-events-none"
+            />
+
+            <div
+              style={{ maxWidth: `${layout.maxWidth}px` }}
+              className="relative z-10 w-full mx-auto px-5 sm:px-8 py-12 sm:py-16"
+            >
+              <div
+                className={`flex flex-col items-center text-center ${
+                  device === 'mobile' ? 'max-w-md mx-auto' : 'max-w-[520px]'
+                }`}
+              >
+                {/* Brasão de ondas Seigaiha ou logo real */}
+                {store.logoUrl ? (
+                  <img
+                    src={store.logoUrl}
+                    alt={store.name}
+                    className="h-16 w-auto max-w-[180px] object-contain mb-3"
+                  />
+                ) : (
+                  <IzakayaWaveCrest className="w-32 sm:w-40 h-auto mb-2 opacity-95" />
+                )}
+
+                <h1
+                  style={{
+                    fontFamily: `'${typography.headingFont}', sans-serif`,
+                    color: colors.textPrimary || '#F2F2F2',
+                    fontSize:
+                      device === 'mobile'
+                        ? '32px'
+                        : `${Math.max(40, Math.min(54, typography.headingSize + 6))}px`,
+                    lineHeight: 1.08,
+                  }}
+                  className="font-light uppercase tracking-[0.22em]"
+                >
+                  {renderInlineEditable('title', title, '')}
+                </h1>
+
+                {brandSubtitle && (
+                  <p
+                    style={{ color: colors.textSecondary || '#9B9B9B' }}
+                    className="text-xs sm:text-sm tracking-[0.38em] mt-2.5 opacity-90"
+                  >
+                    {brandSubtitle}
+                  </p>
+                )}
+
+                {(subtitle || eyebrow) && (
+                  <p
+                    style={{ color: 'rgba(242,242,242,0.88)' }}
+                    className="mt-5 text-[12px] sm:text-[13.5px] font-light uppercase tracking-[0.28em] leading-relaxed max-w-[360px]"
+                  >
+                    {renderInlineEditable('subtitle', subtitle || eyebrow, '', undefined, true)}
+                  </p>
+                )}
+
+                {ctaText && (
+                  <div className="mt-7">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (mode === 'editor') return;
+                        const menuEl = document.getElementById('produtos');
+                        if (menuEl) {
+                          menuEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        } else {
+                          ctx.onNavigatePage('produtos');
+                        }
+                      }}
+                      className="inline-flex items-center gap-2.5 px-7 h-11 rounded-full border border-white/65 bg-black/30 text-[#F2F2F2] text-sm font-normal hover:bg-white hover:text-black transition-colors"
+                    >
+                      <MessageCircle className="w-4 h-4 shrink-0" />
+                      <span>{ctaText}</span>
+                    </button>
+                  </div>
+                )}
+
+                {/* 3 diferenciais com divisores sutis */}
+                {perks.length > 0 && (
+                  <div className="mt-10 pt-2 flex flex-wrap items-center justify-center gap-y-3 text-left">
+                    {perks.slice(0, 3).map((perk, idx) => (
+                      <div
+                        key={idx}
+                        className={`flex items-center gap-2.5 px-4 sm:px-5 text-[12px] font-light text-white/85 ${
+                          idx > 0 ? 'sm:border-l sm:border-white/20' : ''
+                        }`}
+                      >
+                        {idx === 0 ? (
+                          <Truck className="w-4 h-4 text-white/80 shrink-0" />
+                        ) : idx === 1 ? (
+                          <ShieldCheck className="w-4 h-4 text-white/80 shrink-0" />
+                        ) : (
+                          <Sparkles className="w-4 h-4 text-white/80 shrink-0" />
+                        )}
+                        <span className="leading-tight max-w-[96px]">{perk}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      }
 
       if (heroLayout === 'shopify_full') {
         return (
@@ -1459,6 +1969,176 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
 
     case 'store_footer': {
       const isShopifyFooter = layout.footerVariant === 'shopify';
+      const isIzakayaFooter = layout.footerVariant === 'izakaya';
+
+      if (isIzakayaFooter) {
+        const brandSubtitle = String(element.props.brandSubtitle || '寿司 · 日本料理');
+        const footerTagline = String(
+          element.props.copyrightNote || 'SUSHI DE QUALIDADE, SEMPRE COM VOCÊ'
+        );
+        const instaHandle = formatInstagramHandle(store.instagramUrl);
+        const instaHref = resolveInstagramHref(store.instagramUrl);
+        const openHours =
+          Array.isArray(store.businessHours) && store.businessHours.length > 0
+            ? store.businessHours.find((h) => !h.closed)
+            : null;
+        const hoursDisplay = openHours
+          ? `Todos os dias das ${openHours.open} às ${openHours.close}`
+          : 'Todos os dias das 18h às 23h';
+
+        return (
+          <footer
+            style={{
+              backgroundColor: colors.background || '#0A0A0A',
+              color: colors.textPrimary || '#F2F2F2',
+              borderTop: '1px solid rgba(255,255,255,0.14)',
+              fontFamily: `'${typography.bodyFont}', sans-serif`,
+            }}
+            className="w-full"
+          >
+            <div
+              style={{ maxWidth: `${layout.maxWidth}px` }}
+              className={`mx-auto px-5 sm:px-8 py-12 grid gap-8 ${
+                device === 'mobile'
+                  ? 'grid-cols-1'
+                  : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1.2fr_1fr_1fr_0.7fr] lg:divide-x lg:divide-white/[0.12]'
+              }`}
+            >
+              {/* Col 1: Brasão e Marca */}
+              <div className="flex flex-col items-start justify-center lg:pr-6">
+                <div className="inline-flex flex-col items-center leading-none">
+                  {store.logoUrl ? (
+                    <img
+                      src={store.logoUrl}
+                      alt={store.name}
+                      className="h-10 w-auto max-w-[140px] object-contain mb-1.5"
+                    />
+                  ) : (
+                    <IzakayaWaveCrest className="w-[88px] h-auto opacity-90" />
+                  )}
+                  <span
+                    style={{ fontFamily: `'${typography.headingFont}', sans-serif` }}
+                    className="text-base font-light uppercase tracking-[0.24em] mt-1.5 text-[#F2F2F2]"
+                  >
+                    {store.name}
+                  </span>
+                  {brandSubtitle && (
+                    <span className="text-[9px] tracking-[0.32em] text-[#9B9B9B] mt-1.5">
+                      {brandSubtitle}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* Col 2: Contato */}
+              <div className="lg:px-7 space-y-3">
+                <h4 className="text-[14px] font-medium text-[#F2F2F2]">Contato</h4>
+                <div className="space-y-2.5 text-[13.5px] font-light text-[#D4D4D4]">
+                  {store.whatsapp && (
+                    <a
+                      href={
+                        mode === 'editor'
+                          ? undefined
+                          : `https://wa.me/${store.whatsapp.replace(/\D/g, '')}`
+                      }
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => mode === 'editor' && e.preventDefault()}
+                      className="flex items-center gap-2.5 hover:text-white transition-colors"
+                    >
+                      <MessageCircle className="w-4 h-4 text-white/75 shrink-0" />
+                      <span>{store.whatsapp}</span>
+                    </a>
+                  )}
+                  {instaHandle && (
+                    <a
+                      href={mode === 'editor' ? undefined : instaHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => mode === 'editor' && e.preventDefault()}
+                      className="flex items-center gap-2.5 hover:text-white transition-colors"
+                    >
+                      <Instagram className="w-4 h-4 text-white/75 shrink-0" />
+                      <span>{instaHandle}</span>
+                    </a>
+                  )}
+                  {!store.whatsapp && !instaHandle && (
+                    <p className="text-[#9B9B9B] text-xs">
+                      Configure seu WhatsApp e Instagram em Configurações.
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {/* Col 3: Horário de Atendimento */}
+              <div className="lg:px-7 space-y-3">
+                <h4 className="text-[14px] font-medium text-[#F2F2F2]">Horário de Atendimento</h4>
+                <div className="flex items-start gap-2.5 text-[13.5px] font-light text-[#D4D4D4]">
+                  <Clock className="w-4 h-4 text-white/75 shrink-0 mt-0.5" />
+                  <span>{hoursDisplay}</span>
+                </div>
+              </div>
+
+              {/* Col 4: Siga-nos */}
+              <div className="lg:pl-7 space-y-3">
+                <h4 className="text-[14px] font-medium text-[#F2F2F2]">Siga-nos</h4>
+                <div className="flex items-center gap-3.5 text-white/80">
+                  {instaHref && (
+                    <a
+                      href={mode === 'editor' ? undefined : instaHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => mode === 'editor' && e.preventDefault()}
+                      aria-label="Instagram"
+                      className="w-9 h-9 rounded-full border border-white/20 flex items-center justify-center hover:border-white hover:text-white transition-colors"
+                    >
+                      <Instagram className="w-4 h-4" />
+                    </a>
+                  )}
+                  {store.whatsapp && (
+                    <a
+                      href={
+                        mode === 'editor'
+                          ? undefined
+                          : `https://wa.me/${store.whatsapp.replace(/\D/g, '')}`
+                      }
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => mode === 'editor' && e.preventDefault()}
+                      aria-label="WhatsApp"
+                      className="w-9 h-9 rounded-full border border-white/20 flex items-center justify-center hover:border-white hover:text-white transition-colors"
+                    >
+                      <MessageCircle className="w-4 h-4" />
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => mode !== 'editor' && ctx.onOpenCart()}
+                    aria-label="Abrir sacola"
+                    className="w-9 h-9 rounded-full border border-white/20 flex items-center justify-center hover:border-white hover:text-white transition-colors"
+                  >
+                    <ShoppingBag className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Faixa inferior com padrão Seigaiha */}
+            <div
+              style={{
+                borderTop: '1px solid rgba(255,255,255,0.12)',
+                backgroundImage: SEIGAIHA_WAVE_BG,
+                backgroundSize: '40px 20px',
+              }}
+              className="py-5 px-4 text-center"
+            >
+              <p className="text-[10.5px] sm:text-[11px] font-light uppercase tracking-[0.26em] text-[#9B9B9B]">
+                {store.name} · {footerTagline}
+              </p>
+            </div>
+          </footer>
+        );
+      }
 
       if (isShopifyFooter) {
         const instaHandle = formatInstagramHandle(store.instagramUrl);
@@ -1505,7 +2185,7 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
                     {store.name}
                   </span>
                 </div>
-                <p className="text-xs leading-relaxed text-slate-600">
+                <p style={{ color: colors.textSecondary }} className="text-xs leading-relaxed">
                   {store.description ||
                     'Loja oficial com produtos selecionados, compra rápida e atendimento direto pelo WhatsApp.'}
                 </p>
@@ -1515,7 +2195,8 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={(e) => mode === 'editor' && e.preventDefault()}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-800 hover:underline pt-1"
+                    style={{ color: colors.textPrimary }}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold hover:underline pt-1"
                   >
                     <Instagram className="w-3.5 h-3.5" />
                     <span>{instaHandle}</span>
@@ -1540,7 +2221,8 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
                         ctx.onSelectCategory(cat.name);
                         ctx.onNavigatePage('produtos');
                       }}
-                      className="text-xs text-left text-slate-600 hover:text-slate-950 hover:underline"
+                      style={{ color: colors.textSecondary }}
+                      className="text-xs text-left hover:underline hover:opacity-100"
                     >
                       {cat.name}
                     </button>
@@ -1567,28 +2249,28 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
                 >
                   Contato
                 </h4>
-                <div className="space-y-2 text-xs text-slate-600">
+                <div style={{ color: colors.textSecondary }} className="space-y-2 text-xs">
                   {store.whatsapp && (
                     <a
                       href={mode === 'editor' ? undefined : `https://wa.me/${store.whatsapp.replace(/\D/g, '')}`}
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={(e) => mode === 'editor' && e.preventDefault()}
-                      className="flex items-center gap-2 hover:text-slate-950"
+                      className="flex items-center gap-2 hover:underline"
                     >
-                      <MessageCircle className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                      <MessageCircle className="w-3.5 h-3.5 shrink-0" style={{ color: colors.success }} />
                       <span>{store.whatsapp}</span>
                     </a>
                   )}
                   {store.contactEmail && (
                     <p className="flex items-center gap-2">
-                      <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                      <Mail className="w-3.5 h-3.5 opacity-65 shrink-0" />
                       <span className="truncate">{store.contactEmail}</span>
                     </p>
                   )}
                   {(store.address || store.city) && (
                     <p className="flex items-start gap-2">
-                      <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+                      <MapPin className="w-3.5 h-3.5 opacity-65 shrink-0 mt-0.5" />
                       <span>
                         {[store.address, store.neighborhood, store.city].filter(Boolean).join(', ')}
                       </span>
@@ -1610,25 +2292,37 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
                   {hoursEntries.length > 0 ? (
                     hoursEntries.slice(0, 4).map((h, i) => (
                       <div key={i} className="flex items-center justify-between gap-2">
-                        <span className="text-slate-500">{h.day}</span>
-                        <span className="font-semibold text-slate-800 tabular-nums">
+                        <span style={{ color: colors.textSecondary }}>{h.day}</span>
+                        <span
+                          style={{ color: colors.textPrimary }}
+                          className="font-semibold tabular-nums"
+                        >
                           {!h.closed ? `${h.open} – ${h.close}` : 'Fechado'}
                         </span>
                       </div>
                     ))
                   ) : (
-                    <p className="text-slate-500">Atendimento online todos os dias via WhatsApp.</p>
+                    <p style={{ color: colors.textSecondary }}>
+                      Atendimento online todos os dias via WhatsApp.
+                    </p>
                   )}
                 </div>
-                <p className="text-[11px] text-slate-500 pt-1.5 leading-relaxed">
+                <p
+                  style={{ color: colors.textSecondary }}
+                  className="text-[11px] pt-1.5 leading-relaxed opacity-85"
+                >
                   Compra finalizada rapidamente pelo WhatsApp com acompanhamento do pedido.
                 </p>
               </div>
             </div>
 
             <div
-              style={{ maxWidth: `${layout.maxWidth}px`, borderColor: colors.border }}
-              className="mx-auto mt-10 pt-5 border-t text-[11px] text-slate-500 flex flex-wrap items-center justify-between gap-3"
+              style={{
+                maxWidth: `${layout.maxWidth}px`,
+                borderColor: colors.border,
+                color: colors.textSecondary,
+              }}
+              className="mx-auto mt-10 pt-5 border-t text-[11px] flex flex-wrap items-center justify-between gap-3"
             >
               <span>
                 © {new Date().getFullYear()} {store.name}.{' '}
@@ -1638,21 +2332,21 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
                 <button
                   type="button"
                   onClick={() => ctx.onNavigatePage('politicas')}
-                  className="hover:text-slate-900 hover:underline"
+                  className="hover:underline"
                 >
                   Políticas e Privacidade
                 </button>
                 <button
                   type="button"
                   onClick={() => ctx.onNavigatePage('sobre')}
-                  className="hover:text-slate-900 hover:underline"
+                  className="hover:underline"
                 >
                   Sobre a Loja
                 </button>
                 <button
                   type="button"
                   onClick={() => ctx.onNavigatePage('contato')}
-                  className="hover:text-slate-900 hover:underline"
+                  className="hover:underline"
                 >
                   Contato
                 </button>
@@ -1771,7 +2465,12 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
       const showSearch = Boolean(element.props.showSearchFilter);
       const showFacetedFilters = Boolean(element.props.showFacetedFilters);
       const cardStyle = String(
-        element.props.cardStyle || (layout.headerVariant === 'shopify' ? 'shopify' : 'standard')
+        element.props.cardStyle ||
+          (layout.headerVariant === 'shopify'
+            ? 'shopify'
+            : layout.headerVariant === 'izakaya'
+              ? 'izakaya'
+              : 'standard')
       );
 
       if (showFacetedFilters) {
@@ -1803,7 +2502,10 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
             {/* Categorias rápidas no sidebar */}
             {activeCategories.length > 0 && (
               <div className="space-y-2">
-                <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">
+                <p
+                  style={{ color: colors.textSecondary }}
+                  className="text-[10px] font-bold uppercase tracking-[0.12em]"
+                >
                   Categoria
                 </p>
                 <div className="flex flex-wrap gap-1.5">
@@ -1811,8 +2513,8 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
                     type="button"
                     onClick={() => ctx.onSelectCategory('Tudo')}
                     style={{
-                      backgroundColor: ctx.selectedCategory === 'Tudo' ? colors.primary : '#FFFFFF',
-                      color: ctx.selectedCategory === 'Tudo' ? '#FFFFFF' : colors.textPrimary,
+                      backgroundColor: ctx.selectedCategory === 'Tudo' ? colors.primary : colors.surface,
+                      color: ctx.selectedCategory === 'Tudo' ? buttons.textColor : colors.textPrimary,
                       borderColor:
                         ctx.selectedCategory === 'Tudo' ? colors.primary : colors.border,
                     }}
@@ -1828,8 +2530,8 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
                         type="button"
                         onClick={() => ctx.onSelectCategory(cat.name)}
                         style={{
-                          backgroundColor: active ? colors.primary : '#FFFFFF',
-                          color: active ? '#FFFFFF' : colors.textPrimary,
+                          backgroundColor: active ? colors.primary : colors.surface,
+                          color: active ? buttons.textColor : colors.textPrimary,
                           borderColor: active ? colors.primary : colors.border,
                         }}
                         className="px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors"
@@ -1844,7 +2546,10 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
 
             {/* PREÇO */}
             <div className="space-y-2.5 pt-2 border-t" style={{ borderColor: colors.border }}>
-              <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">
+              <p
+                style={{ color: colors.textSecondary }}
+                className="text-[10px] font-bold uppercase tracking-[0.12em]"
+              >
                 Preço
               </p>
               <div className="flex items-center gap-2">
@@ -1854,18 +2559,28 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
                   value={priceMinInput}
                   onChange={(e) => setPriceMinInput(e.target.value)}
                   placeholder={`R$ ${catalogPriceBounds.min}`}
-                  style={{ borderColor: colors.border }}
-                  className="w-full px-2.5 py-1.5 rounded-lg border text-xs bg-white outline-none focus:border-slate-500 tabular-nums"
+                  style={{
+                    borderColor: colors.border,
+                    backgroundColor: colors.surface,
+                    color: colors.textPrimary,
+                  }}
+                  className="w-full px-2.5 py-1.5 rounded-lg border text-xs outline-none tabular-nums placeholder:opacity-50"
                 />
-                <span className="text-slate-400 text-xs">–</span>
+                <span style={{ color: colors.textSecondary }} className="text-xs">
+                  –
+                </span>
                 <input
                   type="number"
                   min={0}
                   value={priceMaxInput}
                   onChange={(e) => setPriceMaxInput(e.target.value)}
                   placeholder={`R$ ${catalogPriceBounds.max}`}
-                  style={{ borderColor: colors.border }}
-                  className="w-full px-2.5 py-1.5 rounded-lg border text-xs bg-white outline-none focus:border-slate-500 tabular-nums"
+                  style={{
+                    borderColor: colors.border,
+                    backgroundColor: colors.surface,
+                    color: colors.textPrimary,
+                  }}
+                  className="w-full px-2.5 py-1.5 rounded-lg border text-xs outline-none tabular-nums placeholder:opacity-50"
                 />
               </div>
               <input
@@ -1874,10 +2589,13 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
                 max={Math.max(catalogPriceBounds.max, catalogPriceBounds.min + 1)}
                 value={priceMaxInput !== '' ? Number(priceMaxInput) : catalogPriceBounds.max}
                 onChange={(e) => setPriceMaxInput(e.target.value)}
-                style={{ accentColor: colors.primary }}
-                className="w-full h-1.5 bg-slate-200 rounded-lg cursor-pointer"
+                style={{ accentColor: colors.primary, backgroundColor: colors.border }}
+                className="w-full h-1.5 rounded-lg cursor-pointer"
               />
-              <div className="flex justify-between text-[11px] text-slate-400 tabular-nums">
+              <div
+                style={{ color: colors.textSecondary }}
+                className="flex justify-between text-[11px] tabular-nums"
+              >
                 <span>{formatPrice(catalogPriceBounds.min)}</span>
                 <span>{formatPrice(catalogPriceBounds.max)}</span>
               </div>
@@ -1886,7 +2604,10 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
             {/* MARCA */}
             {availableBrands.length > 0 && (
               <div className="space-y-2 pt-2 border-t" style={{ borderColor: colors.border }}>
-                <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">
+                <p
+                  style={{ color: colors.textSecondary }}
+                  className="text-[10px] font-bold uppercase tracking-[0.12em]"
+                >
                   Marca
                 </p>
                 <div className="flex flex-wrap gap-1.5">
@@ -1898,8 +2619,8 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
                         type="button"
                         onClick={() => toggleInList(selectedBrands, brand, setSelectedBrands)}
                         style={{
-                          backgroundColor: checked ? colors.primary : '#FFFFFF',
-                          color: checked ? '#FFFFFF' : colors.textPrimary,
+                          backgroundColor: checked ? colors.primary : colors.surface,
+                          color: checked ? buttons.textColor : colors.textPrimary,
                           borderColor: checked ? colors.primary : colors.border,
                         }}
                         className="px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors"
@@ -1914,15 +2635,18 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
 
             {/* DISPONIBILIDADE */}
             <div className="space-y-2 pt-2 border-t" style={{ borderColor: colors.border }}>
-              <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">
+              <p
+                style={{ color: colors.textSecondary }}
+                className="text-[10px] font-bold uppercase tracking-[0.12em]"
+              >
                 Disponibilidade
               </p>
               <button
                 type="button"
                 onClick={() => setOnlyInStock((v) => !v)}
                 style={{
-                  backgroundColor: onlyInStock ? colors.primary : '#FFFFFF',
-                  color: onlyInStock ? '#FFFFFF' : colors.textPrimary,
+                  backgroundColor: onlyInStock ? colors.primary : colors.surface,
+                  color: onlyInStock ? buttons.textColor : colors.textPrimary,
                   borderColor: onlyInStock ? colors.primary : colors.border,
                 }}
                 className="px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors"
@@ -1934,7 +2658,10 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
             {/* COR / VARIAÇÃO */}
             {availableColorFacets.length > 0 && (
               <div className="space-y-2 pt-2 border-t" style={{ borderColor: colors.border }}>
-                <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">
+                <p
+                  style={{ color: colors.textSecondary }}
+                  className="text-[10px] font-bold uppercase tracking-[0.12em]"
+                >
                   Cor / Variação
                 </p>
                 <div className="space-y-2">
@@ -1943,7 +2670,8 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
                     return (
                       <label
                         key={facet.name}
-                        className="flex items-center gap-2.5 cursor-pointer text-xs text-slate-700 hover:text-slate-950"
+                        style={{ color: colors.textPrimary }}
+                        className="flex items-center gap-2.5 cursor-pointer text-xs hover:opacity-80"
                       >
                         <input
                           type="checkbox"
@@ -1952,11 +2680,11 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
                             toggleInList(selectedColors, facet.name, setSelectedColors)
                           }
                           style={{ accentColor: colors.primary }}
-                          className="w-3.5 h-3.5 rounded border-slate-300"
+                          className="w-3.5 h-3.5 rounded"
                         />
                         <span
-                          className="w-3.5 h-3.5 rounded-full border border-slate-300 shrink-0"
-                          style={{ backgroundColor: facet.colorHex }}
+                          className="w-3.5 h-3.5 rounded-full border shrink-0"
+                          style={{ backgroundColor: facet.colorHex, borderColor: colors.border }}
                         />
                         <span className="truncate">{facet.name}</span>
                       </label>
@@ -1969,7 +2697,10 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
             {/* FABRICANTE */}
             {availableManufacturers.length > 0 && (
               <div className="space-y-2 pt-2 border-t" style={{ borderColor: colors.border }}>
-                <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">
+                <p
+                  style={{ color: colors.textSecondary }}
+                  className="text-[10px] font-bold uppercase tracking-[0.12em]"
+                >
                   Fabricante
                 </p>
                 <div className="flex flex-wrap gap-1.5">
@@ -1983,8 +2714,8 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
                           toggleInList(selectedManufacturers, mfg, setSelectedManufacturers)
                         }
                         style={{
-                          backgroundColor: checked ? colors.primary : '#FFFFFF',
-                          color: checked ? '#FFFFFF' : colors.textPrimary,
+                          backgroundColor: checked ? colors.primary : colors.surface,
+                          color: checked ? buttons.textColor : colors.textPrimary,
                           borderColor: checked ? colors.primary : colors.border,
                         }}
                         className="px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors"
@@ -2003,7 +2734,10 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
           <div id="produtos" className="space-y-6">
             {/* Breadcrumb + Título + Ordenar */}
             <div className="space-y-2">
-              <div className="flex items-center gap-1.5 text-xs text-slate-500">
+              <div
+                style={{ color: colors.textSecondary }}
+                className="flex items-center gap-1.5 text-xs"
+              >
                 <button
                   type="button"
                   onClick={() => {
@@ -2014,8 +2748,10 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
                 >
                   Início
                 </button>
-                <ChevronRight className="w-3.5 h-3.5" />
-                <span className="font-semibold text-slate-900">{headingLabel}</span>
+                <ChevronRight className="w-3.5 h-3.5 opacity-60" />
+                <span style={{ color: colors.textPrimary }} className="font-semibold">
+                  {headingLabel}
+                </span>
               </div>
 
               <div className="flex flex-wrap items-end justify-between gap-4">
@@ -2028,7 +2764,10 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
                   >
                     {headingLabel}
                   </h1>
-                  <p className="text-xs text-slate-500 mt-1 tabular-nums">
+                  <p
+                    style={{ color: colors.textSecondary }}
+                    className="text-xs mt-1 tabular-nums"
+                  >
                     {facetedProducts.length}{' '}
                     {facetedProducts.length === 1 ? 'produto' : 'produtos'}
                   </p>
@@ -2039,20 +2778,28 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
                     <button
                       type="button"
                       onClick={() => setMobileFiltersOpen((v) => !v)}
-                      style={{ borderColor: colors.border }}
-                      className="inline-flex items-center gap-1.5 px-3 h-9 rounded-lg border text-xs font-semibold bg-white"
+                      style={{
+                        borderColor: colors.border,
+                        backgroundColor: colors.surface,
+                        color: colors.textPrimary,
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 h-9 rounded-lg border text-xs font-semibold"
                     >
                       <SlidersHorizontal className="w-3.5 h-3.5" />
                       Filtros
                     </button>
                   )}
                   <div className="flex items-center gap-2 text-xs">
-                    <span className="text-slate-500">Ordenar:</span>
+                    <span style={{ color: colors.textSecondary }}>Ordenar:</span>
                     <select
                       value={sortBy}
                       onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
-                      style={{ borderColor: colors.border }}
-                      className="h-9 px-3 rounded-lg border bg-white text-xs font-semibold text-slate-800 outline-none"
+                      style={{
+                        borderColor: colors.border,
+                        backgroundColor: colors.surface,
+                        color: colors.textPrimary,
+                      }}
+                      className="h-9 px-3 rounded-lg border text-xs font-semibold outline-none"
                     >
                       <option value="relevance">Relevância</option>
                       <option value="price_asc">Menor preço</option>
@@ -2123,6 +2870,140 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
       }
 
       const items = filteredProducts.slice(0, maxItems);
+      const isIzakayaGrid = cardStyle === 'izakaya';
+
+      if (isIzakayaGrid) {
+        const eyebrowLabel = String(element.props.eyebrow || 'NOSSO');
+        return (
+          <div
+            id="produtos"
+            style={{ fontFamily: `'${typography.bodyFont}', sans-serif` }}
+            className="space-y-8"
+          >
+            {/* Título centralizado com fios laterais (NOSSO / CARDÁPIO) */}
+            <div className="text-center space-y-1.5">
+              {eyebrowLabel && (
+                <p
+                  style={{ color: colors.textSecondary || '#9B9B9B' }}
+                  className="text-[11px] font-normal uppercase tracking-[0.42em]"
+                >
+                  {renderInlineEditable('eyebrow', eyebrowLabel, '')}
+                </p>
+              )}
+              <div className="flex items-center justify-center gap-4 sm:gap-6">
+                <span
+                  aria-hidden="true"
+                  className="hidden sm:block flex-1 max-w-[200px] h-px bg-gradient-to-r from-transparent to-white/25"
+                />
+                <h2
+                  style={{
+                    fontFamily: `'${typography.headingFont}', sans-serif`,
+                    color: colors.textPrimary || '#F2F2F2',
+                  }}
+                  className="text-2xl sm:text-[32px] font-light uppercase tracking-[0.28em]"
+                >
+                  {renderInlineEditable('title', title, '')}
+                </h2>
+                <span
+                  aria-hidden="true"
+                  className="hidden sm:block flex-1 max-w-[200px] h-px bg-gradient-to-l from-transparent to-white/25"
+                />
+              </div>
+            </div>
+
+            {/* Busca opcional no cardápio Izakaya */}
+            {showSearch && (
+              <div className="flex justify-center">
+                <div
+                  style={{
+                    backgroundColor: colors.surface,
+                    borderColor: colors.border,
+                    color: colors.textPrimary,
+                  }}
+                  className="flex items-center gap-2.5 px-4 h-11 rounded-full border w-full max-w-md"
+                >
+                  <Search className="w-4 h-4 opacity-50 shrink-0" />
+                  <input
+                    type="text"
+                    value={ctx.searchQuery}
+                    onChange={(e) => ctx.onSearchChange(e.target.value)}
+                    placeholder="Buscar no cardápio..."
+                    style={{ color: colors.textPrimary }}
+                    className="bg-transparent text-sm font-light outline-none flex-1 placeholder:opacity-50"
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Abas de categoria em pílula estilo Kim Sushi */}
+            {showCatFilter && activeCategories.length > 0 && (
+              <div className="flex items-center sm:justify-center gap-2.5 overflow-x-auto pb-1.5 scrollbar-hide">
+                <button
+                  type="button"
+                  onClick={() => ctx.onSelectCategory('Tudo')}
+                  className={`px-5 py-2 rounded-full text-[13.5px] border whitespace-nowrap transition-all ${
+                    ctx.selectedCategory === 'Tudo'
+                      ? 'bg-[#F2F2F2] text-[#0A0A0A] border-[#F2F2F2] font-medium'
+                      : 'bg-transparent text-[#D4D4D4] border-white/25 hover:border-white/70 hover:text-white font-light'
+                  }`}
+                >
+                  Todos
+                </button>
+                {activeCategories.map((cat) => {
+                  const active = ctx.selectedCategory === cat.name;
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => ctx.onSelectCategory(cat.name)}
+                      className={`px-5 py-2 rounded-full text-[13.5px] border whitespace-nowrap transition-all ${
+                        active
+                          ? 'bg-[#F2F2F2] text-[#0A0A0A] border-[#F2F2F2] font-medium'
+                          : 'bg-transparent text-[#D4D4D4] border-white/25 hover:border-white/70 hover:text-white font-light'
+                      }`}
+                    >
+                      {cat.name}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Grade 5 colunas desktop / 3 tablet / 2 mobile */}
+            {items.length > 0 ? (
+              <div
+                style={{
+                  ...getGridColsClass(
+                    device,
+                    layout.productColumnsDesktop,
+                    layout.productColumnsTablet,
+                    layout.productColumnsMobile
+                  ),
+                  gap: `${layout.productGap}px`,
+                }}
+              >
+                {items.map((p) => renderProductCard(p, 'izakaya'))}
+              </div>
+            ) : (
+              <div
+                style={{
+                  backgroundColor: colors.surface,
+                  borderColor: colors.border,
+                }}
+                className="border border-dashed rounded-2xl p-10 text-center"
+              >
+                <ShoppingBag className="w-8 h-8 mx-auto mb-2 opacity-30" />
+                <p style={{ color: colors.textPrimary }} className="text-sm font-medium">
+                  Nenhum item encontrado nesta categoria
+                </p>
+                <p style={{ color: colors.textSecondary }} className="text-xs mt-1">
+                  Cadastre produtos ou altere o filtro para visualizar o cardápio.
+                </p>
+              </div>
+            )}
+          </div>
+        );
+      }
 
       return (
         <div id="produtos" className="space-y-5">
@@ -2261,13 +3142,19 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
           }`}
         >
           <div
-            style={{ borderRadius: `${Math.max(4, layout.cardRadius - 4)}px` }}
-            className="aspect-[4/3] overflow-hidden bg-slate-100"
+            style={{
+              borderRadius: `${Math.max(4, layout.cardRadius - 4)}px`,
+              backgroundColor: colors.background,
+            }}
+            className="aspect-[4/3] overflow-hidden"
           >
             {featured.imageUrl ? (
               <img src={featured.imageUrl} alt={featured.name} className="w-full h-full object-cover" />
             ) : (
-              <div className="w-full h-full flex items-center justify-center text-slate-300">
+              <div
+                style={{ color: colors.textSecondary }}
+                className="w-full h-full flex items-center justify-center opacity-40"
+              >
                 <ImageIcon className="w-10 h-10" />
               </div>
             )}
@@ -2336,7 +3223,8 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
                   <img
                     src={p.imageUrl}
                     alt={p.name}
-                    className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl object-cover shrink-0 bg-slate-100"
+                    style={{ backgroundColor: colors.background }}
+                    className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl object-cover shrink-0"
                   />
                   <div className="flex-1 min-w-0">
                     <p style={{ color: colors.textSecondary }} className="text-[11px] uppercase font-semibold">
@@ -2425,8 +3313,9 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
                     <div
                       style={{
                         borderColor: isSelected ? colors.primary : colors.border,
+                        backgroundColor: colors.surface,
                       }}
-                      className="w-16 h-16 sm:w-20 sm:h-20 rounded-full p-0.5 border-2 overflow-hidden bg-slate-100 transition-transform group-hover:scale-105"
+                      className="w-16 h-16 sm:w-20 sm:h-20 rounded-full p-0.5 border-2 overflow-hidden transition-transform group-hover:scale-105"
                     >
                       {img ? (
                         <img
@@ -2435,7 +3324,10 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
                           className="w-full h-full rounded-full object-cover"
                         />
                       ) : (
-                        <div className="w-full h-full rounded-full flex items-center justify-center bg-slate-100 text-slate-400">
+                        <div
+                          style={{ backgroundColor: colors.surface, color: colors.textSecondary }}
+                          className="w-full h-full rounded-full flex items-center justify-center"
+                        >
                           <Tag className="w-5 h-5" />
                         </div>
                       )}
@@ -2873,6 +3765,93 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
       const description = String(element.props.description || '');
       const ctaText = String(element.props.ctaText || 'Ver produtos');
       const imageUrl = String(element.props.imageUrl || '');
+      const isIzakayaBanner = element.props.variant === 'izakaya';
+
+      if (isIzakayaBanner) {
+        const highlightText = String(element.props.highlightText || '');
+        return (
+          <div
+            style={{
+              backgroundColor: '#0D0D0D',
+              borderColor: 'rgba(255,255,255,0.14)',
+              borderRadius: '18px',
+              fontFamily: `'${typography.bodyFont}', sans-serif`,
+            }}
+            className="relative overflow-hidden border min-h-[250px] sm:min-h-[290px] flex items-center"
+          >
+            {/* Brilho quente âmbar/terracota atrás da macro de sushi */}
+            <div
+              aria-hidden="true"
+              style={{
+                background: `radial-gradient(56% 78% at 74% 55%, ${colors.primary || '#B8461A'}80 0%, rgba(154,58,20,0.2) 50%, transparent 76%)`,
+              }}
+              className="absolute inset-0 pointer-events-none"
+            />
+            {imageUrl && (
+              <img
+                src={imageUrl}
+                alt={title}
+                loading="lazy"
+                className="absolute inset-0 w-full h-full object-cover object-right opacity-90"
+              />
+            )}
+            <div
+              aria-hidden="true"
+              style={{
+                background:
+                  device === 'mobile'
+                    ? 'linear-gradient(180deg, rgba(13,13,13,0.88) 0%, rgba(13,13,13,0.72) 100%)'
+                    : 'linear-gradient(90deg, #0D0D0D 0%, rgba(13,13,13,0.95) 42%, rgba(13,13,13,0.48) 68%, rgba(13,13,13,0.12) 100%)',
+              }}
+              className="absolute inset-0 pointer-events-none"
+            />
+            <div className="relative z-10 px-6 sm:px-11 py-9 sm:py-12 max-w-[520px] space-y-3.5">
+              <h3
+                style={{
+                  fontFamily: `'${typography.headingFont}', sans-serif`,
+                  color: '#F2F2F2',
+                }}
+                className="text-2xl sm:text-[34px] font-light leading-[1.18]"
+              >
+                {renderInlineEditable('title', title, '')}
+                {highlightText && (
+                  <>
+                    {' '}
+                    <strong className="font-semibold text-white">{highlightText}</strong>
+                  </>
+                )}
+              </h3>
+              {description && (
+                <p className="text-sm sm:text-[15.5px] font-light text-white/80 max-w-sm leading-relaxed">
+                  {renderInlineEditable('description', description, '', undefined, true)}
+                </p>
+              )}
+              {ctaText && (
+                <div className="pt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (mode === 'editor') return;
+                      if (ctx.cartCount > 0) {
+                        ctx.onOpenCart();
+                      } else {
+                        const menuEl = document.getElementById('produtos');
+                        if (menuEl) menuEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        else ctx.onNavigatePage('produtos');
+                      }
+                    }}
+                    className="inline-flex items-center gap-2.5 px-6 h-11 rounded-full border border-white/65 bg-black/30 text-[#F2F2F2] text-sm font-normal hover:bg-white hover:text-black transition-colors"
+                  >
+                    <MessageCircle className="w-4 h-4 shrink-0" />
+                    <span>{ctaText}</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      }
+
       return (
         <div
           style={{
@@ -3000,7 +3979,7 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
                       <Star key={i} className="w-3.5 h-3.5 fill-current" />
                     ))}
                   </div>
-                  <p className="text-[11px] text-slate-500 tabular-nums">
+                  <p style={{ color: colors.textSecondary }} className="text-[11px] tabular-nums">
                     {approvedReviews.length > 0
                       ? `Baseado em ${approvedReviews.length} avaliações`
                       : 'Avaliações reais de clientes'}
@@ -3015,7 +3994,7 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
                   <div
                     key={rev.id}
                     style={{
-                      backgroundColor: '#FFFFFF',
+                      backgroundColor: colors.surface,
                       borderColor: colors.border,
                       borderRadius: `${layout.cardRadius}px`,
                     }}
@@ -3023,11 +4002,21 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
                   >
                     <div className="space-y-2.5">
                       <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-full bg-slate-100 text-slate-700 text-xs font-bold flex items-center justify-center uppercase">
+                        <div
+                          style={{
+                            backgroundColor: colors.background,
+                            color: colors.textPrimary,
+                            borderColor: colors.border,
+                          }}
+                          className="w-8 h-8 rounded-full border text-xs font-bold flex items-center justify-center uppercase"
+                        >
                           {rev.customerName.slice(0, 2)}
                         </div>
                         <div className="min-w-0">
-                          <p className="text-xs font-bold text-slate-900 truncate">
+                          <p
+                            style={{ color: colors.textPrimary }}
+                            className="text-xs font-bold truncate"
+                          >
                             {rev.customerName}
                           </p>
                           <div className="flex items-center gap-0.5 text-amber-400">
@@ -3040,11 +4029,17 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
                           </div>
                         </div>
                       </div>
-                      <p className="text-xs sm:text-[13px] text-slate-600 leading-relaxed">
+                      <p
+                        style={{ color: colors.textSecondary }}
+                        className="text-xs sm:text-[13px] leading-relaxed"
+                      >
                         “{rev.comment}”
                       </p>
                     </div>
-                    <p className="text-[10px] font-semibold text-emerald-700 flex items-center gap-1">
+                    <p
+                      style={{ color: colors.success }}
+                      className="text-[10px] font-semibold flex items-center gap-1"
+                    >
                       <CheckCircle2 className="w-3 h-3" />
                       Compra verificada
                     </p>
@@ -3505,7 +4500,10 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
             className="mx-auto w-full flex flex-col lg:flex-row lg:items-center justify-between gap-6"
           >
             <div className="space-y-1 max-w-md">
-              <p className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-slate-400">
+              <p
+                style={{ color: colors.textSecondary }}
+                className="text-[11px] font-extrabold uppercase tracking-[0.1em]"
+              >
                 {store.name}
               </p>
               <h3 style={{ ...headingStyle, fontSize: '20px' }}>
@@ -3519,7 +4517,14 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
             </div>
 
             {newsletterSent ? (
-              <div className="inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">
+              <div
+                style={{
+                  backgroundColor: `${colors.success}1A`,
+                  borderColor: `${colors.success}40`,
+                  color: colors.success,
+                }}
+                className="inline-flex items-center gap-2 px-4 py-3 rounded-xl border text-xs font-semibold"
+              >
                 <CheckCircle2 className="w-4 h-4" />
                 Cadastro confirmado! Você receberá as novidades e ofertas da {store.name}.
               </div>
@@ -3538,24 +4543,36 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
                   value={newsletterName}
                   onChange={(e) => setNewsletterName(e.target.value)}
                   placeholder="Nome"
-                  style={{ borderColor: colors.border }}
-                  className="flex-1 h-10 px-3.5 rounded-lg border bg-white text-xs outline-none focus:border-slate-500"
+                  style={{
+                    borderColor: colors.border,
+                    backgroundColor: colors.background,
+                    color: colors.textPrimary,
+                  }}
+                  className="flex-1 h-10 px-3.5 rounded-lg border text-xs outline-none placeholder:opacity-50"
                 />
                 <input
                   type="text"
                   value={newsletterPhone}
                   onChange={(e) => setNewsletterPhone(e.target.value)}
                   placeholder="WhatsApp"
-                  style={{ borderColor: colors.border }}
-                  className="flex-1 h-10 px-3.5 rounded-lg border bg-white text-xs outline-none focus:border-slate-500"
+                  style={{
+                    borderColor: colors.border,
+                    backgroundColor: colors.background,
+                    color: colors.textPrimary,
+                  }}
+                  className="flex-1 h-10 px-3.5 rounded-lg border text-xs outline-none placeholder:opacity-50"
                 />
                 <input
                   type="email"
                   value={newsletterEmail}
                   onChange={(e) => setNewsletterEmail(e.target.value)}
                   placeholder="E-mail"
-                  style={{ borderColor: colors.border }}
-                  className="flex-1 h-10 px-3.5 rounded-lg border bg-white text-xs outline-none focus:border-slate-500"
+                  style={{
+                    borderColor: colors.border,
+                    backgroundColor: colors.background,
+                    color: colors.textPrimary,
+                  }}
+                  className="flex-1 h-10 px-3.5 rounded-lg border text-xs outline-none placeholder:opacity-50"
                 />
                 <button
                   type="submit"
@@ -3563,6 +4580,7 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
                     backgroundColor: colors.primary,
                     color: buttons.textColor,
                     borderRadius: getButtonRadius(tokens),
+                    fontFamily: `'${typography.buttonFont}', sans-serif`,
                   }}
                   className="h-10 px-5 text-xs font-bold whitespace-nowrap hover:brightness-95 transition-all"
                 >
@@ -3610,6 +4628,54 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
         ? (element.props.items as Array<{ title: string; description: string }>)
         : [];
       const isShopifyStrip = element.props.variant === 'shopify_strip';
+      const isIzakayaStrip = element.props.variant === 'izakaya';
+
+      if (isIzakayaStrip) {
+        return (
+          <div
+            style={{
+              backgroundImage: SEIGAIHA_WAVE_BG,
+              backgroundSize: '40px 20px',
+              fontFamily: `'${typography.bodyFont}', sans-serif`,
+            }}
+            className="w-full py-6 sm:py-8 px-4 sm:px-6"
+          >
+            <div
+              style={{ maxWidth: '940px' }}
+              className={`mx-auto rounded-2xl border border-white/[0.14] bg-[#0E0E0E]/95 grid ${
+                device === 'mobile'
+                  ? 'grid-cols-1 divide-y divide-white/[0.12]'
+                  : 'grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-white/[0.14]'
+              }`}
+            >
+              {items.slice(0, 3).map((item, idx) => (
+                <div
+                  key={idx}
+                  className="px-6 py-5 sm:py-6 flex items-center justify-center gap-3.5 text-[#E5E5E5]"
+                >
+                  {idx === 0 ? (
+                    <Clock className="w-6 h-6 text-white/85 shrink-0 stroke-[1.4]" />
+                  ) : idx === 1 ? (
+                    <Truck className="w-6 h-6 text-white/85 shrink-0 stroke-[1.4]" />
+                  ) : (
+                    <CreditCard className="w-6 h-6 text-white/85 shrink-0 stroke-[1.4]" />
+                  )}
+                  <div className="min-w-0 text-left">
+                    <p className="text-[13.5px] font-light leading-snug text-[#F2F2F2]">
+                      {item.title}
+                    </p>
+                    {item.description && (
+                      <p className="text-[11.5px] font-light text-[#9B9B9B] leading-snug mt-0.5">
+                        {item.description}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      }
 
       if (isShopifyStrip) {
         return (
@@ -3622,8 +4688,12 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
             {items.map((item, idx) => (
               <div key={idx} className="flex items-center gap-3 py-1">
                 <div
-                  style={{ color: colors.primary }}
-                  className="w-9 h-9 rounded-full bg-slate-50 border border-slate-200/80 flex items-center justify-center shrink-0"
+                  style={{
+                    color: colors.primary,
+                    backgroundColor: colors.surface,
+                    borderColor: colors.border,
+                  }}
+                  className="w-9 h-9 rounded-full border flex items-center justify-center shrink-0"
                 >
                   {idx === 0 ? (
                     <Truck className="w-4 h-4" />

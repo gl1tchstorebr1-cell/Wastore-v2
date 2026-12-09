@@ -9,16 +9,28 @@ import { BUILDER_SCHEMA_VERSION } from '../../packages/validation/index.ts';
 import { createElementNode, createSectionFromElement } from './elementCatalog.ts';
 import { TEMPLATE_HERO_IMAGES } from './templateCatalogs.ts';
 
+function cloneSectionForPage(base: BuilderSectionNode, pageSuffix: string): BuilderSectionNode {
+  const cloned: BuilderSectionNode = JSON.parse(JSON.stringify(base));
+  cloned.id = `${base.id}-${pageSuffix}`;
+  cloned.elements = cloned.elements.map((el) => ({
+    ...el,
+    id: `${el.id}-${pageSuffix}`,
+  }));
+  return cloned;
+}
+
 function buildStandardSystemPages(options: {
   storeName: string;
   homeSections: BuilderSectionNode[];
-  headerStyle?: 'classic' | 'centered' | 'minimal' | 'editorial' | 'bold' | 'shopify';
+  headerStyle?: 'classic' | 'centered' | 'minimal' | 'editorial' | 'bold' | 'shopify' | 'izakaya';
   surfaceBg: string;
   borderBottomHeader?: boolean;
   productsCardStyle?: string;
   showFacetedFilters?: boolean;
 }): BuilderPageNode[] {
-  const headerSection = createSectionFromElement('store_header', {
+  const isIzakaya = options.headerStyle === 'izakaya';
+
+  const defaultHeaderSection = createSectionFromElement('store_header', {
     id: 'sec-header',
     name: 'Cabeçalho da Loja',
     locked: true,
@@ -38,7 +50,7 @@ function buildStandardSystemPages(options: {
     },
   });
 
-  const footerSection = createSectionFromElement('store_footer', {
+  const defaultFooterSection = createSectionFromElement('store_footer', {
     id: 'sec-footer',
     name: 'Rodapé da Loja',
     locked: true,
@@ -57,6 +69,13 @@ function buildStandardSystemPages(options: {
     },
   });
 
+  const homeHeader =
+    options.homeSections.find((s) => s.elements.some((el) => el.type === 'store_header')) ||
+    defaultHeaderSection;
+  const homeFooter =
+    options.homeSections.find((s) => s.elements.some((el) => el.type === 'store_footer')) ||
+    defaultFooterSection;
+
   return [
     {
       id: 'page-home',
@@ -70,12 +89,12 @@ function buildStandardSystemPages(options: {
     {
       id: 'page-products',
       slug: 'produtos',
-      title: 'Produtos',
+      title: isIzakaya ? 'Cardápio' : 'Produtos',
       isSystem: true,
       systemKey: 'products',
       seoDescription: `Catálogo completo de produtos da ${options.storeName}`,
       sections: [
-        { ...headerSection, id: 'sec-products-header' },
+        cloneSectionForPage(homeHeader, 'products'),
         createSectionFromElement('breadcrumbs', {
           id: 'sec-products-bread',
           name: 'Navegação',
@@ -92,13 +111,16 @@ function buildStandardSystemPages(options: {
         }),
         createSectionFromElement('product_grid', {
           id: 'sec-products-grid',
-          name: 'Catálogo Completo',
+          name: isIzakaya ? 'Cardápio Completo' : 'Catálogo Completo',
           elements: [
             createElementNode('product_grid', {
               id: 'el-products-grid-main',
               props: {
-                title: 'Todos os Produtos',
-                subtitle: 'Filtre por categoria, marca, cor, preço ou busque pelo nome do item.',
+                eyebrow: isIzakaya ? 'NOSSO' : undefined,
+                title: isIzakaya ? 'CARDÁPIO' : 'Todos os Produtos',
+                subtitle: isIzakaya
+                  ? ''
+                  : 'Filtre por categoria, marca, cor, preço ou busque pelo nome do item.',
                 showCategoryFilter: true,
                 showSearchFilter: true,
                 showFacetedFilters: options.showFacetedFilters ?? false,
@@ -108,7 +130,7 @@ function buildStandardSystemPages(options: {
             }),
           ],
         }),
-        { ...footerSection, id: 'sec-products-footer' },
+        cloneSectionForPage(homeFooter, 'products'),
       ],
     },
     {
@@ -119,7 +141,7 @@ function buildStandardSystemPages(options: {
       systemKey: 'categories',
       seoDescription: `Explore as categorias da ${options.storeName}`,
       sections: [
-        { ...headerSection, id: 'sec-cat-header' },
+        cloneSectionForPage(homeHeader, 'categories'),
         createSectionFromElement('category_showcase', {
           id: 'sec-cat-showcase',
           name: 'Todas as Categorias',
@@ -141,16 +163,18 @@ function buildStandardSystemPages(options: {
             createElementNode('product_grid', {
               id: 'el-cat-products-grid',
               props: {
-                title: 'Itens disponíveis',
-                subtitle: 'Selecione qualquer produto para adicionar à sacola.',
+                eyebrow: isIzakaya ? 'SELEÇÃO' : undefined,
+                title: isIzakaya ? 'ITENS DISPONÍVEIS' : 'Itens disponíveis',
+                subtitle: isIzakaya ? '' : 'Selecione qualquer produto para adicionar à sacola.',
                 showCategoryFilter: true,
                 showSearchFilter: false,
                 maxItems: 24,
+                cardStyle: options.productsCardStyle || 'standard',
               },
             }),
           ],
         }),
-        { ...footerSection, id: 'sec-cat-footer' },
+        cloneSectionForPage(homeFooter, 'categories'),
       ],
     },
     {
@@ -161,7 +185,7 @@ function buildStandardSystemPages(options: {
       systemKey: 'about',
       seoDescription: `Conheça a história e os diferenciais da ${options.storeName}`,
       sections: [
-        { ...headerSection, id: 'sec-about-header' },
+        cloneSectionForPage(homeHeader, 'about'),
         createSectionFromElement('about_store', {
           id: 'sec-about-main',
           name: 'História da Loja',
@@ -180,12 +204,51 @@ function buildStandardSystemPages(options: {
         createSectionFromElement('store_benefits', {
           id: 'sec-about-benefits',
           name: 'Nossos Pilares',
+          settings: isIzakaya
+            ? {
+                backgroundColor: 'transparent',
+                backgroundImageUrl: null,
+                backgroundOverlayOpacity: 0,
+                paddingTop: 12,
+                paddingBottom: 20,
+                paddingX: 0,
+                width: 'full',
+                minHeight: 0,
+                alignment: 'center',
+                layout: 'stack',
+                gap: 0,
+              }
+            : undefined,
+          elements: isIzakaya
+            ? [
+                createElementNode('store_benefits', {
+                  id: 'el-about-benefits',
+                  props: {
+                    variant: 'izakaya',
+                    items: [
+                      {
+                        title: 'Pedido direto pelo WhatsApp',
+                        description: 'Checkout ágil em 3 passos',
+                      },
+                      {
+                        title: 'Entrega em toda a região',
+                        description: 'Embalagem térmica preservada',
+                      },
+                      {
+                        title: 'Diversas formas de pagamento',
+                        description: 'PIX, cartão ou dinheiro',
+                      },
+                    ],
+                  },
+                }),
+              ]
+            : undefined,
         }),
         createSectionFromElement('reviews_showcase', {
           id: 'sec-about-reviews',
           name: 'Avaliações de Clientes',
         }),
-        { ...footerSection, id: 'sec-about-footer' },
+        cloneSectionForPage(homeFooter, 'about'),
       ],
     },
     {
@@ -196,7 +259,7 @@ function buildStandardSystemPages(options: {
       systemKey: 'contact',
       seoDescription: `Canais oficiais de atendimento da ${options.storeName}`,
       sections: [
-        { ...headerSection, id: 'sec-contact-header' },
+        cloneSectionForPage(homeHeader, 'contact'),
         createSectionFromElement('contact_block', {
           id: 'sec-contact-main',
           name: 'Atendimento e Endereço',
@@ -205,7 +268,7 @@ function buildStandardSystemPages(options: {
           id: 'sec-contact-faq',
           name: 'Dúvidas Frequentes',
         }),
-        { ...footerSection, id: 'sec-contact-footer' },
+        cloneSectionForPage(homeFooter, 'contact'),
       ],
     },
     {
@@ -216,7 +279,7 @@ function buildStandardSystemPages(options: {
       systemKey: 'policies',
       seoDescription: `Políticas de entrega, troca e privacidade da ${options.storeName}`,
       sections: [
-        { ...headerSection, id: 'sec-policies-header' },
+        cloneSectionForPage(homeHeader, 'policies'),
         {
           id: 'sec-policies-body',
           name: 'Políticas da Loja',
@@ -262,7 +325,7 @@ function buildStandardSystemPages(options: {
             }),
           ],
         },
-        { ...footerSection, id: 'sec-policies-footer' },
+        cloneSectionForPage(homeFooter, 'policies'),
       ],
     },
   ];
@@ -1026,6 +1089,65 @@ const pizzeriaFornoTokens: BuilderDesignTokens = {
     headerHeight: 68,
     headerVariant: 'shopify',
     footerVariant: 'shopify',
+  },
+};
+
+// ============================================================================
+// 14. KIM SUSHI — IZAKAYA NOIR (Culinária Japonesa & Checkout Estilo Shopify)
+// ============================================================================
+const kimSushiIzakayaTokens: BuilderDesignTokens = {
+  colors: {
+    primary: '#B8461A',
+    secondary: '#121212',
+    accent: '#B8461A',
+    background: '#0A0A0A',
+    surface: '#121212',
+    textPrimary: '#F2F2F2',
+    textSecondary: '#9B9B9B',
+    border: '#262626',
+    success: '#22C55E',
+    warning: '#D97706',
+    error: '#EF4444',
+  },
+  typography: {
+    headingFont: 'Jost',
+    bodyFont: 'Jost',
+    buttonFont: 'Jost',
+    headingSize: 44,
+    subtitleSize: 22,
+    bodySize: 15,
+    headingWeight: 300,
+    bodyWeight: 300,
+    lineHeight: 1.5,
+    letterSpacing: 0.04,
+  },
+  buttons: {
+    shape: 'pill',
+    radius: 999,
+    height: 44,
+    paddingX: 24,
+    backgroundColor: '#B8461A',
+    textColor: '#FFFFFF',
+    borderColor: '#F2F2F2',
+    borderWidth: 1,
+    hoverEffect: 'outline',
+    clickEffect: 'subtle',
+  },
+  layout: {
+    maxWidth: 1220,
+    sectionGap: 0,
+    marginX: 24,
+    sectionPaddingY: 40,
+    productColumnsDesktop: 5,
+    productColumnsTablet: 3,
+    productColumnsMobile: 2,
+    productGap: 16,
+    cardWidth: 'standard',
+    cardRadius: 14,
+    imageStyle: 'clean',
+    headerHeight: 74,
+    headerVariant: 'izakaya',
+    footerVariant: 'izakaya',
   },
 };
 
@@ -3450,6 +3572,243 @@ export const BUILDER_TEMPLATES: readonly BuilderTemplateDefinition[] = [
               id: 'sec-piz-footer',
               name: 'Rodapé Completo',
               locked: true,
+            }),
+          ],
+        }),
+        updatedAt: new Date().toISOString(),
+      };
+    },
+  },
+  {
+    id: 'kim-sushi-izakaya',
+    name: 'Kim Sushi — Izakaya Noir',
+    shortDescription:
+      'Vitrine dark de alta gastronomia japonesa com tipografia Jost, ondas Seigaiha, cardápio 5 colunas e checkout estilo Shopify.',
+    description:
+      'Inspirado nos restaurantes japoneses contemporâneos: fundo obsidiana #0A0A0A, cards #121212 com brilho quente terracota #B8461A, tipografia Jost leve, abas em pílula por categoria, faixa de diferenciais e checkout completo em 3 etapas estilo Shopify.',
+    category: 'Premium',
+    niche: 'Culinária Japonesa & Sushi',
+    tags: ['Sushi & Japonesa', 'Dark Luxury', 'Estilo Shopify', 'Delivery', 'Restaurante'],
+    featured: true,
+    previewImageUrl: TEMPLATE_HERO_IMAGES.sushi,
+    previewAccent: '#B8461A',
+    previewSecondary: '#121212',
+    previewBackground: '#0A0A0A',
+    previewSurface: '#121212',
+    mobileOptimized: true,
+    createdAt: '2026-12-09',
+    version: '1.0.0',
+    highlights: [
+      'Tipografia Jost leve + paleta obsidiana #0A0A0A e terracota #B8461A',
+      'Hero cinematográfico com brasão Seigaiha, foto de estúdio e 3 diferenciais',
+      'Cardápio 5 colunas com filtros em pílula por categoria e adição rápida',
+      'Página de produto completa + Checkout em 3 etapas estilo Shopify + WhatsApp',
+    ],
+    createDocument: (meta) => {
+      const storeName = meta?.storeName || 'Kim Sushi';
+      return {
+        schemaVersion: BUILDER_SCHEMA_VERSION,
+        templateId: 'kim-sushi-izakaya',
+        templateName: 'Kim Sushi — Izakaya Noir',
+        templateVersion: '1.0.0',
+        activePageId: 'page-home',
+        tokens: JSON.parse(JSON.stringify(kimSushiIzakayaTokens)),
+        pages: buildStandardSystemPages({
+          storeName,
+          surfaceBg: '#121212',
+          headerStyle: 'izakaya',
+          productsCardStyle: 'izakaya',
+          showFacetedFilters: false,
+          borderBottomHeader: false,
+          homeSections: [
+            createSectionFromElement('store_header', {
+              id: 'sec-sushi-header',
+              name: 'Cabeçalho Izakaya',
+              locked: true,
+              settings: {
+                backgroundColor: '#0A0A0A',
+                backgroundImageUrl: null,
+                backgroundOverlayOpacity: 0,
+                paddingTop: 0,
+                paddingBottom: 0,
+                paddingX: 0,
+                width: 'full',
+                minHeight: 0,
+                alignment: 'left',
+                layout: 'stack',
+                gap: 0,
+              },
+              elements: [
+                createElementNode('store_header', {
+                  id: 'el-sushi-header',
+                  props: {
+                    showSearch: false,
+                    showCart: true,
+                    showNavigation: true,
+                    brandSubtitle: '寿司 · 日本料理',
+                    ctaText: 'Faça seu pedido',
+                  },
+                }),
+              ],
+            }),
+            createSectionFromElement('hero_banner', {
+              id: 'sec-sushi-hero',
+              name: 'Hero Culinária Japonesa',
+              settings: {
+                backgroundColor: '#0A0A0A',
+                backgroundImageUrl: null,
+                backgroundOverlayOpacity: 0,
+                paddingTop: 0,
+                paddingBottom: 0,
+                paddingX: 0,
+                width: 'full',
+                minHeight: 0,
+                alignment: 'left',
+                layout: 'stack',
+                gap: 0,
+              },
+              elements: [
+                createElementNode('hero_banner', {
+                  id: 'el-sushi-hero',
+                  props: {
+                    layout: 'izakaya',
+                    title: storeName,
+                    brandSubtitle: '寿司 · 日本料理',
+                    subtitle: 'SABOR AUTÊNTICO DA CULINÁRIA JAPONESA',
+                    ctaText: 'Faça seu pedido',
+                    imageUrl: TEMPLATE_HERO_IMAGES.sushi,
+                    useStoreBanners: false,
+                    perks: ['Delivery Rápido', 'Qualidade Garantida', 'Sabor Incomparável'],
+                  },
+                  style: { height: 580 },
+                }),
+              ],
+            }),
+            createSectionFromElement('product_grid', {
+              id: 'sec-sushi-menu',
+              name: 'Nosso Cardápio',
+              settings: {
+                backgroundColor: '#0A0A0A',
+                backgroundImageUrl: null,
+                backgroundOverlayOpacity: 0,
+                paddingTop: 52,
+                paddingBottom: 40,
+                paddingX: 20,
+                width: 'contained',
+                minHeight: 0,
+                alignment: 'left',
+                layout: 'stack',
+                gap: 0,
+              },
+              elements: [
+                createElementNode('product_grid', {
+                  id: 'el-sushi-menu',
+                  props: {
+                    eyebrow: 'NOSSO',
+                    title: 'CARDÁPIO',
+                    cardStyle: 'izakaya',
+                    showCategoryFilter: true,
+                    showSearchFilter: false,
+                    maxItems: 20,
+                  },
+                }),
+              ],
+            }),
+            createSectionFromElement('store_benefits', {
+              id: 'sec-sushi-benefits',
+              name: 'Diferenciais da Casa',
+              settings: {
+                backgroundColor: '#0A0A0A',
+                backgroundImageUrl: null,
+                backgroundOverlayOpacity: 0,
+                paddingTop: 12,
+                paddingBottom: 20,
+                paddingX: 0,
+                width: 'full',
+                minHeight: 0,
+                alignment: 'center',
+                layout: 'stack',
+                gap: 0,
+              },
+              elements: [
+                createElementNode('store_benefits', {
+                  id: 'el-sushi-benefits',
+                  props: {
+                    variant: 'izakaya',
+                    items: [
+                      {
+                        title: 'Pedido direto pelo WhatsApp',
+                        description: 'Checkout ágil em 3 passos',
+                      },
+                      {
+                        title: 'Entrega em toda a região',
+                        description: 'Embalagem térmica preservada',
+                      },
+                      {
+                        title: 'Diversas formas de pagamento',
+                        description: 'PIX, cartão ou dinheiro',
+                      },
+                    ],
+                  },
+                }),
+              ],
+            }),
+            createSectionFromElement('promo_banner', {
+              id: 'sec-sushi-banner',
+              name: 'Banner Editorial Sushi',
+              settings: {
+                backgroundColor: '#0A0A0A',
+                backgroundImageUrl: null,
+                backgroundOverlayOpacity: 0,
+                paddingTop: 20,
+                paddingBottom: 60,
+                paddingX: 20,
+                width: 'contained',
+                minHeight: 0,
+                alignment: 'left',
+                layout: 'stack',
+                gap: 0,
+              },
+              elements: [
+                createElementNode('promo_banner', {
+                  id: 'el-sushi-banner',
+                  props: {
+                    variant: 'izakaya',
+                    title: 'Experimente o melhor da',
+                    highlightText: 'culinária japonesa!',
+                    description: 'Qualidade, sabor e praticidade no seu dia a dia.',
+                    ctaText: 'Faça seu pedido',
+                    imageUrl: TEMPLATE_HERO_IMAGES.sushiBanner,
+                  },
+                }),
+              ],
+            }),
+            createSectionFromElement('store_footer', {
+              id: 'sec-sushi-footer',
+              name: 'Rodapé Izakaya',
+              locked: true,
+              settings: {
+                backgroundColor: '#0A0A0A',
+                backgroundImageUrl: null,
+                backgroundOverlayOpacity: 0,
+                paddingTop: 0,
+                paddingBottom: 0,
+                paddingX: 0,
+                width: 'full',
+                minHeight: 0,
+                alignment: 'left',
+                layout: 'stack',
+                gap: 0,
+              },
+              elements: [
+                createElementNode('store_footer', {
+                  id: 'el-sushi-footer',
+                  props: {
+                    brandSubtitle: '寿司 · 日本料理',
+                    copyrightNote: 'SUSHI DE QUALIDADE, SEMPRE COM VOCÊ',
+                  },
+                }),
+              ],
             }),
           ],
         }),

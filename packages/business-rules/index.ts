@@ -3,4 +3,5 @@ export * from './loyalty';
 export * from './orders';
 export * from './rbac';
 export * from './whatsappOrder';
+export * from './deliveryLocation';
 

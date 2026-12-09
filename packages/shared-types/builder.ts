@@ -107,8 +107,8 @@ export interface BuilderTypographyTokens {
   headingSize: number; // px (22..64)
   subtitleSize: number; // px (16..34)
   bodySize: number; // px (13..20)
-  headingWeight: 500 | 600 | 700 | 800;
-  bodyWeight: 400 | 500 | 600;
+  headingWeight: 300 | 400 | 500 | 600 | 700 | 800;
+  bodyWeight: 300 | 400 | 500 | 600;
   lineHeight: number; // 1.1..2.0
   letterSpacing: number; // -0.05..0.15 em
 }
@@ -145,8 +145,8 @@ export interface BuilderLayoutTokens {
   cardRadius: number; // 0..32
   imageStyle: BuilderImageStyle;
   headerHeight: number; // 56..104
-  headerVariant: 'classic' | 'centered' | 'minimal' | 'editorial' | 'bold' | 'shopify';
-  footerVariant: 'classic' | 'minimal' | 'columns' | 'dark' | 'shopify';
+  headerVariant: 'classic' | 'centered' | 'minimal' | 'editorial' | 'bold' | 'shopify' | 'izakaya';
+  footerVariant: 'classic' | 'minimal' | 'columns' | 'dark' | 'shopify' | 'izakaya';
 }
 
 export interface BuilderDesignTokens {

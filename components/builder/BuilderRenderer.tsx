@@ -18,7 +18,10 @@ import {
   EyeOff,
   GripVertical,
   Heart,
+  Loader2,
+  LocateFixed,
   Lock,
+  MapPin,
   MessageCircle,
   Minus,
   Plus,
@@ -62,6 +65,7 @@ import {
   applyDocumentScrollbarColor,
   ensureAllowedStoreFontLoaded,
 } from '../../src/lib/applyStoreBranding';
+import { sanitizeDeliveryLocation } from '../../packages/validation';
 import { useAppContext } from '../../store';
 import {
   CartItem,
@@ -115,6 +119,25 @@ function getDiscountPct(product: Product): number {
     return Math.round(((product.price - product.promotionPrice) / product.price) * 100);
   }
   return 0;
+}
+
+function isHexDark(hex?: string | null): boolean {
+  if (!hex || typeof hex !== 'string') return false;
+  const cleaned = hex.trim().replace('#', '');
+  const full =
+    cleaned.length === 3
+      ? cleaned
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : cleaned;
+  if (full.length !== 6) return false;
+  const r = parseInt(full.slice(0, 2), 16);
+  const g = parseInt(full.slice(2, 4), 16);
+  const b = parseInt(full.slice(4, 6), 16);
+  if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return false;
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luminance < 0.45;
 }
 
 interface DropInsertionLineProps {
@@ -583,10 +606,71 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
     landmark: '',
     city: store.city || '',
     state: '',
+    deliveryLocation: undefined,
     paymentMethod: 'Pix',
     changeFor: '',
     couponCode: '',
   });
+  const [geoStatus, setGeoStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
+  const [geoFeedback, setGeoFeedback] = useState<string | null>(null);
+
+  const handleCaptureCurrentLocation = () => {
+    if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
+      setGeoStatus('error');
+      setGeoFeedback(
+        'Geolocalização não disponível neste navegador. Continue normalmente com o endereço digitado.'
+      );
+      return;
+    }
+
+    setGeoStatus('loading');
+    setGeoFeedback(null);
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const sanitized = sanitizeDeliveryLocation({
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+          accuracy: position.coords.accuracy,
+        });
+        if (!sanitized) {
+          setGeoStatus('error');
+          setGeoFeedback('Não foi possível validar as coordenadas obtidas. Continue com seu endereço.');
+          return;
+        }
+        setCheckoutData((prev) => ({ ...prev, deliveryLocation: sanitized }));
+        setGeoStatus('success');
+        setGeoFeedback('Localização precisa anexada ao pedido.');
+      },
+      (error) => {
+        setGeoStatus('error');
+        if (error.code === error.PERMISSION_DENIED) {
+          setGeoFeedback(
+            'Permissão de localização negada. Sem problemas — você pode concluir o pedido apenas com o endereço.'
+          );
+        } else if (error.code === error.TIMEOUT) {
+          setGeoFeedback(
+            'Tempo esgotado ao buscar o GPS. Tente novamente ou prossiga com o endereço preenchido.'
+          );
+        } else {
+          setGeoFeedback(
+            'Localização indisponível no momento. Você pode finalizar normalmente usando o endereço.'
+          );
+        }
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 10000,
+        maximumAge: 60000,
+      }
+    );
+  };
+
+  const handleClearCurrentLocation = () => {
+    setCheckoutData((prev) => ({ ...prev, deliveryLocation: undefined }));
+    setGeoStatus('idle');
+    setGeoFeedback(null);
+  };
 
   // Cor efetiva da barra de rolagem (cor personalizada no editor ou cor primária da loja)
   const effectiveScrollbarColor =
@@ -1016,6 +1100,11 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
               .join(' - ')
           : undefined;
 
+      const deliveryLocation =
+        checkoutData.method === 'delivery'
+          ? sanitizeDeliveryLocation(checkoutData.deliveryLocation)
+          : undefined;
+
       const snapshotItems = [...cart];
       const trackingPath = buildOrderTrackingPath(orderId, effectiveStoreSlug);
       const trackingUrl = buildOrderTrackingUrl(orderId, effectiveStoreSlug);
@@ -1029,6 +1118,7 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
         method: checkoutData.method,
         address: addressLine,
         deliveryDetails,
+        deliveryLocation,
         items: snapshotItems,
         subtotal: cartSubtotal,
         deliveryFee,
@@ -1056,6 +1146,7 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
         discount: couponDiscount,
         address: addressLine,
         deliveryDetails,
+        deliveryLocation,
         totalValue: cartSubtotal,
         finalValue: cartTotal,
         items: snapshotItems,
@@ -1126,16 +1217,43 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
     },
   };
 
+  const themeColors = builderDoc.tokens.colors;
+  const themeTypography = builderDoc.tokens.typography;
+  const themeButtons = builderDoc.tokens.buttons;
+  const themeLayout = builderDoc.tokens.layout;
+  const isDarkTheme = isHexDark(themeColors.background);
+  const isIzakayaTheme = themeLayout.headerVariant === 'izakaya';
+  const headingFontFamily = `'${themeTypography.headingFont}', sans-serif`;
+  const bodyFontFamily = `'${themeTypography.bodyFont}', sans-serif`;
+  const buttonFontFamily = `'${themeTypography.buttonFont}', sans-serif`;
+  const elevatedSurfaceBg =
+    themeColors.surface.toLowerCase() === themeColors.background.toLowerCase()
+      ? isDarkTheme
+        ? '#141414'
+        : '#F8FAFC'
+      : themeColors.surface;
+  const inputSurfaceBg = isDarkTheme ? themeColors.background : '#FFFFFF';
+  const subtlePillBg = isDarkTheme ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.04)';
+  const strongBorderColor = isDarkTheme ? 'rgba(255,255,255,0.28)' : themeColors.border;
+  const checkoutCardRadius = `${Math.max(12, themeLayout.cardRadius)}px`;
+  const buttonRadiusPx = `${themeButtons.radius}px`;
+  const checkoutInputStyle: React.CSSProperties = {
+    backgroundColor: inputSurfaceBg,
+    borderColor: themeColors.border,
+    color: themeColors.textPrimary,
+    fontFamily: bodyFontFamily,
+  };
+
   const tokenCssVars: React.CSSProperties = {
-    backgroundColor: builderDoc.tokens.colors.background,
-    color: builderDoc.tokens.colors.textPrimary,
-    fontFamily: `'${builderDoc.tokens.typography.bodyFont}', sans-serif`,
-    ['--primary-color' as string]: builderDoc.tokens.colors.primary,
-    ['--builder-primary' as string]: builderDoc.tokens.colors.primary,
-    ['--builder-secondary' as string]: builderDoc.tokens.colors.secondary,
-    ['--builder-accent' as string]: builderDoc.tokens.colors.accent,
-    ['--builder-bg' as string]: builderDoc.tokens.colors.background,
-    ['--builder-surface' as string]: builderDoc.tokens.colors.surface,
+    backgroundColor: themeColors.background,
+    color: themeColors.textPrimary,
+    fontFamily: bodyFontFamily,
+    ['--primary-color' as string]: themeColors.primary,
+    ['--builder-primary' as string]: themeColors.primary,
+    ['--builder-secondary' as string]: themeColors.secondary,
+    ['--builder-accent' as string]: themeColors.accent,
+    ['--builder-bg' as string]: themeColors.background,
+    ['--builder-surface' as string]: themeColors.surface,
     ['--scrollbar-thumb' as string]: effectiveScrollbarColor,
     ['--scrollbar-thumb-hover' as string]: effectiveScrollbarColor,
   };
@@ -1218,18 +1336,21 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
       {cartFeedbackToast && mode !== 'editor' && (
         <div
           style={{
-            backgroundColor: builderDoc.tokens.colors.secondary,
-            color: '#FFFFFF',
+            backgroundColor: isDarkTheme ? elevatedSurfaceBg : themeColors.secondary,
+            color: isDarkTheme ? themeColors.textPrimary : '#FFFFFF',
+            borderColor: themeColors.border,
+            fontFamily: bodyFontFamily,
           }}
-          className="fixed bottom-4 left-3 right-3 sm:left-auto sm:right-5 sm:bottom-5 sm:max-w-sm z-[140] px-4 py-3 rounded-xl shadow-xl flex items-center justify-between gap-3 text-xs font-semibold"
+          className="fixed bottom-4 left-3 right-3 sm:left-auto sm:right-5 sm:bottom-5 sm:max-w-sm z-[140] px-4 py-3 rounded-xl border shadow-xl flex items-center justify-between gap-3 text-xs font-semibold"
         >
           <div className="flex items-center gap-2.5 min-w-0">
-            <ShoppingBag className="w-4 h-4 shrink-0" />
+            <ShoppingBag className="w-4 h-4 shrink-0" style={{ color: themeColors.primary }} />
             <span className="truncate">{cartFeedbackToast}</span>
           </div>
           <button
             type="button"
             onClick={() => setIsCartOpen(true)}
+            style={{ color: isDarkTheme ? themeColors.primary : '#FFFFFF' }}
             className="underline font-bold shrink-0 py-1"
           >
             Ver sacola
@@ -1238,10 +1359,17 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
       )}
 
       {/* =====================================================================
-          PÁGINA COMPLETA DO PRODUTO (INTEGRADA NA LOJA — SEM POPUP)
+          PÁGINA COMPLETA DO PRODUTO (INTEGRADA NA LOJA — HERDA O TEMA ATIVO)
          ===================================================================== */}
       {isViewingProductPage && selectedProduct ? (
-        <div className="min-h-screen flex flex-col">
+        <div
+          style={{
+            backgroundColor: themeColors.background,
+            color: themeColors.textPrimary,
+            fontFamily: bodyFontFamily,
+          }}
+          className="min-h-screen flex flex-col"
+        >
           {/* Cabeçalho da loja preservado */}
           <div>
             {pdpHeaderSections.map((section, idx) => (
@@ -1253,456 +1381,616 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                 pageId={currentPage?.id || 'pdp'}
                 mode={mode}
                 device={device}
-                maxWidth={builderDoc.tokens.layout.maxWidth}
+                maxWidth={themeLayout.maxWidth}
                 selection={null}
                 renderCtx={renderCtx}
               />
             ))}
           </div>
 
-          {/* Conteúdo principal da Página do Produto */}
-          <main
+          {/* Conteúdo principal da Página do Produto (100% integrado à paleta e tipografia do template) */}
+          <div
             style={{
-              maxWidth: `${builderDoc.tokens.layout.maxWidth}px`,
+              backgroundColor: themeColors.background,
+              color: themeColors.textPrimary,
+              fontFamily: bodyFontFamily,
             }}
-            className="w-full mx-auto px-3 sm:px-6 lg:px-8 pt-5 pb-24 sm:py-10 flex-1 space-y-10 sm:space-y-12"
+            className="w-full flex-1"
           >
-            {/* Breadcrumb + Voltar */}
-            <div
-              style={{ borderColor: builderDoc.tokens.colors.border }}
-              className="pb-4 border-b flex flex-wrap items-center justify-between gap-3"
+            <main
+              style={{
+                maxWidth: `${themeLayout.maxWidth}px`,
+              }}
+              className="w-full mx-auto px-3 sm:px-6 lg:px-8 pt-5 pb-24 sm:py-10 space-y-10 sm:space-y-12"
             >
-              <nav
-                aria-label="Navegação estrutural"
-                className="flex items-center gap-1.5 text-xs text-slate-500 overflow-x-auto scrollbar-hide"
+              {/* Breadcrumb + Voltar */}
+              <div
+                style={{ borderColor: themeColors.border }}
+                className="pb-4 border-b flex flex-wrap items-center justify-between gap-3"
               >
+                <nav
+                  aria-label="Navegação estrutural"
+                  style={{ color: themeColors.textSecondary }}
+                  className="flex items-center gap-1.5 text-xs overflow-x-auto scrollbar-hide"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setSelectedProduct(null)}
+                    className="hover:underline shrink-0"
+                  >
+                    Início
+                  </button>
+                  <ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-60" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedCategory(selectedProduct.category);
+                      setSelectedProduct(null);
+                    }}
+                    className="hover:underline shrink-0"
+                  >
+                    {selectedProduct.category}
+                  </button>
+                  <ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-60" />
+                  <span
+                    style={{ color: themeColors.textPrimary }}
+                    className="font-semibold truncate"
+                  >
+                    {selectedProduct.name}
+                  </span>
+                </nav>
+
                 <button
                   type="button"
                   onClick={() => setSelectedProduct(null)}
-                  className="hover:underline shrink-0"
+                  style={{ color: themeColors.textSecondary }}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold hover:opacity-80 transition-opacity shrink-0"
                 >
-                  Início
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  Voltar à vitrine
                 </button>
-                <ChevronRight className="w-3.5 h-3.5 shrink-0" />
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedCategory(selectedProduct.category);
-                    setSelectedProduct(null);
-                  }}
-                  className="hover:underline shrink-0"
-                >
-                  {selectedProduct.category}
-                </button>
-                <ChevronRight className="w-3.5 h-3.5 shrink-0" />
-                <span className="font-semibold text-slate-900 truncate">
-                  {selectedProduct.name}
-                </span>
-              </nav>
-
-              <button
-                type="button"
-                onClick={() => setSelectedProduct(null)}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-950 transition-colors shrink-0"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                Voltar à vitrine
-              </button>
-            </div>
-
-            {/* Grid principal 2 colunas estilo Shopify */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-start">
-              {/* Coluna Esquerda: Galeria com Zoom Lupa + Ampliar Fullscreen */}
-              <div className="space-y-3 lg:sticky lg:top-24">
-                <div
-                  style={{
-                    borderColor: builderDoc.tokens.colors.border,
-                    borderRadius: `${builderDoc.tokens.layout.cardRadius}px`,
-                  }}
-                  onMouseEnter={() => setIsHoverZooming(true)}
-                  onMouseLeave={() => {
-                    setIsHoverZooming(false);
-                    setZoomOrigin({ x: 50, y: 50 });
-                  }}
-                  onMouseMove={handleProductImageMouseMove}
-                  onClick={openImageLightbox}
-                  className="group/img relative aspect-square bg-[#FAFAFA] border overflow-hidden cursor-zoom-in select-none"
-                >
-                  <img
-                    src={activeProductImage}
-                    alt={selectedProduct.name}
-                    referrerPolicy="no-referrer"
-                    style={{
-                      transform: isHoverZooming ? 'scale(2.15)' : 'scale(1)',
-                      transformOrigin: `${zoomOrigin.x}% ${zoomOrigin.y}%`,
-                    }}
-                    className="w-full h-full object-cover transition-transform duration-150 ease-out will-change-transform"
-                  />
-
-                  {(getDiscountPct(selectedProduct) > 0 || selectedProduct.onOffer) && (
-                    <span className="absolute top-3 left-3 px-2.5 py-1 rounded bg-[#111827] text-white text-[11px] font-bold uppercase tracking-wider tabular-nums pointer-events-none">
-                      {getDiscountPct(selectedProduct) > 0
-                        ? `${getDiscountPct(selectedProduct)}% OFF`
-                        : 'OFERTA'}
-                    </span>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      openImageLightbox();
-                    }}
-                    aria-label="Ampliar imagem do produto"
-                    className="absolute bottom-3 right-3 px-3 py-1.5 rounded-lg bg-white/95 text-slate-900 border border-slate-200 shadow-sm text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-white transition-colors"
-                  >
-                    <ZoomIn className="w-3.5 h-3.5" />
-                    <span>Ampliar</span>
-                  </button>
-                </div>
-
-                <p className="text-[11px] text-slate-400 hidden sm:block">
-                  Passe o mouse sobre a foto para dar zoom ou clique para ampliar em tela cheia.
-                </p>
-
-                {galleryImages.length > 1 && (
-                  <div className="flex gap-2.5 overflow-x-auto pb-1">
-                    {galleryImages.map((img, i) => (
-                      <button
-                        key={img}
-                        type="button"
-                        onClick={() => setActiveGalleryIdx(i)}
-                        style={{
-                          borderColor:
-                            activeGalleryIdx === i
-                              ? builderDoc.tokens.colors.primary
-                              : builderDoc.tokens.colors.border,
-                        }}
-                        className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden border-2 shrink-0 bg-slate-50 transition-all"
-                      >
-                        <img
-                          src={img}
-                          alt={`${selectedProduct.name} - foto ${i + 1}`}
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover"
-                        />
-                      </button>
-                    ))}
-                  </div>
-                )}
               </div>
 
-              {/* Coluna Direita: Info + Variações + CTAs */}
-              <div className="space-y-5">
-                <div>
-                  <div className="flex items-start justify-between gap-3">
-                    <h1
+              {/* Grid principal 2 colunas */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-start">
+                {/* Coluna Esquerda: Galeria com Zoom Lupa + Ampliar Fullscreen */}
+                <div className="space-y-3 lg:sticky lg:top-24">
+                  <div
+                    style={{
+                      backgroundColor: elevatedSurfaceBg,
+                      borderColor: themeColors.border,
+                      borderRadius: `${themeLayout.cardRadius}px`,
+                    }}
+                    onMouseEnter={() => setIsHoverZooming(true)}
+                    onMouseLeave={() => {
+                      setIsHoverZooming(false);
+                      setZoomOrigin({ x: 50, y: 50 });
+                    }}
+                    onMouseMove={handleProductImageMouseMove}
+                    onClick={openImageLightbox}
+                    className="group/img relative aspect-square border overflow-hidden cursor-zoom-in select-none"
+                  >
+                    <img
+                      src={activeProductImage}
+                      alt={selectedProduct.name}
+                      referrerPolicy="no-referrer"
                       style={{
-                        fontFamily: `'${builderDoc.tokens.typography.headingFont}', sans-serif`,
+                        transform: isHoverZooming ? 'scale(2.15)' : 'scale(1)',
+                        transformOrigin: `${zoomOrigin.x}% ${zoomOrigin.y}%`,
                       }}
-                      className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight leading-tight"
-                    >
-                      {selectedProduct.name}
-                    </h1>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => handleToggleWishlist(selectedProduct.id)}
-                        className="w-10 h-10 rounded-full border border-slate-200 flex items-center justify-center text-slate-600 hover:text-rose-500"
-                        aria-label="Favoritar"
-                      >
-                        <Heart
-                          className={`w-4 h-4 ${
-                            wishlistIds.has(selectedProduct.id)
-                              ? 'fill-rose-500 text-rose-500'
-                              : ''
-                          }`}
-                        />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          navigator.clipboard?.writeText(window.location.href).catch(() => undefined);
-                          setCopiedShareLink(true);
-                          setTimeout(() => setCopiedShareLink(false), 1800);
+                      className="w-full h-full object-cover transition-transform duration-150 ease-out will-change-transform"
+                    />
+
+                    {(getDiscountPct(selectedProduct) > 0 || selectedProduct.onOffer) && (
+                      <span
+                        style={{
+                          backgroundColor: themeColors.primary,
+                          color: themeButtons.textColor,
                         }}
-                        className="w-10 h-10 rounded-full border border-slate-200 flex items-center justify-center text-slate-600 hover:text-slate-900"
-                        aria-label="Compartilhar"
-                        title={copiedShareLink ? 'Link copiado!' : 'Compartilhar link'}
+                        className="absolute top-3 left-3 px-2.5 py-1 rounded text-[11px] font-bold uppercase tracking-wider tabular-nums pointer-events-none"
                       >
-                        {copiedShareLink ? (
-                          <Check className="w-4 h-4 text-emerald-600" />
-                        ) : (
-                          <Share2 className="w-4 h-4" />
-                        )}
+                        {getDiscountPct(selectedProduct) > 0
+                          ? `${getDiscountPct(selectedProduct)}% OFF`
+                          : 'OFERTA'}
+                      </span>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openImageLightbox();
+                      }}
+                      aria-label="Ampliar imagem do produto"
+                      style={{
+                        backgroundColor: isDarkTheme
+                          ? 'rgba(10, 10, 10, 0.82)'
+                          : 'rgba(255, 255, 255, 0.94)',
+                        color: themeColors.textPrimary,
+                        borderColor: themeColors.border,
+                        fontFamily: buttonFontFamily,
+                      }}
+                      className="absolute bottom-3 right-3 px-3 py-1.5 rounded-lg border shadow-sm text-xs font-semibold inline-flex items-center gap-1.5 hover:opacity-95 transition-opacity backdrop-blur-sm"
+                    >
+                      <ZoomIn className="w-3.5 h-3.5" />
+                      <span>Ampliar</span>
+                    </button>
+                  </div>
+
+                  <p
+                    style={{ color: themeColors.textSecondary }}
+                    className="text-[11px] hidden sm:block opacity-80"
+                  >
+                    Passe o mouse sobre a foto para dar zoom ou clique para ampliar em tela cheia.
+                  </p>
+
+                  {galleryImages.length > 1 && (
+                    <div className="flex gap-2.5 overflow-x-auto pb-1">
+                      {galleryImages.map((img, i) => (
+                        <button
+                          key={img}
+                          type="button"
+                          onClick={() => setActiveGalleryIdx(i)}
+                          style={{
+                            backgroundColor: elevatedSurfaceBg,
+                            borderColor:
+                              activeGalleryIdx === i ? themeColors.primary : themeColors.border,
+                          }}
+                          className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden border-2 shrink-0 transition-all"
+                        >
+                          <img
+                            src={img}
+                            alt={`${selectedProduct.name} - foto ${i + 1}`}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover"
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Coluna Direita: Info + Variações + CTAs */}
+                <div className="space-y-5">
+                  <div>
+                    <div className="flex items-start justify-between gap-3">
+                      <h1
+                        style={{
+                          fontFamily: headingFontFamily,
+                          color: themeColors.textPrimary,
+                          fontWeight: isIzakayaTheme ? 400 : themeTypography.headingWeight,
+                        }}
+                        className={`text-2xl sm:text-3xl lg:text-4xl leading-tight ${
+                          isIzakayaTheme ? 'tracking-wide' : 'tracking-tight'
+                        }`}
+                      >
+                        {selectedProduct.name}
+                      </h1>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleWishlist(selectedProduct.id)}
+                          style={{
+                            backgroundColor: elevatedSurfaceBg,
+                            borderColor: themeColors.border,
+                            color: themeColors.textSecondary,
+                          }}
+                          className="w-10 h-10 rounded-full border flex items-center justify-center hover:text-rose-500 transition-colors"
+                          aria-label="Favoritar"
+                        >
+                          <Heart
+                            className={`w-4 h-4 ${
+                              wishlistIds.has(selectedProduct.id)
+                                ? 'fill-rose-500 text-rose-500'
+                                : ''
+                            }`}
+                          />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard?.writeText(window.location.href).catch(() => undefined);
+                            setCopiedShareLink(true);
+                            setTimeout(() => setCopiedShareLink(false), 1800);
+                          }}
+                          style={{
+                            backgroundColor: elevatedSurfaceBg,
+                            borderColor: themeColors.border,
+                            color: themeColors.textSecondary,
+                          }}
+                          className="w-10 h-10 rounded-full border flex items-center justify-center hover:opacity-80 transition-opacity"
+                          aria-label="Compartilhar"
+                          title={copiedShareLink ? 'Link copiado!' : 'Compartilhar link'}
+                        >
+                          {copiedShareLink ? (
+                            <Check className="w-4 h-4" style={{ color: themeColors.success }} />
+                          ) : (
+                            <Share2 className="w-4 h-4" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                    <p
+                      style={{ color: themeColors.textSecondary }}
+                      className="text-[11px] font-semibold uppercase tracking-[0.16em] mt-1.5"
+                    >
+                      {selectedProduct.brand || selectedProduct.category}
+                    </p>
+                  </div>
+
+                  {/* Preço */}
+                  <div className="space-y-1 tabular-nums">
+                    {selectedProduct.promotionPrice &&
+                      selectedProduct.promotionPrice < selectedProduct.price && (
+                        <p
+                          style={{ color: themeColors.textSecondary }}
+                          className="text-sm line-through opacity-75"
+                        >
+                          {formatMoney(selectedProduct.price)}
+                        </p>
+                      )}
+                    <p
+                      style={{
+                        fontFamily: headingFontFamily,
+                        color: themeColors.textPrimary,
+                        fontWeight: isIzakayaTheme ? 500 : 800,
+                      }}
+                      className="text-3xl sm:text-4xl tracking-tight"
+                    >
+                      {formatMoney(selectedProductUnitPrice)}
+                    </p>
+                    <p style={{ color: themeColors.textSecondary }} className="text-xs">
+                      Aceita parcelamento. Combine a forma de pagamento no WhatsApp.
+                    </p>
+                  </div>
+
+                  {/* Seletor de Variações & Cores */}
+                  {selectedProduct.modifiers && selectedProduct.modifiers.length > 0 && (
+                    <div
+                      className="space-y-4 pt-3 border-t"
+                      style={{ borderColor: themeColors.border }}
+                    >
+                      {selectedProduct.modifiers.map((group) => {
+                        const chosenIds = selectedOptionsByGroup[group.id] || [];
+                        const hasColorDots =
+                          group.displayType === 'color_swatch' ||
+                          group.options.some((o) => Boolean(o.colorHex));
+                        return (
+                          <div key={group.id} className="space-y-2">
+                            <div className="flex items-center justify-between">
+                              <span
+                                style={{ color: themeColors.textPrimary }}
+                                className="text-xs font-semibold"
+                              >
+                                {group.name}
+                              </span>
+                              <span
+                                style={{ color: themeColors.textSecondary }}
+                                className="text-[11px]"
+                              >
+                                {group.min > 0 ? 'Obrigatório' : 'Opcional'}
+                                {group.max > 1 ? ` · até ${group.max}` : ''}
+                              </span>
+                            </div>
+                            <div className="flex flex-wrap gap-2">
+                              {group.options.map((opt) => {
+                                const isSelected = chosenIds.includes(opt.id);
+                                const outOfStock = opt.inStock === false;
+                                return (
+                                  <button
+                                    key={opt.id}
+                                    type="button"
+                                    disabled={outOfStock}
+                                    onClick={() => toggleProductOption(group, opt)}
+                                    style={{
+                                      borderColor: isSelected
+                                        ? themeColors.primary
+                                        : themeColors.border,
+                                      backgroundColor: isSelected
+                                        ? `${themeColors.primary}1F`
+                                        : elevatedSurfaceBg,
+                                      color: themeColors.textPrimary,
+                                      fontFamily: buttonFontFamily,
+                                      borderRadius: `${Math.min(12, themeButtons.radius)}px`,
+                                    }}
+                                    className={`inline-flex items-center gap-2 px-3.5 py-2 border-2 text-xs font-semibold transition-all ${
+                                      outOfStock
+                                        ? 'opacity-40 line-through cursor-not-allowed'
+                                        : 'hover:opacity-90'
+                                    }`}
+                                  >
+                                    {hasColorDots && opt.colorHex && (
+                                      <span
+                                        className="w-4 h-4 rounded-full border shrink-0"
+                                        style={{
+                                          backgroundColor: opt.colorHex,
+                                          borderColor: themeColors.border,
+                                        }}
+                                      />
+                                    )}
+                                    <span>{opt.name}</span>
+                                    {opt.price > 0 && (
+                                      <span
+                                        style={{ color: themeColors.textSecondary }}
+                                        className="text-[11px] tabular-nums"
+                                      >
+                                        +{formatMoney(opt.price)}
+                                      </span>
+                                    )}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {/* Quantidade */}
+                  <div className="space-y-2">
+                    <span
+                      style={{ color: themeColors.textPrimary }}
+                      className="text-xs font-semibold block"
+                    >
+                      Quantidade
+                    </span>
+                    <div
+                      style={{
+                        borderColor: themeColors.border,
+                        backgroundColor: elevatedSurfaceBg,
+                        color: themeColors.textPrimary,
+                        borderRadius: `${Math.min(14, Math.max(8, themeButtons.radius))}px`,
+                      }}
+                      className="inline-flex items-center gap-2 px-1.5 py-1 border"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setDetailQty((q) => Math.max(1, q - 1))}
+                        style={{ color: themeColors.textSecondary }}
+                        className="w-10 h-10 flex items-center justify-center hover:opacity-80"
+                        aria-label="Diminuir quantidade"
+                      >
+                        <Minus className="w-3.5 h-3.5" />
+                      </button>
+                      <span className="font-bold text-sm tabular-nums w-7 text-center">
+                        {detailQty}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setDetailQty((q) => q + 1)}
+                        style={{ color: themeColors.textSecondary }}
+                        className="w-10 h-10 flex items-center justify-center hover:opacity-80"
+                        aria-label="Aumentar quantidade"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
                       </button>
                     </div>
                   </div>
-                  <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-400 mt-1.5">
-                    {selectedProduct.brand || selectedProduct.category}
-                  </p>
-                </div>
 
-                {/* Preço */}
-                <div className="space-y-1 tabular-nums">
-                  {selectedProduct.promotionPrice &&
-                    selectedProduct.promotionPrice < selectedProduct.price && (
-                      <p className="text-sm text-slate-400 line-through">
-                        {formatMoney(selectedProduct.price)}
+                  {/* Aviso de variação obrigatória faltando */}
+                  {(missingRequiredGroups.length > 0 || pdpValidationHint) && (
+                    <p
+                      style={{
+                        backgroundColor: isDarkTheme ? 'rgba(245, 158, 11, 0.14)' : '#FFFBEB',
+                        borderColor: isDarkTheme ? 'rgba(245, 158, 11, 0.35)' : '#FDE68A',
+                        color: isDarkTheme ? '#FCD34D' : '#B45309',
+                      }}
+                      className="text-xs font-semibold border px-3 py-2 rounded-lg"
+                    >
+                      {pdpValidationHint || `Selecione: ${missingRequiredGroups.join(', ')}`}
+                    </p>
+                  )}
+
+                  {/* Botões ADICIONAR AO CARRINHO (outline) + COMPRAR AGORA (cor da loja) */}
+                  <div className="space-y-2.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => handlePdpAdd(false)}
+                      style={{
+                        borderColor: strongBorderColor,
+                        backgroundColor: isDarkTheme ? 'rgba(255,255,255,0.04)' : elevatedSurfaceBg,
+                        color: themeColors.textPrimary,
+                        borderRadius: buttonRadiusPx,
+                        fontFamily: buttonFontFamily,
+                        height: '48px',
+                      }}
+                      className="w-full border font-semibold text-xs uppercase tracking-wider flex items-center justify-center gap-2 hover:opacity-85 transition-opacity"
+                    >
+                      <ShoppingCart className="w-4 h-4" />
+                      ADICIONAR AO CARRINHO
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handlePdpAdd(true)}
+                      style={{
+                        backgroundColor: themeColors.primary,
+                        color: themeButtons.textColor,
+                        borderRadius: buttonRadiusPx,
+                        fontFamily: buttonFontFamily,
+                        height: '48px',
+                        opacity: missingRequiredGroups.length > 0 ? 0.65 : 1,
+                      }}
+                      className="w-full font-semibold text-xs uppercase tracking-wider flex items-center justify-center gap-2 hover:brightness-95 transition-all"
+                    >
+                      <MessageCircle className="w-4 h-4" />
+                      COMPRAR AGORA
+                    </button>
+                  </div>
+
+                  {/* Selo PIX e garantias */}
+                  <div className="space-y-2.5 pt-2">
+                    <div
+                      style={{
+                        borderColor: themeColors.border,
+                        backgroundColor: elevatedSurfaceBg,
+                        color: themeColors.textPrimary,
+                      }}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11px] font-semibold"
+                    >
+                      <QrCode className="w-3.5 h-3.5" style={{ color: themeColors.success }} />
+                      Aceitamos PIX
+                    </div>
+                    <p style={{ color: themeColors.textSecondary }} className="text-[11px]">
+                      Compra finalizada pelo WhatsApp: você confere o pedido no carrinho e informa seus dados no checkout.
+                    </p>
+                    <div
+                      style={{
+                        borderColor: themeColors.border,
+                        color: themeColors.textSecondary,
+                      }}
+                      className="pt-3 border-t space-y-1.5 text-xs"
+                    >
+                      <p className="flex items-center gap-2">
+                        <Truck className="w-3.5 h-3.5 opacity-75 shrink-0" />
+                        Envio rápido e seguro para toda a região
                       </p>
-                    )}
-                  <p className="text-3xl sm:text-4xl font-extrabold tracking-tight">
-                    {formatMoney(selectedProductUnitPrice)}
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    Aceita parcelamento. Combine a forma de pagamento no WhatsApp.
-                  </p>
-                </div>
+                      <p className="flex items-center gap-2">
+                        <ShieldCheck className="w-3.5 h-3.5 opacity-75 shrink-0" />
+                        Respondemos em poucos minutos pelo WhatsApp
+                      </p>
+                    </div>
+                  </div>
 
-                {/* Seletor de Variações & Cores */}
-                {selectedProduct.modifiers && selectedProduct.modifiers.length > 0 && (
-                  <div
-                    className="space-y-4 pt-3 border-t"
-                    style={{ borderColor: builderDoc.tokens.colors.border }}
+                  {/* Descrição */}
+                  {selectedProduct.description && (
+                    <div
+                      style={{ borderColor: themeColors.border }}
+                      className="pt-4 border-t space-y-1.5"
+                    >
+                      <h2
+                        style={{
+                          fontFamily: headingFontFamily,
+                          color: themeColors.textPrimary,
+                        }}
+                        className="text-xs font-semibold uppercase tracking-wider"
+                      >
+                        Descrição
+                      </h2>
+                      <p
+                        style={{ color: themeColors.textSecondary }}
+                        className="text-sm leading-relaxed whitespace-pre-line"
+                      >
+                        {selectedProduct.description}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Produtos similares */}
+              {similarProducts.length > 0 && (
+                <section
+                  style={{ borderColor: themeColors.border }}
+                  className="pt-10 border-t space-y-6"
+                >
+                  <h2
+                    style={{
+                      fontFamily: headingFontFamily,
+                      color: themeColors.textPrimary,
+                      fontWeight: isIzakayaTheme ? 300 : 700,
+                    }}
+                    className={`text-xl text-center ${
+                      isIzakayaTheme ? 'uppercase tracking-[0.22em]' : ''
+                    }`}
                   >
-                    {selectedProduct.modifiers.map((group) => {
-                      const chosenIds = selectedOptionsByGroup[group.id] || [];
-                      const hasColorDots =
-                        group.displayType === 'color_swatch' ||
-                        group.options.some((o) => Boolean(o.colorHex));
+                    Produtos similares
+                  </h2>
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-5">
+                    {similarProducts.map((sim) => {
+                      const simPrice = sim.promotionPrice || sim.price;
+                      const simDisc = getDiscountPct(sim);
                       return (
-                        <div key={group.id} className="space-y-2">
-                          <div className="flex items-center justify-between">
-                            <span className="text-xs font-bold text-slate-800">
-                              {group.name}
-                            </span>
-                            <span className="text-[11px] text-slate-400">
-                              {group.min > 0 ? 'Obrigatório' : 'Opcional'}
-                              {group.max > 1 ? ` · até ${group.max}` : ''}
-                            </span>
+                        <div
+                          key={sim.id}
+                          onClick={() => openProductDetail(sim)}
+                          style={{
+                            backgroundColor: elevatedSurfaceBg,
+                            borderColor: themeColors.border,
+                            borderRadius: `${themeLayout.cardRadius}px`,
+                          }}
+                          className="border overflow-hidden cursor-pointer hover:shadow-md transition-all flex flex-col"
+                        >
+                          <div
+                            style={{ backgroundColor: themeColors.background }}
+                            className="relative aspect-square"
+                          >
+                            <img
+                              src={sim.imageUrl}
+                              alt={sim.name}
+                              loading="lazy"
+                              referrerPolicy="no-referrer"
+                              className="w-full h-full object-cover"
+                            />
+                            {simDisc > 0 && (
+                              <span
+                                style={{
+                                  backgroundColor: themeColors.primary,
+                                  color: themeButtons.textColor,
+                                }}
+                                className="absolute top-2 left-2 px-1.5 py-0.5 rounded text-[9px] font-bold"
+                              >
+                                {simDisc}% OFF
+                              </span>
+                            )}
                           </div>
-                          <div className="flex flex-wrap gap-2">
-                            {group.options.map((opt) => {
-                              const isSelected = chosenIds.includes(opt.id);
-                              const outOfStock = opt.inStock === false;
-                              return (
-                                <button
-                                  key={opt.id}
-                                  type="button"
-                                  disabled={outOfStock}
-                                  onClick={() => toggleProductOption(group, opt)}
-                                  style={{
-                                    borderColor: isSelected
-                                      ? builderDoc.tokens.colors.primary
-                                      : builderDoc.tokens.colors.border,
-                                    backgroundColor: isSelected
-                                      ? `${builderDoc.tokens.colors.primary}10`
-                                      : '#FFFFFF',
-                                  }}
-                                  className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border-2 text-xs font-semibold transition-all ${
-                                    outOfStock
-                                      ? 'opacity-40 line-through cursor-not-allowed'
-                                      : 'hover:border-slate-400'
-                                  }`}
-                                >
-                                  {hasColorDots && opt.colorHex && (
-                                    <span
-                                      className="w-4 h-4 rounded-full border border-slate-300 shrink-0"
-                                      style={{ backgroundColor: opt.colorHex }}
-                                    />
-                                  )}
-                                  <span>{opt.name}</span>
-                                  {opt.price > 0 && (
-                                    <span className="text-[11px] text-slate-500 tabular-nums">
-                                      +{formatMoney(opt.price)}
-                                    </span>
-                                  )}
-                                </button>
-                              );
-                            })}
+                          <div className="p-3 flex-1 flex flex-col">
+                            <span
+                              style={{ color: themeColors.textSecondary }}
+                              className="text-[10px] font-semibold uppercase truncate"
+                            >
+                              {sim.brand || sim.category}
+                            </span>
+                            <p
+                              style={{
+                                color: themeColors.textPrimary,
+                                fontFamily: headingFontFamily,
+                              }}
+                              className="text-xs font-semibold line-clamp-2 mt-0.5"
+                            >
+                              {sim.name}
+                            </p>
+                            <p
+                              style={{ color: themeColors.textPrimary }}
+                              className="mt-auto pt-2 text-sm font-bold tabular-nums"
+                            >
+                              {formatMoney(simPrice)}
+                            </p>
                           </div>
                         </div>
                       );
                     })}
                   </div>
-                )}
-
-                {/* Quantidade */}
-                <div className="space-y-2">
-                  <span className="text-xs font-bold text-slate-800 block">Quantidade</span>
-                  <div
-                    style={{ borderColor: builderDoc.tokens.colors.border }}
-                    className="inline-flex items-center gap-2 px-1.5 py-1 rounded-xl border bg-white"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setDetailQty((q) => Math.max(1, q - 1))}
-                      className="w-10 h-10 flex items-center justify-center text-slate-600 hover:text-slate-950"
-                      aria-label="Diminuir quantidade"
-                    >
-                      <Minus className="w-3.5 h-3.5" />
-                    </button>
-                    <span className="font-bold text-sm tabular-nums w-7 text-center">
-                      {detailQty}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setDetailQty((q) => q + 1)}
-                      className="w-10 h-10 flex items-center justify-center text-slate-600 hover:text-slate-950"
-                      aria-label="Aumentar quantidade"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-
-                {/* Aviso de variação obrigatória faltando */}
-                {(missingRequiredGroups.length > 0 || pdpValidationHint) && (
-                  <p className="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-3 py-2 rounded-lg">
-                    {pdpValidationHint || `Selecione: ${missingRequiredGroups.join(', ')}`}
-                  </p>
-                )}
-
-                {/* Botões ADICIONAR AO CARRINHO (outline) + COMPRAR AGORA (cor da loja) */}
-                <div className="space-y-2.5 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => handlePdpAdd(false)}
-                    style={{
-                      borderColor: builderDoc.tokens.colors.border,
-                      borderRadius: `${builderDoc.tokens.buttons.radius}px`,
-                      height: '48px',
-                    }}
-                    className="w-full border font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 bg-white hover:bg-slate-50 transition-colors"
-                  >
-                    <ShoppingCart className="w-4 h-4" />
-                    ADICIONAR AO CARRINHO
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handlePdpAdd(true)}
-                    style={{
-                      backgroundColor: builderDoc.tokens.colors.primary,
-                      color: builderDoc.tokens.buttons.textColor,
-                      borderRadius: `${builderDoc.tokens.buttons.radius}px`,
-                      height: '48px',
-                      opacity: missingRequiredGroups.length > 0 ? 0.65 : 1,
-                    }}
-                    className="w-full font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 hover:brightness-95 transition-all"
-                  >
-                    <MessageCircle className="w-4 h-4" />
-                    COMPRAR AGORA
-                  </button>
-                </div>
-
-                {/* Selo PIX e garantias */}
-                <div className="space-y-2.5 pt-2">
-                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-slate-200 text-[11px] font-semibold text-slate-700">
-                    <QrCode className="w-3.5 h-3.5 text-emerald-700" />
-                    Aceitamos PIX
-                  </div>
-                  <p className="text-[11px] text-slate-500">
-                    Compra finalizada pelo WhatsApp: você confere o pedido no carrinho e informa seus dados no checkout.
-                  </p>
-                  <div
-                    style={{ borderColor: builderDoc.tokens.colors.border }}
-                    className="pt-3 border-t space-y-1.5 text-xs text-slate-600"
-                  >
-                    <p className="flex items-center gap-2">
-                      <Truck className="w-3.5 h-3.5 text-slate-400" />
-                      Envio rápido e seguro para toda a região
-                    </p>
-                    <p className="flex items-center gap-2">
-                      <ShieldCheck className="w-3.5 h-3.5 text-slate-400" />
-                      Respondemos em poucos minutos pelo WhatsApp
-                    </p>
-                  </div>
-                </div>
-
-                {/* Descrição */}
-                {selectedProduct.description && (
-                  <div
-                    style={{ borderColor: builderDoc.tokens.colors.border }}
-                    className="pt-4 border-t space-y-1.5"
-                  >
-                    <h2 className="text-xs font-bold uppercase tracking-wider text-slate-800">
-                      Descrição
-                    </h2>
-                    <p className="text-sm text-slate-600 leading-relaxed whitespace-pre-line">
-                      {selectedProduct.description}
-                    </p>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Produtos similares */}
-            {similarProducts.length > 0 && (
-              <section
-                style={{ borderColor: builderDoc.tokens.colors.border }}
-                className="pt-10 border-t space-y-6"
-              >
-                <h2
-                  style={{
-                    fontFamily: `'${builderDoc.tokens.typography.headingFont}', sans-serif`,
-                  }}
-                  className="text-xl font-bold text-center"
-                >
-                  Produtos similares
-                </h2>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-5">
-                  {similarProducts.map((sim) => {
-                    const simPrice = sim.promotionPrice || sim.price;
-                    const simDisc = getDiscountPct(sim);
-                    return (
-                      <div
-                        key={sim.id}
-                        onClick={() => openProductDetail(sim)}
-                        style={{ borderColor: builderDoc.tokens.colors.border }}
-                        className="border rounded-xl overflow-hidden bg-white cursor-pointer hover:shadow-md transition-shadow flex flex-col"
-                      >
-                        <div className="relative aspect-square bg-[#FAFAFA]">
-                          <img
-                            src={sim.imageUrl}
-                            alt={sim.name}
-                            loading="lazy"
-                            referrerPolicy="no-referrer"
-                            className="w-full h-full object-cover"
-                          />
-                          {simDisc > 0 && (
-                            <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-[#111827] text-white text-[9px] font-bold">
-                              {simDisc}% OFF
-                            </span>
-                          )}
-                        </div>
-                        <div className="p-3 flex-1 flex flex-col">
-                          <span className="text-[10px] font-bold uppercase text-slate-400 truncate">
-                            {sim.brand || sim.category}
-                          </span>
-                          <p className="text-xs font-semibold line-clamp-2 mt-0.5">
-                            {sim.name}
-                          </p>
-                          <p className="mt-auto pt-2 text-sm font-extrabold tabular-nums">
-                            {formatMoney(simPrice)}
-                          </p>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </section>
-            )}
-          </main>
+                </section>
+              )}
+            </main>
+          </div>
 
           {/* Barra fixa de compra rápida no mobile (thumb-zone) */}
           {mode === 'public' && (
-            <div className="sm:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 px-3 py-2.5 pb-safe flex items-center justify-between gap-2.5 shadow-[0_-4px_20px_rgba(15,23,42,0.08)]">
+            <div
+              style={{
+                backgroundColor: isDarkTheme
+                  ? 'rgba(12, 12, 12, 0.96)'
+                  : 'rgba(255, 255, 255, 0.96)',
+                borderColor: themeColors.border,
+                color: themeColors.textPrimary,
+                fontFamily: bodyFontFamily,
+              }}
+              className="sm:hidden fixed bottom-0 inset-x-0 z-30 backdrop-blur border-t px-3 py-2.5 pb-safe flex items-center justify-between gap-2.5 shadow-[0_-4px_20px_rgba(0,0,0,0.18)]"
+            >
               <div className="min-w-0">
-                <p className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">
+                <p
+                  style={{ color: themeColors.textSecondary }}
+                  className="text-[10px] font-semibold uppercase tracking-wider"
+                >
                   Total ({detailQty}x)
                 </p>
-                <p className="text-base font-extrabold text-slate-950 tabular-nums leading-tight">
+                <p
+                  style={{ color: themeColors.textPrimary, fontFamily: headingFontFamily }}
+                  className="text-base font-bold tabular-nums leading-tight"
+                >
                   {formatMoney(selectedProductUnitPrice * detailQty)}
                 </p>
               </div>
@@ -1712,10 +2000,12 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                   onClick={() => handlePdpAdd(false)}
                   aria-label="Adicionar à sacola"
                   style={{
-                    borderColor: builderDoc.tokens.colors.border,
-                    borderRadius: `${builderDoc.tokens.buttons.radius}px`,
+                    borderColor: strongBorderColor,
+                    backgroundColor: elevatedSurfaceBg,
+                    color: themeColors.textPrimary,
+                    borderRadius: buttonRadiusPx,
                   }}
-                  className="w-11 h-11 border bg-white text-slate-900 flex items-center justify-center shrink-0"
+                  className="w-11 h-11 border flex items-center justify-center shrink-0"
                 >
                   <ShoppingCart className="w-4 h-4" />
                 </button>
@@ -1723,12 +2013,13 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                   type="button"
                   onClick={() => handlePdpAdd(true)}
                   style={{
-                    backgroundColor: builderDoc.tokens.colors.primary,
-                    color: builderDoc.tokens.buttons.textColor,
-                    borderRadius: `${builderDoc.tokens.buttons.radius}px`,
+                    backgroundColor: themeColors.primary,
+                    color: themeButtons.textColor,
+                    borderRadius: buttonRadiusPx,
+                    fontFamily: buttonFontFamily,
                     opacity: missingRequiredGroups.length > 0 ? 0.65 : 1,
                   }}
-                  className="h-11 px-4 font-bold text-xs uppercase tracking-wider inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                  className="h-11 px-4 font-semibold text-xs uppercase tracking-wider inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
                 >
                   <MessageCircle className="w-4 h-4 shrink-0" />
                   Comprar agora
@@ -1983,23 +2274,30 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
         >
           <div
             style={{
-              backgroundColor: builderDoc.tokens.colors.background,
-              color: builderDoc.tokens.colors.textPrimary,
-              borderColor: builderDoc.tokens.colors.border,
+              backgroundColor: themeColors.background,
+              color: themeColors.textPrimary,
+              borderColor: themeColors.border,
+              fontFamily: bodyFontFamily,
             }}
             className="w-full max-w-md h-full border-l shadow-2xl flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
             <div
-              style={{ borderColor: builderDoc.tokens.colors.border }}
+              style={{ borderColor: themeColors.border }}
               className="px-4 sm:px-5 py-3.5 sm:py-4 border-b flex items-center justify-between gap-2"
             >
-              <h3 className="font-bold text-base">Sua Sacola ({cartCount})</h3>
+              <h3
+                style={{ fontFamily: headingFontFamily }}
+                className="font-bold text-base"
+              >
+                Sua Sacola ({cartCount})
+              </h3>
               <button
                 type="button"
                 onClick={() => setIsCartOpen(false)}
                 aria-label="Fechar sacola"
-                className="w-10 h-10 rounded-xl opacity-70 hover:opacity-100 hover:bg-black/5 flex items-center justify-center shrink-0"
+                style={{ color: themeColors.textPrimary }}
+                className="w-10 h-10 rounded-xl opacity-70 hover:opacity-100 flex items-center justify-center shrink-0 transition-opacity"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -2016,30 +2314,45 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                   <div
                     key={idx}
                     style={{
-                      backgroundColor: builderDoc.tokens.colors.surface,
-                      borderColor: builderDoc.tokens.colors.border,
+                      backgroundColor: elevatedSurfaceBg,
+                      borderColor: themeColors.border,
+                      borderRadius: `${Math.min(16, themeLayout.cardRadius)}px`,
                     }}
-                    className="p-3 rounded-xl border flex items-start gap-3"
+                    className="p-3 border flex items-start gap-3"
                   >
                     <img
                       src={item.imageUrl}
                       alt={item.name}
-                      className="w-14 h-14 sm:w-16 sm:h-16 rounded-lg object-cover shrink-0 bg-white"
+                      style={{ backgroundColor: themeColors.background }}
+                      className="w-14 h-14 sm:w-16 sm:h-16 rounded-lg object-cover shrink-0"
                     />
                     <div className="flex-1 min-w-0 space-y-2">
                       <div>
-                        <p className="text-sm font-bold line-clamp-2 leading-snug">{item.name}</p>
+                        <p
+                          style={{ fontFamily: headingFontFamily }}
+                          className="text-sm font-semibold line-clamp-2 leading-snug"
+                        >
+                          {item.name}
+                        </p>
                         {item.chosenModifiers && item.chosenModifiers.length > 0 && (
                           <div className="flex flex-wrap gap-1.5 mt-1">
                             {item.chosenModifiers.map((m, mi) => (
                               <span
                                 key={mi}
-                                className="inline-flex items-center gap-1 text-[11px] text-slate-600 bg-white border border-slate-200 px-1.5 py-0.5 rounded"
+                                style={{
+                                  backgroundColor: themeColors.background,
+                                  borderColor: themeColors.border,
+                                  color: themeColors.textSecondary,
+                                }}
+                                className="inline-flex items-center gap-1 text-[11px] border px-1.5 py-0.5 rounded"
                               >
                                 {m.colorHex && (
                                   <span
-                                    className="w-2.5 h-2.5 rounded-full border border-slate-300"
-                                    style={{ backgroundColor: m.colorHex }}
+                                    className="w-2.5 h-2.5 rounded-full border"
+                                    style={{
+                                      backgroundColor: m.colorHex,
+                                      borderColor: themeColors.border,
+                                    }}
                                   />
                                 )}
                                 {m.groupName}: {m.optionName}
@@ -2051,7 +2364,7 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
 
                       <div className="flex items-center justify-between gap-2">
                         <p
-                          style={{ color: builderDoc.tokens.colors.primary }}
+                          style={{ color: isDarkTheme ? themeColors.textPrimary : themeColors.primary }}
                           className="text-sm font-bold tabular-nums"
                         >
                           {formatMoney(item.finalPrice * item.quantity)}
@@ -2061,7 +2374,12 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                             type="button"
                             onClick={() => updateCartQty(idx, -1)}
                             aria-label="Diminuir quantidade"
-                            className="w-9 h-9 rounded-lg border bg-white flex items-center justify-center font-bold"
+                            style={{
+                              backgroundColor: themeColors.background,
+                              borderColor: themeColors.border,
+                              color: themeColors.textPrimary,
+                            }}
+                            className="w-9 h-9 rounded-lg border flex items-center justify-center font-bold hover:opacity-85"
                           >
                             -
                           </button>
@@ -2072,7 +2390,12 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                             type="button"
                             onClick={() => updateCartQty(idx, 1)}
                             aria-label="Aumentar quantidade"
-                            className="w-9 h-9 rounded-lg border bg-white flex items-center justify-center font-bold"
+                            style={{
+                              backgroundColor: themeColors.background,
+                              borderColor: themeColors.border,
+                              color: themeColors.textPrimary,
+                            }}
+                            className="w-9 h-9 rounded-lg border flex items-center justify-center font-bold hover:opacity-85"
                           >
                             +
                           </button>
@@ -2080,7 +2403,7 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                             type="button"
                             onClick={() => removeFromCart(idx)}
                             aria-label="Remover item"
-                            className="w-9 h-9 text-red-500 hover:bg-red-50 rounded-lg flex items-center justify-center"
+                            className="w-9 h-9 text-red-500 hover:bg-red-500/10 rounded-lg flex items-center justify-center"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -2094,23 +2417,26 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
 
             {cart.length > 0 && (
               <div
-                style={{ borderColor: builderDoc.tokens.colors.border }}
+                style={{ borderColor: themeColors.border }}
                 className="p-4 sm:p-5 pb-safe border-t space-y-3"
               >
                 <div className="flex justify-between text-sm font-bold tabular-nums">
-                  <span>Subtotal</span>
-                  <span>{formatMoney(cartSubtotal)}</span>
+                  <span style={{ color: themeColors.textSecondary }}>Subtotal</span>
+                  <span style={{ color: themeColors.textPrimary, fontFamily: headingFontFamily }}>
+                    {formatMoney(cartSubtotal)}
+                  </span>
                 </div>
                 <button
                   type="button"
                   onClick={openCheckoutFlow}
                   style={{
-                    backgroundColor: builderDoc.tokens.colors.primary,
-                    color: builderDoc.tokens.buttons.textColor,
-                    borderRadius: `${builderDoc.tokens.buttons.radius}px`,
-                    minHeight: `${Math.max(44, builderDoc.tokens.buttons.height)}px`,
+                    backgroundColor: themeColors.primary,
+                    color: themeButtons.textColor,
+                    borderRadius: buttonRadiusPx,
+                    fontFamily: buttonFontFamily,
+                    minHeight: `${Math.max(44, themeButtons.height)}px`,
                   }}
-                  className="w-full font-bold text-sm flex items-center justify-center gap-2 hover:brightness-95"
+                  className="w-full font-semibold text-sm flex items-center justify-center gap-2 hover:brightness-95 transition-all"
                 >
                   Finalizar compra
                   <ArrowRight className="w-4 h-4" />
@@ -2122,36 +2448,64 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
       )}
 
       {/* =====================================================================
-          CHECKOUT EM 3 ETAPAS ESTILO SHOPIFY (FULLSCREEN CLEAN)
+          CHECKOUT EM 3 ETAPAS ESTILO SHOPIFY (100% ADAPTADO AO TEMA ATIVO)
          ===================================================================== */}
       {isCheckoutOpen && mode !== 'editor' && (
-        <div className="fixed inset-0 z-[130] bg-[#F8FAFC] text-slate-900 overflow-y-auto">
-          {/* Barra superior minimalista */}
-          <header className="bg-white border-b border-slate-200 px-3 sm:px-8 h-16 flex items-center sticky top-0 z-20">
+        <div
+          style={{
+            backgroundColor: themeColors.background,
+            color: themeColors.textPrimary,
+            fontFamily: bodyFontFamily,
+          }}
+          className="fixed inset-0 z-[130] overflow-y-auto"
+        >
+          {/* Barra superior minimalista seguindo a identidade da loja */}
+          <header
+            style={{
+              backgroundColor: elevatedSurfaceBg,
+              borderColor: themeColors.border,
+              color: themeColors.textPrimary,
+            }}
+            className="border-b px-3 sm:px-8 h-16 flex items-center sticky top-0 z-20"
+          >
             <div className="w-full max-w-5xl mx-auto flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
                 {store.logoUrl ? (
                   <img
                     src={store.logoUrl}
                     alt={store.name}
-                    className="w-8 h-8 rounded-lg object-cover border border-slate-200 shrink-0"
+                    style={{ borderColor: themeColors.border }}
+                    className="w-8 h-8 rounded-lg object-cover border shrink-0"
                   />
                 ) : (
                   <div
-                    style={{ backgroundColor: builderDoc.tokens.colors.primary }}
-                    className="w-8 h-8 rounded-lg text-white flex items-center justify-center shrink-0"
+                    style={{
+                      backgroundColor: themeColors.primary,
+                      color: themeButtons.textColor,
+                    }}
+                    className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
                   >
                     <Store className="w-4 h-4" />
                   </div>
                 )}
-                <span className="font-extrabold text-sm sm:text-base uppercase tracking-tight truncate">
+                <span
+                  style={{
+                    fontFamily: headingFontFamily,
+                    color: themeColors.textPrimary,
+                    fontWeight: isIzakayaTheme ? 400 : 800,
+                  }}
+                  className={`text-sm sm:text-base uppercase truncate ${
+                    isIzakayaTheme ? 'tracking-[0.22em]' : 'tracking-tight'
+                  }`}
+                >
                   {store.name}
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setIsCheckoutOpen(false)}
-                className="inline-flex items-center gap-1.5 min-h-[40px] px-2 text-xs font-semibold text-slate-600 hover:text-slate-950 shrink-0 whitespace-nowrap"
+                style={{ color: themeColors.textSecondary, fontFamily: buttonFontFamily }}
+                className="inline-flex items-center gap-1.5 min-h-[40px] px-2 text-xs font-semibold hover:opacity-80 shrink-0 whitespace-nowrap transition-opacity"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 Voltar à loja
@@ -2161,13 +2515,34 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
 
           <main className="max-w-5xl mx-auto px-3 sm:px-6 py-5 sm:py-12 pb-safe">
             {orderCompleted ? (
-              <div className="max-w-xl mx-auto bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
+              <div
+                style={{
+                  backgroundColor: elevatedSurfaceBg,
+                  borderColor: themeColors.border,
+                  borderRadius: checkoutCardRadius,
+                }}
+                className="max-w-xl mx-auto border p-6 sm:p-8 shadow-sm space-y-6"
+              >
                 <div className="text-center space-y-2">
-                  <div className="w-14 h-14 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto">
+                  <div
+                    style={{
+                      backgroundColor: `${themeColors.success}20`,
+                      color: themeColors.success,
+                    }}
+                    className="w-14 h-14 rounded-2xl flex items-center justify-center mx-auto"
+                  >
                     <Check className="w-7 h-7" />
                   </div>
-                  <h2 className="text-xl font-extrabold">Pedido #{orderCompleted.orderId} registrado!</h2>
-                  <p className="text-sm text-slate-500">
+                  <h2
+                    style={{
+                      fontFamily: headingFontFamily,
+                      color: themeColors.textPrimary,
+                    }}
+                    className="text-xl font-bold"
+                  >
+                    Pedido #{orderCompleted.orderId} registrado!
+                  </h2>
+                  <p style={{ color: themeColors.textSecondary }} className="text-sm">
                     Envie agora a confirmação pelo WhatsApp para agilizar o atendimento da {store.name}.
                   </p>
                 </div>
@@ -2193,7 +2568,7 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                   total={orderCompleted.total}
                   paymentMethod={checkoutData.paymentMethod}
                   paymentStatus="Pendente"
-                  accentColor={builderDoc.tokens.colors.primary}
+                  accentColor={themeColors.primary}
                 />
 
                 <div className="space-y-2.5">
@@ -2201,8 +2576,13 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                     href={orderCompleted.whatsappUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    style={{ backgroundColor: builderDoc.tokens.colors.primary }}
-                    className="w-full h-12 rounded-xl text-white font-bold text-sm flex items-center justify-center gap-2 hover:brightness-95 transition-all"
+                    style={{
+                      backgroundColor: themeColors.primary,
+                      color: themeButtons.textColor,
+                      borderRadius: buttonRadiusPx,
+                      fontFamily: buttonFontFamily,
+                    }}
+                    className="w-full h-12 font-semibold text-sm flex items-center justify-center gap-2 hover:brightness-95 transition-all"
                   >
                     <MessageCircle className="w-4 h-4" />
                     Abrir pedido no WhatsApp
@@ -2211,7 +2591,14 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                   <Link
                     to={orderCompleted.trackingPath}
                     onClick={() => setIsCheckoutOpen(false)}
-                    className="w-full h-11 rounded-xl border border-slate-300 bg-slate-900 text-white text-xs font-bold flex items-center justify-center gap-2 hover:bg-slate-800 transition-colors"
+                    style={{
+                      backgroundColor: isDarkTheme ? 'rgba(255,255,255,0.08)' : themeColors.secondary,
+                      borderColor: strongBorderColor,
+                      color: isDarkTheme ? themeColors.textPrimary : '#FFFFFF',
+                      borderRadius: buttonRadiusPx,
+                      fontFamily: buttonFontFamily,
+                    }}
+                    className="w-full h-11 border text-xs font-semibold flex items-center justify-center gap-2 hover:opacity-90 transition-opacity"
                   >
                     <Truck className="w-4 h-4" />
                     Acompanhar status do pedido
@@ -2225,15 +2612,33 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                         setCopiedOrderText(true);
                         setTimeout(() => setCopiedOrderText(false), 1800);
                       }}
-                      className="h-10 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 inline-flex items-center justify-center gap-1.5"
+                      style={{
+                        backgroundColor: inputSurfaceBg,
+                        borderColor: themeColors.border,
+                        color: themeColors.textPrimary,
+                        borderRadius: buttonRadiusPx,
+                        fontFamily: buttonFontFamily,
+                      }}
+                      className="h-10 border text-xs font-semibold hover:opacity-85 inline-flex items-center justify-center gap-1.5 transition-opacity"
                     >
-                      {copiedOrderText ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                      {copiedOrderText ? (
+                        <Check className="w-3.5 h-3.5" style={{ color: themeColors.success }} />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5" />
+                      )}
                       {copiedOrderText ? 'Copiado!' : 'Copiar resumo'}
                     </button>
                     <button
                       type="button"
                       onClick={() => setIsCheckoutOpen(false)}
-                      className="h-10 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      style={{
+                        backgroundColor: inputSurfaceBg,
+                        borderColor: themeColors.border,
+                        color: themeColors.textPrimary,
+                        borderRadius: buttonRadiusPx,
+                        fontFamily: buttonFontFamily,
+                      }}
+                      className="h-10 border text-xs font-semibold hover:opacity-85 transition-opacity"
                     >
                       Voltar à loja
                     </button>
@@ -2245,34 +2650,61 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                 {/* Coluna Esquerda: Stepper em 3 etapas */}
                 <div className="space-y-4">
                   {checkoutError && (
-                    <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold">
+                    <div
+                      style={{
+                        backgroundColor: isDarkTheme ? 'rgba(239, 68, 68, 0.14)' : '#FEF2F2',
+                        borderColor: isDarkTheme ? 'rgba(239, 68, 68, 0.35)' : '#FECACA',
+                        color: isDarkTheme ? '#FCA5A5' : '#B91C1C',
+                      }}
+                      className="p-3.5 rounded-xl border text-xs font-semibold"
+                    >
                       {checkoutError}
                     </div>
                   )}
 
                   {/* ETAPA 1 — Seus dados */}
-                  <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs">
+                  <div
+                    style={{
+                      backgroundColor: elevatedSurfaceBg,
+                      borderColor: themeColors.border,
+                      borderRadius: checkoutCardRadius,
+                    }}
+                    className="border p-5 sm:p-6 shadow-xs"
+                  >
                     <div className="flex items-center justify-between gap-3">
                       <div className="flex items-center gap-3">
                         <span
                           style={{
                             backgroundColor:
-                              step1Done && activeStep !== 1
-                                ? builderDoc.tokens.colors.primary
-                                : activeStep === 1
-                                  ? '#111827'
-                                  : '#E2E8F0',
+                              step1Done || activeStep === 1 ? themeColors.primary : subtlePillBg,
                             color:
-                              step1Done || activeStep === 1 ? '#FFFFFF' : '#64748B',
+                              step1Done || activeStep === 1
+                                ? themeButtons.textColor
+                                : themeColors.textSecondary,
+                            border:
+                              step1Done || activeStep === 1
+                                ? 'none'
+                                : `1px solid ${themeColors.border}`,
                           }}
                           className="w-7 h-7 rounded-full text-xs font-bold flex items-center justify-center shrink-0"
                         >
                           {step1Done && activeStep !== 1 ? <Check className="w-3.5 h-3.5" /> : '1'}
                         </span>
                         <div>
-                          <h3 className="text-sm font-bold text-slate-900">Seus dados</h3>
+                          <h3
+                            style={{
+                              fontFamily: headingFontFamily,
+                              color: themeColors.textPrimary,
+                            }}
+                            className="text-sm font-bold"
+                          >
+                            Seus dados
+                          </h3>
                           {step1Done && activeStep !== 1 && (
-                            <p className="text-xs text-slate-500 mt-0.5">
+                            <p
+                              style={{ color: themeColors.textSecondary }}
+                              className="text-xs mt-0.5"
+                            >
                               {checkoutData.customerName} · {checkoutData.customerPhone}
                             </p>
                           )}
@@ -2282,7 +2714,8 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                         <button
                           type="button"
                           onClick={() => setActiveStep(1)}
-                          className="text-xs font-semibold text-slate-500 hover:text-slate-900 underline"
+                          style={{ color: themeColors.textSecondary }}
+                          className="text-xs font-semibold hover:opacity-80 underline"
                         >
                           Editar
                         </button>
@@ -2296,10 +2729,16 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                         <div className="mt-5 space-y-4">
                           <div className="space-y-1.5">
                             <div className="flex items-center justify-between gap-2">
-                              <label className="text-xs font-semibold text-slate-700">
+                              <label
+                                style={{ color: themeColors.textPrimary }}
+                                className="text-xs font-semibold"
+                              >
                                 Nome completo *
                               </label>
-                              <span className="text-[11px] text-slate-400">
+                              <span
+                                style={{ color: themeColors.textSecondary }}
+                                className="text-[11px]"
+                              >
                                 Mínimo 3 letras
                               </span>
                             </div>
@@ -2312,22 +2751,29 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                                 setCheckoutData({ ...checkoutData, customerName: e.target.value })
                               }
                               placeholder="Ex.: Maria Silva"
-                              className="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-200 text-base sm:text-sm outline-none focus:border-slate-500"
+                              style={checkoutInputStyle}
+                              className="w-full min-h-[44px] px-3.5 rounded-xl border text-base sm:text-sm outline-none placeholder:opacity-50"
                             />
                           </div>
                           <div className="space-y-1.5">
                             <div className="flex items-center justify-between gap-2">
-                              <label className="text-xs font-semibold text-slate-700">
+                              <label
+                                style={{ color: themeColors.textPrimary }}
+                                className="text-xs font-semibold"
+                              >
                                 WhatsApp com DDD *
                               </label>
                               <span
-                                className={`text-[11px] font-semibold tabular-nums ${
-                                  phoneValid
-                                    ? 'text-emerald-600'
+                                style={{
+                                  color: phoneValid
+                                    ? themeColors.success
                                     : phoneDigits.length > 0
-                                      ? 'text-amber-600'
-                                      : 'text-slate-400'
-                                }`}
+                                      ? isDarkTheme
+                                        ? '#FBBF24'
+                                        : '#D97706'
+                                      : themeColors.textSecondary,
+                                }}
+                                className="text-[11px] font-semibold tabular-nums"
                               >
                                 {phoneDigits.length}/11 dígitos
                               </span>
@@ -2345,17 +2791,26 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                                 })
                               }
                               placeholder="(11) 99999-9999"
-                              className="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-200 text-base sm:text-sm tabular-nums outline-none focus:border-slate-500"
+                              style={checkoutInputStyle}
+                              className="w-full min-h-[44px] px-3.5 rounded-xl border text-base sm:text-sm tabular-nums outline-none placeholder:opacity-50"
                             />
-                            <p className="text-[11px] text-slate-400">
+                            <p
+                              style={{ color: themeColors.textSecondary }}
+                              className="text-[11px] opacity-80"
+                            >
                               Digite DDD + número (10 dígitos para fixo ou 11 para celular).
                             </p>
                           </div>
                           <button
                             type="button"
                             onClick={handleContinueStep1}
-                            style={{ backgroundColor: builderDoc.tokens.colors.primary }}
-                            className="w-full h-11 rounded-xl text-white font-bold text-sm hover:brightness-95 transition-all"
+                            style={{
+                              backgroundColor: themeColors.primary,
+                              color: themeButtons.textColor,
+                              borderRadius: buttonRadiusPx,
+                              fontFamily: buttonFontFamily,
+                            }}
+                            className="w-full h-11 font-semibold text-sm hover:brightness-95 transition-all"
                           >
                             Continuar
                           </button>
@@ -2365,28 +2820,48 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                   </div>
 
                   {/* ETAPA 2 — Entrega */}
-                  <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs">
+                  <div
+                    style={{
+                      backgroundColor: elevatedSurfaceBg,
+                      borderColor: themeColors.border,
+                      borderRadius: checkoutCardRadius,
+                    }}
+                    className="border p-5 sm:p-6 shadow-xs"
+                  >
                     <div className="flex items-center justify-between gap-3">
                       <div className="flex items-center gap-3">
                         <span
                           style={{
                             backgroundColor:
-                              step2Done && activeStep !== 2
-                                ? builderDoc.tokens.colors.primary
-                                : activeStep === 2
-                                  ? '#111827'
-                                  : '#E2E8F0',
+                              step2Done || activeStep === 2 ? themeColors.primary : subtlePillBg,
                             color:
-                              step2Done || activeStep === 2 ? '#FFFFFF' : '#64748B',
+                              step2Done || activeStep === 2
+                                ? themeButtons.textColor
+                                : themeColors.textSecondary,
+                            border:
+                              step2Done || activeStep === 2
+                                ? 'none'
+                                : `1px solid ${themeColors.border}`,
                           }}
                           className="w-7 h-7 rounded-full text-xs font-bold flex items-center justify-center shrink-0"
                         >
                           {step2Done && activeStep !== 2 ? <Check className="w-3.5 h-3.5" /> : '2'}
                         </span>
                         <div>
-                          <h3 className="text-sm font-bold text-slate-900">Entrega</h3>
+                          <h3
+                            style={{
+                              fontFamily: headingFontFamily,
+                              color: themeColors.textPrimary,
+                            }}
+                            className="text-sm font-bold"
+                          >
+                            Entrega
+                          </h3>
                           {step2Done && activeStep !== 2 && (
-                            <p className="text-xs text-slate-500 mt-0.5">
+                            <p
+                              style={{ color: themeColors.textSecondary }}
+                              className="text-xs mt-0.5"
+                            >
                               {checkoutData.method === 'pickup'
                                 ? 'Retirada na loja'
                                 : `${checkoutData.street}, ${checkoutData.number} — ${checkoutData.neighborhood}`}
@@ -2398,7 +2873,8 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                         <button
                           type="button"
                           onClick={() => setActiveStep(2)}
-                          className="text-xs font-semibold text-slate-500 hover:text-slate-900 underline"
+                          style={{ color: themeColors.textSecondary }}
+                          className="text-xs font-semibold hover:opacity-80 underline"
                         >
                           Editar
                         </button>
@@ -2419,18 +2895,24 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                               style={{
                                 borderColor:
                                   checkoutData.method === 'delivery'
-                                    ? builderDoc.tokens.colors.primary
-                                    : '#E2E8F0',
+                                    ? themeColors.primary
+                                    : themeColors.border,
                                 backgroundColor:
                                   checkoutData.method === 'delivery'
-                                    ? `${builderDoc.tokens.colors.primary}0D`
-                                    : '#FFFFFF',
+                                    ? `${themeColors.primary}18`
+                                    : inputSurfaceBg,
+                                color: themeColors.textPrimary,
                               }}
                               className="p-3.5 rounded-xl border-2 text-left transition-all"
                             >
                               <Truck className="w-4 h-4 mb-1.5" />
                               <p className="text-xs font-bold">Entrega</p>
-                              <p className="text-[11px] text-slate-500">Receber no endereço</p>
+                              <p
+                                style={{ color: themeColors.textSecondary }}
+                                className="text-[11px]"
+                              >
+                                Receber no endereço
+                              </p>
                             </button>
 
                             <button
@@ -2439,18 +2921,24 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                               style={{
                                 borderColor:
                                   checkoutData.method === 'pickup'
-                                    ? builderDoc.tokens.colors.primary
-                                    : '#E2E8F0',
+                                    ? themeColors.primary
+                                    : themeColors.border,
                                 backgroundColor:
                                   checkoutData.method === 'pickup'
-                                    ? `${builderDoc.tokens.colors.primary}0D`
-                                    : '#FFFFFF',
+                                    ? `${themeColors.primary}18`
+                                    : inputSurfaceBg,
+                                color: themeColors.textPrimary,
                               }}
                               className="p-3.5 rounded-xl border-2 text-left transition-all"
                             >
                               <Store className="w-4 h-4 mb-1.5" />
                               <p className="text-xs font-bold">Retirada</p>
-                              <p className="text-[11px] text-slate-500">Retirar na loja</p>
+                              <p
+                                style={{ color: themeColors.textSecondary }}
+                                className="text-[11px]"
+                              >
+                                Retirar na loja
+                              </p>
                             </button>
                           </div>
 
@@ -2459,17 +2947,23 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                 <div className="space-y-1">
                                   <div className="flex items-center justify-between">
-                                    <label className="text-[11px] font-semibold text-slate-600">
+                                    <label
+                                      style={{ color: themeColors.textPrimary }}
+                                      className="text-[11px] font-semibold"
+                                    >
                                       CEP *
                                     </label>
                                     <span
-                                      className={`text-[10px] font-semibold tabular-nums ${
-                                        cepValid
-                                          ? 'text-emerald-600'
+                                      style={{
+                                        color: cepValid
+                                          ? themeColors.success
                                           : cepDigits.length > 0
-                                            ? 'text-amber-600'
-                                            : 'text-slate-400'
-                                      }`}
+                                            ? isDarkTheme
+                                              ? '#FBBF24'
+                                              : '#D97706'
+                                            : themeColors.textSecondary,
+                                      }}
+                                      className="text-[10px] font-semibold tabular-nums"
                                     >
                                       {cepDigits.length}/8 dígitos
                                     </span>
@@ -2482,25 +2976,40 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                                     placeholder="00000-000"
                                     value={checkoutData.zipCode}
                                     onChange={(e) => handleCepInputChange(e.target.value)}
-                                    className="w-full min-h-[44px] sm:min-h-[40px] px-3 rounded-xl border border-slate-200 text-base sm:text-sm tabular-nums outline-none focus:border-slate-500"
+                                    style={checkoutInputStyle}
+                                    className="w-full min-h-[44px] sm:min-h-[40px] px-3 rounded-xl border text-base sm:text-sm tabular-nums outline-none placeholder:opacity-50"
                                   />
                                   {cepStatus === 'loading' && (
-                                    <p className="text-[10px] text-slate-400">Buscando CEP...</p>
+                                    <p
+                                      style={{ color: themeColors.textSecondary }}
+                                      className="text-[10px]"
+                                    >
+                                      Buscando CEP...
+                                    </p>
                                   )}
                                   {cepStatus === 'found' && (
-                                    <p className="text-[10px] text-emerald-600 font-medium">
+                                    <p
+                                      style={{ color: themeColors.success }}
+                                      className="text-[10px] font-medium"
+                                    >
                                       Endereço preenchido pelo CEP
                                     </p>
                                   )}
                                   {cepStatus === 'not_found' && (
-                                    <p className="text-[10px] text-amber-600">
+                                    <p
+                                      style={{ color: isDarkTheme ? '#FBBF24' : '#D97706' }}
+                                      className="text-[10px]"
+                                    >
                                       CEP não localizado — preencha manualmente
                                     </p>
                                   )}
                                 </div>
 
                                 <div className="sm:col-span-2 space-y-1">
-                                  <label className="text-[11px] font-semibold text-slate-600 block">
+                                  <label
+                                    style={{ color: themeColors.textPrimary }}
+                                    className="text-[11px] font-semibold block"
+                                  >
                                     Endereço (Rua / Av.) *
                                   </label>
                                   <input
@@ -2512,7 +3021,8 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                                     onChange={(e) =>
                                       setCheckoutData({ ...checkoutData, street: e.target.value })
                                     }
-                                    className="w-full min-h-[44px] sm:min-h-[40px] px-3 rounded-xl border border-slate-200 text-base sm:text-sm outline-none focus:border-slate-500"
+                                    style={checkoutInputStyle}
+                                    className="w-full min-h-[44px] sm:min-h-[40px] px-3 rounded-xl border text-base sm:text-sm outline-none placeholder:opacity-50"
                                   />
                                 </div>
                               </div>
@@ -2520,10 +3030,18 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                               <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-3 gap-3">
                                 <div className="space-y-1">
                                   <div className="flex items-center justify-between gap-1">
-                                    <label className="text-[11px] font-semibold text-slate-600">
+                                    <label
+                                      style={{ color: themeColors.textPrimary }}
+                                      className="text-[11px] font-semibold"
+                                    >
                                       Número *
                                     </label>
-                                    <span className="text-[10px] text-slate-400">123 / S/N</span>
+                                    <span
+                                      style={{ color: themeColors.textSecondary }}
+                                      className="text-[10px]"
+                                    >
+                                      123 / S/N
+                                    </span>
                                   </div>
                                   <input
                                     type="text"
@@ -2536,11 +3054,15 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                                         number: formatAddressNumberInput(e.target.value),
                                       })
                                     }
-                                    className="w-full min-h-[44px] sm:min-h-[40px] px-3 rounded-xl border border-slate-200 text-base sm:text-sm tabular-nums outline-none focus:border-slate-500"
+                                    style={checkoutInputStyle}
+                                    className="w-full min-h-[44px] sm:min-h-[40px] px-3 rounded-xl border text-base sm:text-sm tabular-nums outline-none placeholder:opacity-50"
                                   />
                                 </div>
                                 <div className="col-span-1 sm:col-span-2 space-y-1">
-                                  <label className="text-[11px] font-semibold text-slate-600 block">
+                                  <label
+                                    style={{ color: themeColors.textPrimary }}
+                                    className="text-[11px] font-semibold block"
+                                  >
                                     Complemento
                                   </label>
                                   <input
@@ -2551,14 +3073,18 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                                     onChange={(e) =>
                                       setCheckoutData({ ...checkoutData, complement: e.target.value })
                                     }
-                                    className="w-full min-h-[44px] sm:min-h-[40px] px-3 rounded-xl border border-slate-200 text-base sm:text-sm outline-none focus:border-slate-500"
+                                    style={checkoutInputStyle}
+                                    className="w-full min-h-[44px] sm:min-h-[40px] px-3 rounded-xl border text-base sm:text-sm outline-none placeholder:opacity-50"
                                   />
                                 </div>
                               </div>
 
                               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                 <div className="space-y-1">
-                                  <label className="text-[11px] font-semibold text-slate-600 block">
+                                  <label
+                                    style={{ color: themeColors.textPrimary }}
+                                    className="text-[11px] font-semibold block"
+                                  >
                                     Bairro *
                                   </label>
                                   <input
@@ -2569,11 +3095,15 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                                     onChange={(e) =>
                                       setCheckoutData({ ...checkoutData, neighborhood: e.target.value })
                                     }
-                                    className="w-full min-h-[44px] sm:min-h-[40px] px-3 rounded-xl border border-slate-200 text-base sm:text-sm outline-none focus:border-slate-500"
+                                    style={checkoutInputStyle}
+                                    className="w-full min-h-[44px] sm:min-h-[40px] px-3 rounded-xl border text-base sm:text-sm outline-none placeholder:opacity-50"
                                   />
                                 </div>
                                 <div className="space-y-1">
-                                  <label className="text-[11px] font-semibold text-slate-600 block">
+                                  <label
+                                    style={{ color: themeColors.textPrimary }}
+                                    className="text-[11px] font-semibold block"
+                                  >
                                     Cidade *
                                   </label>
                                   <input
@@ -2584,22 +3114,28 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                                     onChange={(e) =>
                                       setCheckoutData({ ...checkoutData, city: e.target.value })
                                     }
-                                    className="w-full min-h-[44px] sm:min-h-[40px] px-3 rounded-xl border border-slate-200 text-base sm:text-sm outline-none focus:border-slate-500"
+                                    style={checkoutInputStyle}
+                                    className="w-full min-h-[44px] sm:min-h-[40px] px-3 rounded-xl border text-base sm:text-sm outline-none placeholder:opacity-50"
                                   />
                                 </div>
                                 <div className="space-y-1">
                                   <div className="flex items-center justify-between">
-                                    <label className="text-[11px] font-semibold text-slate-600">
+                                    <label
+                                      style={{ color: themeColors.textPrimary }}
+                                      className="text-[11px] font-semibold"
+                                    >
                                       UF
                                     </label>
                                     <span
-                                      className={`text-[10px] font-semibold tabular-nums ${
-                                        ufValue.length === 2
-                                          ? ufValid
-                                            ? 'text-emerald-600'
-                                            : 'text-red-600'
-                                          : 'text-slate-400'
-                                      }`}
+                                      style={{
+                                        color:
+                                          ufValue.length === 2
+                                            ? ufValid
+                                              ? themeColors.success
+                                              : '#EF4444'
+                                            : themeColors.textSecondary,
+                                      }}
+                                      className="text-[10px] font-semibold tabular-nums"
                                     >
                                       {ufValue.length}/2 letras
                                     </span>
@@ -2615,13 +3151,17 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                                         state: formatBrStateInput(e.target.value),
                                       })
                                     }
-                                    className="w-full min-h-[44px] sm:min-h-[40px] px-3 rounded-xl border border-slate-200 text-base sm:text-sm uppercase outline-none focus:border-slate-500"
+                                    style={checkoutInputStyle}
+                                    className="w-full min-h-[44px] sm:min-h-[40px] px-3 rounded-xl border text-base sm:text-sm uppercase outline-none placeholder:opacity-50"
                                   />
                                 </div>
                               </div>
 
                               <div className="space-y-1">
-                                <label className="text-[11px] font-semibold text-slate-600 block">
+                                <label
+                                  style={{ color: themeColors.textPrimary }}
+                                  className="text-[11px] font-semibold block"
+                                >
                                   Ponto de referência (opcional)
                                 </label>
                                 <input
@@ -2632,8 +3172,125 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                                   onChange={(e) =>
                                     setCheckoutData({ ...checkoutData, landmark: e.target.value })
                                   }
-                                  className="w-full min-h-[44px] sm:min-h-[40px] px-3 rounded-xl border border-slate-200 text-base sm:text-sm outline-none focus:border-slate-500"
+                                  style={checkoutInputStyle}
+                                  className="w-full min-h-[44px] sm:min-h-[40px] px-3 rounded-xl border text-base sm:text-sm outline-none placeholder:opacity-50"
                                 />
+                              </div>
+
+                              {/* Geolocalização opcional para entrega */}
+                              <div
+                                style={{
+                                  backgroundColor: inputSurfaceBg,
+                                  borderColor: checkoutData.deliveryLocation
+                                    ? themeColors.success
+                                    : themeColors.border,
+                                }}
+                                className="p-3.5 rounded-xl border space-y-2.5"
+                              >
+                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                                  <div className="min-w-0">
+                                    <p
+                                      style={{ color: themeColors.textPrimary }}
+                                      className="text-xs font-semibold flex items-center gap-1.5"
+                                    >
+                                      <MapPin className="w-3.5 h-3.5 shrink-0" />
+                                      <span>Localização GPS (opcional)</span>
+                                    </p>
+                                    <p
+                                      style={{ color: themeColors.textSecondary }}
+                                      className="text-[11px] mt-0.5 leading-snug"
+                                    >
+                                      Ajuda o entregador a chegar com mais precisão ao seu endereço.
+                                    </p>
+                                  </div>
+                                  <div className="flex items-center gap-2 shrink-0">
+                                    <button
+                                      type="button"
+                                      onClick={handleCaptureCurrentLocation}
+                                      disabled={geoStatus === 'loading'}
+                                      style={{
+                                        borderColor: checkoutData.deliveryLocation
+                                          ? themeColors.success
+                                          : themeColors.border,
+                                        color: checkoutData.deliveryLocation
+                                          ? themeColors.success
+                                          : themeColors.textPrimary,
+                                        backgroundColor: elevatedSurfaceBg,
+                                        borderRadius: buttonRadiusPx,
+                                      }}
+                                      className="flex-1 sm:flex-none min-h-[44px] px-3.5 border text-xs font-semibold inline-flex items-center justify-center gap-2 hover:brightness-95 transition-all disabled:opacity-60"
+                                    >
+                                      {geoStatus === 'loading' ? (
+                                        <>
+                                          <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                                          <span>Obtendo localização...</span>
+                                        </>
+                                      ) : checkoutData.deliveryLocation ? (
+                                        <>
+                                          <Check className="w-4 h-4 shrink-0" />
+                                          <span>Atualizar localização</span>
+                                        </>
+                                      ) : (
+                                        <>
+                                          <LocateFixed className="w-4 h-4 shrink-0" />
+                                          <span>Usar minha localização atual</span>
+                                        </>
+                                      )}
+                                    </button>
+                                    {checkoutData.deliveryLocation && (
+                                      <button
+                                        type="button"
+                                        onClick={handleClearCurrentLocation}
+                                        style={{
+                                          borderColor: themeColors.border,
+                                          color: themeColors.textSecondary,
+                                          borderRadius: buttonRadiusPx,
+                                        }}
+                                        className="min-h-[44px] px-3 border text-xs font-medium hover:opacity-80 transition-opacity"
+                                        aria-label="Remover localização capturada"
+                                      >
+                                        Remover
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+
+                                {checkoutData.deliveryLocation && (
+                                  <p
+                                    style={{ color: themeColors.success }}
+                                    className="text-[11px] font-medium flex flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums"
+                                  >
+                                    <span>
+                                      Coordenadas capturadas: {checkoutData.deliveryLocation.lat.toFixed(5)},{' '}
+                                      {checkoutData.deliveryLocation.lng.toFixed(5)}
+                                    </span>
+                                    {typeof checkoutData.deliveryLocation.accuracy === 'number' && (
+                                      <span style={{ color: themeColors.textSecondary }}>
+                                        (precisão aprox. ±{checkoutData.deliveryLocation.accuracy}m)
+                                      </span>
+                                    )}
+                                  </p>
+                                )}
+
+                                {geoStatus === 'error' && geoFeedback && (
+                                  <p
+                                    style={{ color: isDarkTheme ? '#FBBF24' : '#B45309' }}
+                                    className="text-[11px] leading-snug"
+                                  >
+                                    {geoFeedback}
+                                  </p>
+                                )}
+
+                                <p
+                                  style={{ color: themeColors.textSecondary }}
+                                  className="text-[10px] leading-relaxed flex items-start gap-1.5"
+                                >
+                                  <ShieldCheck className="w-3.5 h-3.5 shrink-0 mt-0.5 opacity-80" />
+                                  <span>
+                                    Privacidade (LGPD): sua localização é opcional e usada exclusivamente para
+                                    facilitar a entrega deste pedido.
+                                  </span>
+                                </p>
                               </div>
                             </div>
                           )}
@@ -2641,8 +3298,13 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                           <button
                             type="button"
                             onClick={handleContinueStep2}
-                            style={{ backgroundColor: builderDoc.tokens.colors.primary }}
-                            className="w-full h-11 rounded-xl text-white font-bold text-sm hover:brightness-95 transition-all"
+                            style={{
+                              backgroundColor: themeColors.primary,
+                              color: themeButtons.textColor,
+                              borderRadius: buttonRadiusPx,
+                              fontFamily: buttonFontFamily,
+                            }}
+                            className="w-full h-11 font-semibold text-sm hover:brightness-95 transition-all"
                           >
                             Continuar para pagamento
                           </button>
@@ -2652,18 +3314,37 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                   </div>
 
                   {/* ETAPA 3 — Pagamento */}
-                  <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs">
+                  <div
+                    style={{
+                      backgroundColor: elevatedSurfaceBg,
+                      borderColor: themeColors.border,
+                      borderRadius: checkoutCardRadius,
+                    }}
+                    className="border p-5 sm:p-6 shadow-xs"
+                  >
                     <div className="flex items-center gap-3">
                       <span
                         style={{
-                          backgroundColor: activeStep === 3 ? '#111827' : '#E2E8F0',
-                          color: activeStep === 3 ? '#FFFFFF' : '#64748B',
+                          backgroundColor: activeStep === 3 ? themeColors.primary : subtlePillBg,
+                          color:
+                            activeStep === 3
+                              ? themeButtons.textColor
+                              : themeColors.textSecondary,
+                          border: activeStep === 3 ? 'none' : `1px solid ${themeColors.border}`,
                         }}
                         className="w-7 h-7 rounded-full text-xs font-bold flex items-center justify-center shrink-0"
                       >
                         3
                       </span>
-                      <h3 className="text-sm font-bold text-slate-900">Pagamento</h3>
+                      <h3
+                        style={{
+                          fontFamily: headingFontFamily,
+                          color: themeColors.textPrimary,
+                        }}
+                        className="text-sm font-bold"
+                      >
+                        Pagamento
+                      </h3>
                     </div>
 
                     {activeStep === 3 && (
@@ -2700,34 +3381,47 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                                   setCheckoutData({ ...checkoutData, paymentMethod: pm.id })
                                 }
                                 style={{
-                                  borderColor: active
-                                    ? builderDoc.tokens.colors.primary
-                                    : '#E2E8F0',
+                                  borderColor: active ? themeColors.primary : themeColors.border,
                                   backgroundColor: active
-                                    ? `${builderDoc.tokens.colors.primary}0B`
-                                    : '#FFFFFF',
+                                    ? `${themeColors.primary}18`
+                                    : inputSurfaceBg,
+                                  color: themeColors.textPrimary,
                                 }}
                                 className="w-full px-4 py-3 rounded-xl border-2 flex items-center justify-between gap-3 text-left transition-all"
                               >
                                 <div className="flex items-center gap-3">
-                                  <Icon className="w-4 h-4 text-slate-600 shrink-0" />
+                                  <Icon
+                                    className="w-4 h-4 shrink-0"
+                                    style={{ color: themeColors.textSecondary }}
+                                  />
                                   <div>
-                                    <p className="text-xs font-bold text-slate-900">{pm.label}</p>
-                                    <p className="text-[11px] text-slate-500">{pm.hint}</p>
+                                    <p
+                                      style={{ color: themeColors.textPrimary }}
+                                      className="text-xs font-bold"
+                                    >
+                                      {pm.label}
+                                    </p>
+                                    <p
+                                      style={{ color: themeColors.textSecondary }}
+                                      className="text-[11px]"
+                                    >
+                                      {pm.hint}
+                                    </p>
                                   </div>
                                 </div>
                                 <span
                                   style={{
-                                    borderColor: active
-                                      ? builderDoc.tokens.colors.primary
-                                      : '#CBD5E1',
-                                    backgroundColor: active
-                                      ? builderDoc.tokens.colors.primary
-                                      : 'transparent',
+                                    borderColor: active ? themeColors.primary : themeColors.border,
+                                    backgroundColor: active ? themeColors.primary : 'transparent',
                                   }}
                                   className="w-4 h-4 rounded-full border-2 flex items-center justify-center"
                                 >
-                                  {active && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
+                                  {active && (
+                                    <span
+                                      style={{ backgroundColor: themeButtons.textColor }}
+                                      className="w-1.5 h-1.5 rounded-full"
+                                    />
+                                  )}
                                 </span>
                               </button>
                             );
@@ -2742,7 +3436,8 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                             onChange={(e) =>
                               setCheckoutData({ ...checkoutData, changeFor: e.target.value })
                             }
-                            className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm outline-none focus:border-slate-500"
+                            style={checkoutInputStyle}
+                            className="w-full h-10 px-3 rounded-xl border text-sm outline-none placeholder:opacity-50"
                           />
                         )}
 
@@ -2750,8 +3445,13 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                           type="button"
                           disabled={isSubmittingOrder}
                           onClick={() => void handleFinalizeOrder()}
-                          style={{ backgroundColor: builderDoc.tokens.colors.primary }}
-                          className="w-full h-12 rounded-xl text-white font-bold text-sm flex items-center justify-center gap-2 hover:brightness-95 transition-all disabled:opacity-50"
+                          style={{
+                            backgroundColor: themeColors.primary,
+                            color: themeButtons.textColor,
+                            borderRadius: buttonRadiusPx,
+                            fontFamily: buttonFontFamily,
+                          }}
+                          className="w-full h-12 font-semibold text-sm flex items-center justify-center gap-2 hover:brightness-95 transition-all disabled:opacity-50"
                         >
                           <MessageCircle className="w-4 h-4" />
                           {isSubmittingOrder
@@ -2760,7 +3460,10 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                           <ArrowRight className="w-4 h-4" />
                         </button>
 
-                        <p className="text-[11px] text-slate-400 text-center leading-relaxed">
+                        <p
+                          style={{ color: themeColors.textSecondary }}
+                          className="text-[11px] text-center leading-relaxed opacity-80"
+                        >
                           Seus dados são utilizados apenas para concluir e entregar o pedido conforme a LGPD.
                         </p>
                       </div>
@@ -2769,8 +3472,23 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                 </div>
 
                 {/* Coluna Direita: Resumo do pedido sticky com cupom real */}
-                <aside className="lg:sticky lg:top-24 bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-5">
-                  <h3 className="text-sm font-bold text-slate-900">Resumo do pedido</h3>
+                <aside
+                  style={{
+                    backgroundColor: elevatedSurfaceBg,
+                    borderColor: themeColors.border,
+                    borderRadius: checkoutCardRadius,
+                  }}
+                  className="lg:sticky lg:top-24 border p-5 sm:p-6 shadow-xs space-y-5"
+                >
+                  <h3
+                    style={{
+                      fontFamily: headingFontFamily,
+                      color: themeColors.textPrimary,
+                    }}
+                    className="text-sm font-bold"
+                  >
+                    Resumo do pedido
+                  </h3>
 
                   <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
                     {cart.map((item, idx) => (
@@ -2779,25 +3497,44 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                           <img
                             src={item.imageUrl}
                             alt={item.name}
-                            className="w-14 h-14 rounded-xl object-cover border border-slate-200 bg-slate-50"
+                            style={{
+                              borderColor: themeColors.border,
+                              backgroundColor: themeColors.background,
+                            }}
+                            className="w-14 h-14 rounded-xl object-cover border"
                           />
-                          <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full bg-slate-900 text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+                          <span
+                            style={{
+                              backgroundColor: themeColors.primary,
+                              color: themeButtons.textColor,
+                            }}
+                            className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full text-[10px] font-bold flex items-center justify-center tabular-nums"
+                          >
                             {item.quantity}
                           </span>
                         </div>
                         <div className="flex-1 min-w-0">
-                          <p className="text-xs font-bold text-slate-900 line-clamp-2">
+                          <p
+                            style={{ color: themeColors.textPrimary }}
+                            className="text-xs font-bold line-clamp-2"
+                          >
                             {item.name}
                           </p>
                           {item.chosenModifiers && item.chosenModifiers.length > 0 && (
-                            <p className="text-[11px] text-slate-500 mt-0.5">
+                            <p
+                              style={{ color: themeColors.textSecondary }}
+                              className="text-[11px] mt-0.5"
+                            >
                               {item.chosenModifiers
                                 .map((m) => `${m.groupName}: ${m.optionName}`)
                                 .join(' · ')}
                             </p>
                           )}
                         </div>
-                        <p className="text-xs font-bold text-slate-900 tabular-nums shrink-0">
+                        <p
+                          style={{ color: themeColors.textPrimary }}
+                          className="text-xs font-bold tabular-nums shrink-0"
+                        >
                           {formatMoney(item.finalPrice * item.quantity)}
                         </p>
                       </div>
@@ -2805,9 +3542,15 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                   </div>
 
                   {/* Cupom de desconto real */}
-                  <div className="pt-4 border-t border-slate-200 space-y-2">
-                    <label className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
-                      <Tag className="w-3.5 h-3.5 text-slate-400" />
+                  <div
+                    style={{ borderColor: themeColors.border }}
+                    className="pt-4 border-t space-y-2"
+                  >
+                    <label
+                      style={{ color: themeColors.textPrimary }}
+                      className="text-xs font-semibold flex items-center gap-1.5"
+                    >
+                      <Tag className="w-3.5 h-3.5 opacity-60" />
                       Cupom de desconto
                     </label>
                     <div className="flex gap-2">
@@ -2816,12 +3559,20 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                         value={couponInput}
                         onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
                         placeholder="Digite o código"
-                        className="flex-1 min-w-0 min-h-[44px] sm:min-h-[38px] px-3 rounded-xl border border-slate-200 text-base sm:text-xs font-mono uppercase outline-none focus:border-slate-500"
+                        style={checkoutInputStyle}
+                        className="flex-1 min-w-0 min-h-[44px] sm:min-h-[38px] px-3 rounded-xl border text-base sm:text-xs font-mono uppercase outline-none placeholder:opacity-50"
                       />
                       <button
                         type="button"
                         onClick={handleApplyCoupon}
-                        className="px-4 min-h-[44px] sm:min-h-[38px] rounded-xl border border-slate-300 bg-slate-50 text-xs font-bold text-slate-800 hover:bg-slate-100 shrink-0"
+                        style={{
+                          backgroundColor: subtlePillBg,
+                          borderColor: strongBorderColor,
+                          color: themeColors.textPrimary,
+                          fontFamily: buttonFontFamily,
+                          borderRadius: `${Math.min(12, Math.max(8, themeButtons.radius))}px`,
+                        }}
+                        className="px-4 min-h-[44px] sm:min-h-[38px] border text-xs font-semibold hover:opacity-85 shrink-0 transition-opacity"
                       >
                         Aplicar
                       </button>
@@ -2829,9 +3580,10 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                     {couponFeedback && (
                       <div className="flex items-center justify-between gap-2">
                         <p
-                          className={`text-[11px] font-semibold ${
-                            couponFeedback.ok ? 'text-emerald-700' : 'text-red-600'
-                          }`}
+                          style={{
+                            color: couponFeedback.ok ? themeColors.success : '#EF4444',
+                          }}
+                          className="text-[11px] font-semibold"
                         >
                           {couponFeedback.msg}
                         </p>
@@ -2843,7 +3595,8 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                               setCouponInput('');
                               setCouponFeedback(null);
                             }}
-                            className="text-[11px] text-slate-400 hover:text-slate-700 underline"
+                            style={{ color: themeColors.textSecondary }}
+                            className="text-[11px] hover:opacity-80 underline"
                           >
                             Remover
                           </button>
@@ -2853,22 +3606,41 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                   </div>
 
                   {/* Totais */}
-                  <div className="pt-4 border-t border-slate-200 space-y-2 text-xs tabular-nums">
-                    <div className="flex justify-between text-slate-600">
+                  <div
+                    style={{ borderColor: themeColors.border }}
+                    className="pt-4 border-t space-y-2 text-xs tabular-nums"
+                  >
+                    <div
+                      style={{ color: themeColors.textSecondary }}
+                      className="flex justify-between"
+                    >
                       <span>Subtotal</span>
                       <span>{formatMoney(cartSubtotal)}</span>
                     </div>
-                    <div className="flex justify-between text-slate-600">
+                    <div
+                      style={{ color: themeColors.textSecondary }}
+                      className="flex justify-between"
+                    >
                       <span>Frete</span>
                       <span>{deliveryFee === 0 ? 'Grátis' : formatMoney(deliveryFee)}</span>
                     </div>
                     {couponDiscount > 0 && (
-                      <div className="flex justify-between text-emerald-700 font-semibold">
+                      <div
+                        style={{ color: themeColors.success }}
+                        className="flex justify-between font-semibold"
+                      >
                         <span>Desconto ({appliedCoupon?.code})</span>
                         <span>-{formatMoney(couponDiscount)}</span>
                       </div>
                     )}
-                    <div className="flex justify-between text-base font-extrabold text-slate-950 pt-2 border-t border-slate-200">
+                    <div
+                      style={{
+                        borderColor: themeColors.border,
+                        color: themeColors.textPrimary,
+                        fontFamily: headingFontFamily,
+                      }}
+                      className="flex justify-between text-base font-bold pt-2 border-t"
+                    >
                       <span>Total</span>
                       <span>{formatMoney(cartTotal)}</span>
                     </div>

@@ -235,7 +235,8 @@ export type AllowedStoreFont =
   | 'Playfair Display'
   | 'Lora'
   | 'Space Grotesk'
-  | 'Cormorant Garamond';
+  | 'Cormorant Garamond'
+  | 'Jost';
 
 export type StoreAssetKind = 'logo' | 'favicon' | 'builder_asset';
 

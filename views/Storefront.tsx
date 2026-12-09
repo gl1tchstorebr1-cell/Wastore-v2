@@ -1,7 +1,17 @@
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { RotateCcw, X, ZoomIn, ZoomOut } from 'lucide-react';
+import {
+  Check,
+  Loader2,
+  LocateFixed,
+  MapPin,
+  RotateCcw,
+  ShieldCheck,
+  X,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react';
 import {
   buildOrderTrackingPath,
   buildOrderTrackingUrl,
@@ -17,6 +27,7 @@ import {
   isValidBrState,
   onlyDigits,
 } from '@rules';
+import { sanitizeDeliveryLocation } from '../packages/validation';
 import { useAppContext } from '../store';
 import { StoreHeader } from '../components/StoreHeader';
 import { StoreFooter } from '../components/StoreFooter';
@@ -97,10 +108,71 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings, storeSl
     landmark: settings.landmark || '',
     city: settings.city || '',
     state: '',
+    deliveryLocation: undefined,
     paymentMethod: 'À Vista',
     changeFor: '',
     couponCode: ''
   });
+  const [geoStatus, setGeoStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
+  const [geoFeedback, setGeoFeedback] = useState<string | null>(null);
+
+  const handleCaptureCurrentLocation = () => {
+    if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
+      setGeoStatus('error');
+      setGeoFeedback(
+        'Geolocalização não disponível neste navegador. Continue normalmente com o endereço digitado.'
+      );
+      return;
+    }
+
+    setGeoStatus('loading');
+    setGeoFeedback(null);
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const sanitized = sanitizeDeliveryLocation({
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+          accuracy: position.coords.accuracy,
+        });
+        if (!sanitized) {
+          setGeoStatus('error');
+          setGeoFeedback('Não foi possível validar as coordenadas obtidas. Continue com seu endereço.');
+          return;
+        }
+        setCheckoutData((prev) => ({ ...prev, deliveryLocation: sanitized }));
+        setGeoStatus('success');
+        setGeoFeedback('Localização precisa anexada ao pedido.');
+      },
+      (error) => {
+        setGeoStatus('error');
+        if (error.code === error.PERMISSION_DENIED) {
+          setGeoFeedback(
+            'Permissão de localização negada. Você pode concluir o pedido normalmente usando o endereço.'
+          );
+        } else if (error.code === error.TIMEOUT) {
+          setGeoFeedback(
+            'Tempo esgotado ao buscar o GPS. Tente novamente ou continue com o endereço preenchido.'
+          );
+        } else {
+          setGeoFeedback(
+            'Localização indisponível no momento. Você pode finalizar normalmente usando o endereço.'
+          );
+        }
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 10000,
+        maximumAge: 60000,
+      }
+    );
+  };
+
+  const handleClearCurrentLocation = () => {
+    setCheckoutData((prev) => ({ ...prev, deliveryLocation: undefined }));
+    setGeoStatus('idle');
+    setGeoFeedback(null);
+  };
   const [qrBanner, setQrBanner] = useState<{ title: string; couponCode?: string } | null>(null);
   const [qrOffersOnly, setQrOffersOnly] = useState(false);
   const [qrCopiedCoupon, setQrCopiedCoupon] = useState(false);
@@ -411,6 +483,11 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings, storeSl
               .join(' - ')
           : undefined;
 
+      const deliveryLocation =
+        checkoutData.method === 'delivery'
+          ? sanitizeDeliveryLocation(checkoutData.deliveryLocation)
+          : undefined;
+
       const trackingPath = buildOrderTrackingPath(orderId, effectiveStoreSlug);
       const trackingUrl = buildOrderTrackingUrl(orderId, effectiveStoreSlug);
 
@@ -423,6 +500,7 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings, storeSl
         method: checkoutData.method,
         address: addressLine,
         deliveryDetails,
+        deliveryLocation,
         items: cart,
         subtotal: cartSubtotal,
         deliveryFee,
@@ -446,6 +524,7 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings, storeSl
         discount: 0,
         address: addressLine,
         deliveryDetails,
+        deliveryLocation,
         totalValue: cartSubtotal,
         finalValue: cartTotal,
         items: cart,
@@ -1128,6 +1207,92 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings, storeSl
                           placeholder="SP"
                         />
                       </div>
+                    </div>
+
+                    {/* Geolocalização opcional para entrega */}
+                    <div
+                      className={`p-3.5 rounded-xl border space-y-2.5 ${
+                        checkoutData.deliveryLocation
+                          ? 'bg-emerald-50/50 border-emerald-200'
+                          : 'bg-gray-50 border-gray-200'
+                      }`}
+                    >
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-gray-800 flex items-center gap-1.5">
+                            <MapPin className="w-3.5 h-3.5 text-gray-500 shrink-0" />
+                            <span>Localização GPS (opcional)</span>
+                          </p>
+                          <p className="text-[11px] text-gray-500 mt-0.5 leading-snug">
+                            Ajuda o entregador a chegar com mais precisão ao seu endereço.
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={handleCaptureCurrentLocation}
+                            disabled={geoStatus === 'loading'}
+                            className={`flex-1 sm:flex-none min-h-[44px] px-3.5 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-60 ${
+                              checkoutData.deliveryLocation
+                                ? 'bg-white border-emerald-300 text-emerald-700 hover:bg-emerald-50'
+                                : 'bg-white border-gray-300 text-gray-800 hover:bg-gray-100'
+                            }`}
+                          >
+                            {geoStatus === 'loading' ? (
+                              <>
+                                <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                                <span>Obtendo localização...</span>
+                              </>
+                            ) : checkoutData.deliveryLocation ? (
+                              <>
+                                <Check className="w-4 h-4 shrink-0" />
+                                <span>Atualizar localização</span>
+                              </>
+                            ) : (
+                              <>
+                                <LocateFixed className="w-4 h-4 shrink-0" />
+                                <span>Usar minha localização atual</span>
+                              </>
+                            )}
+                          </button>
+                          {checkoutData.deliveryLocation && (
+                            <button
+                              type="button"
+                              onClick={handleClearCurrentLocation}
+                              className="min-h-[44px] px-3 rounded-xl border border-gray-200 bg-white text-xs font-medium text-gray-600 hover:bg-gray-50 transition-colors"
+                              aria-label="Remover localização capturada"
+                            >
+                              Remover
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {checkoutData.deliveryLocation && (
+                        <p className="text-[11px] font-medium text-emerald-700 flex flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums">
+                          <span>
+                            Coordenadas capturadas: {checkoutData.deliveryLocation.lat.toFixed(5)},{' '}
+                            {checkoutData.deliveryLocation.lng.toFixed(5)}
+                          </span>
+                          {typeof checkoutData.deliveryLocation.accuracy === 'number' && (
+                            <span className="text-gray-500">
+                              (precisão aprox. ±{checkoutData.deliveryLocation.accuracy}m)
+                            </span>
+                          )}
+                        </p>
+                      )}
+
+                      {geoStatus === 'error' && geoFeedback && (
+                        <p className="text-[11px] text-amber-700 leading-snug">{geoFeedback}</p>
+                      )}
+
+                      <p className="text-[10px] text-gray-500 leading-relaxed flex items-start gap-1.5">
+                        <ShieldCheck className="w-3.5 h-3.5 shrink-0 mt-0.5 text-gray-400" />
+                        <span>
+                          Privacidade (LGPD): sua localização é opcional e usada exclusivamente para
+                          facilitar a entrega deste pedido.
+                        </span>
+                      </p>
                     </div>
                   </div>
                 )}

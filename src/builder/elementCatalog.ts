@@ -939,6 +939,24 @@ export const BUILDER_COLOR_PALETTES: readonly ColorPalettePreset[] = [
       error: '#E11D48',
     },
   },
+  {
+    id: 'izakaya-noir',
+    name: 'Izakaya Noir',
+    description: 'Obsidiana profunda com brilho terracota quente para culinária japonesa',
+    colors: {
+      primary: '#B8461A',
+      secondary: '#121212',
+      accent: '#B8461A',
+      background: '#0A0A0A',
+      surface: '#121212',
+      textPrimary: '#F2F2F2',
+      textSecondary: '#9B9B9B',
+      border: '#262626',
+      success: '#22C55E',
+      warning: '#D97706',
+      error: '#EF4444',
+    },
+  },
 ];
 
 export interface TypographyPairingPreset {
@@ -984,5 +1002,12 @@ export const BUILDER_TYPOGRAPHY_PAIRINGS: readonly TypographyPairingPreset[] = [
     headingFont: 'Space Grotesk',
     bodyFont: 'DM Sans',
     buttonFont: 'Space Grotesk',
+  },
+  {
+    id: 'izakaya-jost',
+    name: 'Jost Editorial Light',
+    headingFont: 'Jost',
+    bodyFont: 'Jost',
+    buttonFont: 'Jost',
   },
 ];

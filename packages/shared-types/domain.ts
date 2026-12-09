@@ -184,6 +184,12 @@ export interface OrderItem {
 
 export type OrderMethod = 'delivery' | 'pickup';
 
+export interface OrderDeliveryLocation {
+  lat: number;
+  lng: number;
+  accuracy?: number;
+}
+
 export interface CheckoutData {
   method: OrderMethod;
   customerName: string;
@@ -196,6 +202,7 @@ export interface CheckoutData {
   landmark: string;
   city: string;
   state?: string;
+  deliveryLocation?: OrderDeliveryLocation;
   paymentMethod: string;
   changeFor?: string;
   couponCode?: string;
@@ -230,6 +237,7 @@ export interface Order {
   method: OrderMethod;
   address?: string;
   deliveryDetails?: OrderDeliveryDetails;
+  deliveryLocation?: OrderDeliveryLocation;
   paymentMethod: string;
   changeFor?: string;
   couponCode?: string;

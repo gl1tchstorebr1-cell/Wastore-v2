@@ -82,8 +82,8 @@ const BUTTON_SHAPES = new Set<BuilderButtonShape>(['square', 'rounded', 'pill'])
 const BUTTON_HOVER_EFFECTS = new Set<BuilderButtonHoverEffect>(['lift', 'darken', 'outline', 'glow']);
 const BUTTON_CLICK_EFFECTS = new Set<BuilderButtonClickEffect>(['press', 'subtle', 'none']);
 const IMAGE_STYLES = new Set<BuilderImageStyle>(['clean', 'bordered', 'elevated', 'soft']);
-const HEADER_VARIANTS = new Set(['classic', 'centered', 'minimal', 'editorial', 'bold', 'shopify']);
-const FOOTER_VARIANTS = new Set(['classic', 'minimal', 'columns', 'dark', 'shopify']);
+const HEADER_VARIANTS = new Set(['classic', 'centered', 'minimal', 'editorial', 'bold', 'shopify', 'izakaya']);
+const FOOTER_VARIANTS = new Set(['classic', 'minimal', 'columns', 'dark', 'shopify', 'izakaya']);
 const SECTION_WIDTHS = new Set(['contained', 'full', 'narrow']);
 const SECTION_ALIGNMENTS = new Set(['left', 'center', 'right']);
 const SECTION_LAYOUTS = new Set(['stack', 'grid-2', 'grid-3', 'grid-4', 'split']);
@@ -215,12 +215,12 @@ export function sanitizeBuilderTokens(raw: unknown): BuilderDesignTokens {
       headingSize: clampNumber(t.headingSize, 36, 22, 64),
       subtitleSize: clampNumber(t.subtitleSize, 20, 14, 36),
       bodySize: clampNumber(t.bodySize, 15, 12, 22),
-      headingWeight: ([500, 600, 700, 800].includes(Number(t.headingWeight))
+      headingWeight: ([300, 400, 500, 600, 700, 800].includes(Number(t.headingWeight))
         ? Number(t.headingWeight)
-        : 700) as 500 | 600 | 700 | 800,
-      bodyWeight: ([400, 500, 600].includes(Number(t.bodyWeight))
+        : 700) as 300 | 400 | 500 | 600 | 700 | 800,
+      bodyWeight: ([300, 400, 500, 600].includes(Number(t.bodyWeight))
         ? Number(t.bodyWeight)
-        : 400) as 400 | 500 | 600,
+        : 400) as 300 | 400 | 500 | 600,
       lineHeight: clampNumber(t.lineHeight, 1.55, 1.1, 2.0),
       letterSpacing: clampNumber(t.letterSpacing, -0.01, -0.05, 0.15),
     },

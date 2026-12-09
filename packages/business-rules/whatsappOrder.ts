@@ -1,4 +1,15 @@
-import type { OrderDeliveryDetails, OrderItem, OrderMethod } from '../shared-types/domain';
+import type {
+  Order,
+  OrderDeliveryDetails,
+  OrderDeliveryLocation,
+  OrderItem,
+  OrderMethod,
+} from '../shared-types/domain';
+import {
+  buildMapsSearchUrl,
+  formatDeliveryAddressParts,
+  hasValidDeliveryCoordinates,
+} from './deliveryLocation';
 
 export interface WhatsAppOrderMessageInput {
   orderId: string;
@@ -9,6 +20,7 @@ export interface WhatsAppOrderMessageInput {
   method: OrderMethod;
   address?: string;
   deliveryDetails?: OrderDeliveryDetails;
+  deliveryLocation?: OrderDeliveryLocation;
   items: OrderItem[];
   subtotal?: number;
   deliveryFee?: number;
@@ -179,6 +191,12 @@ export function buildWhatsAppOrderMessage(input: WhatsAppOrderMessageInput): str
     if (details?.landmark?.trim()) {
       lines.push(`- Referência: ${details.landmark.trim()}`);
     }
+    if (hasValidDeliveryCoordinates(input.deliveryLocation)) {
+      const mapsUrl = buildMapsSearchUrl({ deliveryLocation: input.deliveryLocation });
+      if (mapsUrl) {
+        lines.push(`- Localização GPS: ${mapsUrl}`);
+      }
+    }
   } else {
     lines.push('🏪 *Retirada*');
     lines.push('- Forma: Retirada na loja');
@@ -233,4 +251,88 @@ export function buildWhatsAppOrderMessage(input: WhatsAppOrderMessageInput): str
   }
 
   return lines.join('\n');
+}
+
+export type DeliveryDriverOrderInput = Pick<
+  Order,
+  | 'id'
+  | 'customerName'
+  | 'customerPhone'
+  | 'address'
+  | 'deliveryDetails'
+  | 'deliveryLocation'
+  | 'paymentMethod'
+  | 'changeFor'
+  | 'finalValue'
+  | 'totalValue'
+  | 'paymentStatus'
+>;
+
+function isCashPaymentMethod(paymentMethod?: string): boolean {
+  const normalized = (paymentMethod || '').trim().toLowerCase();
+  return normalized.includes('dinheiro') || normalized === 'cash';
+}
+
+export function buildDeliveryDriverMessage(order: DeliveryDriverOrderInput): string {
+  const lines: string[] = [];
+  const orderCode = (order.id || '').trim();
+  const addressParts = formatDeliveryAddressParts({
+    address: order.address,
+    deliveryDetails: order.deliveryDetails,
+  });
+  const mapsUrl = buildMapsSearchUrl({
+    address: order.address,
+    deliveryDetails: order.deliveryDetails,
+    deliveryLocation: order.deliveryLocation,
+  });
+  const totalAmount = order.finalValue || order.totalValue || 0;
+  const paymentLabel = (order.paymentMethod || '').trim() || 'Não informado';
+  const isCash = isCashPaymentMethod(paymentLabel);
+
+  lines.push(`🛵 *ENTREGA — Pedido #${orderCode}*`);
+  lines.push('');
+
+  lines.push('👤 *Cliente*');
+  lines.push(`- Nome: ${(order.customerName || '').trim() || 'Não informado'}`);
+  if (order.customerPhone?.trim()) {
+    lines.push(`- Telefone: ${order.customerPhone.trim()}`);
+  }
+  lines.push('');
+
+  lines.push('📍 *Endereço de entrega*');
+  if (addressParts.full) {
+    lines.push(addressParts.full);
+  } else {
+    lines.push('Endereço não informado');
+  }
+  lines.push('');
+
+  lines.push('💳 *Pagamento*');
+  lines.push(`- Forma: ${paymentLabel}`);
+  if (isCash) {
+    lines.push(`- Total a cobrar: *${formatCurrencyBrl(totalAmount)}*`);
+    if (order.changeFor?.trim()) {
+      lines.push(`- Levar troco para: ${order.changeFor.trim()}`);
+    }
+  } else if (order.changeFor?.trim()) {
+    lines.push(`- Troco para: ${order.changeFor.trim()}`);
+  }
+  if (order.paymentStatus === 'paid') {
+    lines.push('- Status: Pago antecipadamente');
+  }
+
+  if (mapsUrl) {
+    lines.push('');
+    lines.push(`🗺️ *Abrir no Google Maps:*\n${mapsUrl}`);
+  }
+
+  return lines.join('\n');
+}
+
+export function buildDeliveryDriverWhatsAppUrl(
+  order: DeliveryDriverOrderInput,
+  driverPhone?: string
+): string {
+  const message = buildDeliveryDriverMessage(order);
+  return buildWhatsAppSendUrl(driverPhone, message);
 }

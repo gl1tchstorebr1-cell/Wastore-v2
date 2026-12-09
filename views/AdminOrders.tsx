@@ -14,9 +14,11 @@ import {
   ChevronRight,
   Eye,
 } from 'lucide-react';
+import { buildWhatsAppSendUrl } from '@rules';
 import { useAppContext } from '../store';
 import { Order, OrderStatus } from '../types';
 import { PageHeader, Button, Card, Badge, Input } from '../components/admin/AdminUI';
+import { OrderDeliveryBlock } from '../components/admin/OrderDeliveryBlock';
 import { ResponsiveModal } from '../components/ui/ResponsiveModal';
 
 const STATUS_DOT: Record<string, string> = {
@@ -57,8 +59,13 @@ export const AdminOrders: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<OrderStatus>(OrderStatus.NOVO);
   const [search, setSearch] = useState('');
-  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+
+  const selectedOrder = useMemo(
+    () => (selectedOrderId ? orders.find((o) => o.id === selectedOrderId) ?? null : null),
+    [orders, selectedOrderId]
+  );
 
   const getNextStatus = (current: OrderStatus): OrderStatus | null => {
     const idx = ACTIVE_STATUSES.indexOf(current);
@@ -79,6 +86,29 @@ export const AdminOrders: React.FC = () => {
   const handleSimulateOrder = async () => {
     const sampleNames = ['Mariana Silva', 'Lucas Oliveira', 'Carla Mendes', 'Rafael Costa', 'Beatriz Santos'];
     const samplePayments = ['Pix', 'Cartão de Crédito', 'Dinheiro', 'Cartão de Débito'];
+    const sampleAddresses = [
+      {
+        street: 'Av. Paulista',
+        number: '1000',
+        complement: 'Apto 82',
+        neighborhood: 'Bela Vista',
+        city: 'São Paulo',
+        state: 'SP',
+        zipCode: '01310-100',
+        landmark: 'Próximo ao metrô Trianon-MASP',
+        location: { lat: -23.564917, lng: -46.652031, accuracy: 18 },
+      },
+      {
+        street: 'Rua Augusta',
+        number: '1540',
+        complement: 'Casa B',
+        neighborhood: 'Consolação',
+        city: 'São Paulo',
+        state: 'SP',
+        zipCode: '01304-001',
+        landmark: 'Portão preto ao lado da padaria',
+      },
+    ];
     const picked =
       products.length > 0
         ? products.slice(0, Math.min(2, products.length))
@@ -90,8 +120,12 @@ export const AdminOrders: React.FC = () => {
       price: p.price,
     }));
     const totalValue = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
-    const isDelivery = Math.random() > 0.35;
+    const isDelivery = Math.random() > 0.3;
     const deliveryFee = isDelivery ? 6.0 : 0;
+    const finalValue = totalValue + deliveryFee;
+    const paymentMethod = samplePayments[Math.floor(Math.random() * samplePayments.length)];
+    const sampleAddr = sampleAddresses[Math.floor(Math.random() * sampleAddresses.length)];
+    const changeTarget = Math.ceil((finalValue + 10) / 10) * 10;
 
     await createOrder({
       store_id: settings.id || '1',
@@ -101,22 +135,34 @@ export const AdminOrders: React.FC = () => {
       totalValue,
       deliveryFee,
       discount: 0,
-      finalValue: totalValue + deliveryFee,
+      finalValue,
       method: isDelivery ? 'delivery' : 'pickup',
-      address: isDelivery ? 'Av. Paulista, 1000 - Bela Vista' : undefined,
-      paymentMethod: samplePayments[Math.floor(Math.random() * samplePayments.length)],
+      address: isDelivery
+        ? `${sampleAddr.street}, ${sampleAddr.number} - ${sampleAddr.complement} - ${sampleAddr.neighborhood} - ${sampleAddr.city}/${sampleAddr.state} - CEP ${sampleAddr.zipCode}`
+        : undefined,
+      deliveryDetails: isDelivery
+        ? {
+            street: sampleAddr.street,
+            number: sampleAddr.number,
+            complement: sampleAddr.complement,
+            neighborhood: sampleAddr.neighborhood,
+            city: sampleAddr.city,
+            state: sampleAddr.state,
+            zipCode: sampleAddr.zipCode,
+            landmark: sampleAddr.landmark,
+          }
+        : undefined,
+      deliveryLocation: isDelivery ? sampleAddr.location : undefined,
+      paymentMethod,
+      changeFor: paymentMethod === 'Dinheiro' ? `R$ ${changeTarget.toFixed(2).replace('.', ',')}` : undefined,
     });
   };
 
-  const openWhatsApp = (order: Order) => {
-    const digits = (order.customerPhone || '').replace(/\D/g, '');
-    if (!digits) return;
-    const phone = digits.length <= 11 ? `55${digits}` : digits;
-    const msg = encodeURIComponent(
+  const buildCustomerWhatsAppUrl = (order: Order) =>
+    buildWhatsAppSendUrl(
+      order.customerPhone,
       `Olá ${order.customerName}! Sobre seu pedido #${order.id.slice(0, 8)} (${order.status}):`
     );
-    window.location.href = `https://wa.me/${phone}?text=${msg}`;
-  };
 
   const renderOrderCard = (order: Order, isCanceled = false) => {
     const next = getNextStatus(order.status);
@@ -130,7 +176,7 @@ export const AdminOrders: React.FC = () => {
         <div className="flex justify-between items-start gap-2 mb-2">
           <button
             type="button"
-            onClick={() => setSelectedOrder(order)}
+            onClick={() => setSelectedOrderId(order.id)}
             className="min-w-0 text-left flex-1 group"
           >
             <p
@@ -193,7 +239,7 @@ export const AdminOrders: React.FC = () => {
               )}
               <button
                 type="button"
-                onClick={() => setSelectedOrder(order)}
+                onClick={() => setSelectedOrderId(order.id)}
                 className="min-w-[40px] min-h-[40px] rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 flex items-center justify-center transition-colors"
                 title="Ver detalhes"
                 aria-label="Ver detalhes do pedido"
@@ -347,17 +393,22 @@ export const AdminOrders: React.FC = () => {
       {/* Modal responsivo de detalhes do pedido */}
       <ResponsiveModal
         open={Boolean(selectedOrder)}
-        onClose={() => setSelectedOrder(null)}
+        onClose={() => setSelectedOrderId(null)}
         title={selectedOrder ? `Pedido #${selectedOrder.id.slice(0, 10)}` : ''}
         description={selectedOrder ? `${selectedOrder.customerName} · ${selectedOrder.status}` : undefined}
-        size="md"
+        size={selectedOrder?.method === 'delivery' ? 'lg' : 'md'}
         footer={
           selectedOrder && (
             <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-2">
               {selectedOrder.customerPhone ? (
-                <Button variant="secondary" onClick={() => openWhatsApp(selectedOrder)} className="w-full sm:w-auto">
+                <a
+                  href={buildCustomerWhatsAppUrl(selectedOrder)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-4 py-2.5 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-100 hover:bg-gray-50 dark:hover:bg-slate-700 text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors"
+                >
                   <MessageCircle className="w-4 h-4" /> Falar no WhatsApp
-                </Button>
+                </a>
               ) : (
                 <div />
               )}
@@ -366,7 +417,7 @@ export const AdminOrders: React.FC = () => {
                   <Button
                     onClick={() => {
                       updateOrderStatus(selectedOrder.id, OrderStatus.NOVO);
-                      setSelectedOrder(null);
+                      setSelectedOrderId(null);
                     }}
                   >
                     <RotateCcw className="w-4 h-4" /> Reativar
@@ -377,7 +428,7 @@ export const AdminOrders: React.FC = () => {
                       variant="danger"
                       onClick={() => {
                         updateOrderStatus(selectedOrder.id, OrderStatus.CANCELADO);
-                        setSelectedOrder(null);
+                        setSelectedOrderId(null);
                       }}
                     >
                       Cancelar pedido
@@ -387,7 +438,7 @@ export const AdminOrders: React.FC = () => {
                         onClick={() => {
                           const next = getNextStatus(selectedOrder.status);
                           if (next) updateOrderStatus(selectedOrder.id, next);
-                          setSelectedOrder(null);
+                          setSelectedOrderId(null);
                         }}
                       >
                         Avançar para {getNextStatus(selectedOrder.status)}
@@ -403,15 +454,17 @@ export const AdminOrders: React.FC = () => {
         {selectedOrder && (
           <div className="space-y-4">
             <div className="grid grid-cols-1 xs:grid-cols-2 gap-3 text-xs">
-              <div className="p-3 rounded-xl bg-gray-50 border border-gray-100">
-                <p className="text-gray-400 font-medium mb-1">Cliente</p>
-                <p className="font-semibold text-gray-900 text-sm">{selectedOrder.customerName}</p>
+              <div className="p-3 rounded-xl bg-gray-50 dark:bg-slate-800/70 border border-gray-100 dark:border-slate-700">
+                <p className="text-gray-400 dark:text-slate-400 font-medium mb-1">Cliente</p>
+                <p className="font-semibold text-gray-900 dark:text-slate-100 text-sm">
+                  {selectedOrder.customerName}
+                </p>
                 {selectedOrder.customerPhone && (
-                  <p className="text-gray-600 mt-0.5">{selectedOrder.customerPhone}</p>
+                  <p className="text-gray-600 dark:text-slate-300 mt-0.5">{selectedOrder.customerPhone}</p>
                 )}
               </div>
-              <div className="p-3 rounded-xl bg-gray-50 border border-gray-100">
-                <p className="text-gray-400 font-medium mb-1">Status & Pagamento</p>
+              <div className="p-3 rounded-xl bg-gray-50 dark:bg-slate-800/70 border border-gray-100 dark:border-slate-700">
+                <p className="text-gray-400 dark:text-slate-400 font-medium mb-1">Status & Pagamento</p>
                 <div className="flex flex-wrap gap-1.5 mt-1">
                   <Badge tone={selectedOrder.status === OrderStatus.CANCELADO ? 'danger' : 'info'}>
                     {selectedOrder.status}
@@ -421,26 +474,28 @@ export const AdminOrders: React.FC = () => {
                   </Badge>
                 </div>
                 {selectedOrder.paymentMethod && (
-                  <p className="text-gray-600 mt-1.5">{selectedOrder.paymentMethod}</p>
+                  <p className="text-gray-600 dark:text-slate-300 mt-1.5">
+                    {selectedOrder.paymentMethod}
+                    {selectedOrder.changeFor?.trim() ? ` · Troco p/ ${selectedOrder.changeFor.trim()}` : ''}
+                  </p>
                 )}
               </div>
             </div>
 
-            <div className="p-3 rounded-xl bg-gray-50 border border-gray-100 text-xs space-y-1.5">
-              <div className="flex items-center gap-2 text-gray-600">
-                {selectedOrder.method === 'pickup' ? (
+            {selectedOrder.method === 'delivery' ? (
+              <OrderDeliveryBlock order={selectedOrder} />
+            ) : (
+              <div className="p-3 rounded-xl bg-gray-50 dark:bg-slate-800/70 border border-gray-100 dark:border-slate-700 text-xs">
+                <div className="flex items-center gap-2 text-gray-600 dark:text-slate-300">
                   <Store className="w-4 h-4 text-gray-400 shrink-0" />
-                ) : (
-                  <MapPin className="w-4 h-4 text-gray-400 shrink-0" />
-                )}
-                <span className="font-semibold text-gray-800">
-                  {selectedOrder.method === 'pickup' ? 'Retirada no local' : selectedOrder.address || 'Entrega'}
-                </span>
+                  <span className="font-semibold text-gray-800 dark:text-slate-100">Retirada no local</span>
+                </div>
               </div>
-              <div className="flex items-center gap-2 text-gray-500">
-                <Clock className="w-4 h-4 text-gray-400 shrink-0" />
-                <span>Criado em {new Date(selectedOrder.createdAt).toLocaleString('pt-BR')}</span>
-              </div>
+            )}
+
+            <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-slate-400 px-1">
+              <Clock className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+              <span>Criado em {new Date(selectedOrder.createdAt).toLocaleString('pt-BR')}</span>
             </div>
 
             <div>

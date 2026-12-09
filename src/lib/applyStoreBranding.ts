@@ -22,6 +22,7 @@ const GOOGLE_FONT_STYLESHEETS: Record<AllowedStoreFont, string> = {
     'https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap',
   'Cormorant Garamond':
     'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&display=swap',
+  Jost: 'https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600;700&display=swap',
 };
 
 export function ensureAllowedStoreFontLoaded(fontFamily: AllowedStoreFont): void {

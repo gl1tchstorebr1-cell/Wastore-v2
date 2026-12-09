@@ -28,11 +28,31 @@ import {
 import { sanitizeStoreLogoUrl, useAppContext } from '../store';
 import { OrderStatus } from '../types';
 import { frontendBrandingService } from '../src/services/branding/brandingService';
+import { localBuilderStorage } from '../src/services/builder/builderService';
 import {
   applyDocumentScrollbarColor,
   applyStoreVisualIdentityToDocument,
+  ensureAllowedStoreFontLoaded,
 } from '../src/lib/applyStoreBranding';
 import { InstallAppButton, PushNotificationPermission } from '../components/pwa';
+
+function isHexDark(hex?: string | null): boolean {
+  if (!hex || typeof hex !== 'string') return false;
+  const cleaned = hex.trim().replace('#', '');
+  const full =
+    cleaned.length === 3
+      ? cleaned
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : cleaned;
+  if (full.length !== 6) return false;
+  const r = parseInt(full.slice(0, 2), 16);
+  const g = parseInt(full.slice(2, 4), 16);
+  const b = parseInt(full.slice(4, 6), 16);
+  if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return false;
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 < 0.45;
+}
 
 interface StepDefinition {
   key: OrderStatus;
@@ -126,9 +146,74 @@ export const OrderTracking: React.FC = () => {
     };
   }, [storeResolution, order, settings, effectiveSlug]);
 
+  const activeBuilderTokens = useMemo(() => {
+    if (storeResolution?.publishedBuilderConfig?.tokens) {
+      return storeResolution.publishedBuilderConfig.tokens;
+    }
+    const localDoc = localBuilderStorage.getPublishedDocument();
+    return localDoc?.tokens || null;
+  }, [storeResolution]);
+
+  const trackingTheme = useMemo(() => {
+    const bg =
+      activeBuilderTokens?.colors.background ||
+      storeResolution?.identity?.backgroundColor ||
+      '#F8FAFC';
+    const isDark = isHexDark(bg);
+    const rawSurface = activeBuilderTokens?.colors.surface || (isDark ? '#141414' : '#FFFFFF');
+    const cardBg =
+      rawSurface.toLowerCase() === bg.toLowerCase()
+        ? isDark
+          ? '#141414'
+          : '#FFFFFF'
+        : rawSurface;
+    const primary = activeBuilderTokens?.colors.primary || storeIdentity.primaryColor;
+    const headingFont =
+      activeBuilderTokens?.typography.headingFont ||
+      storeResolution?.identity?.fontFamily ||
+      'Inter';
+    const bodyFont =
+      activeBuilderTokens?.typography.bodyFont ||
+      storeResolution?.identity?.fontFamily ||
+      'Inter';
+    const buttonFont = activeBuilderTokens?.typography.buttonFont || bodyFont;
+    return {
+      isDark,
+      bg,
+      cardBg,
+      inputBg: isDark ? bg : '#FFFFFF',
+      mutedBg: isDark ? 'rgba(255,255,255,0.06)' : '#F1F5F9',
+      textPrimary:
+        activeBuilderTokens?.colors.textPrimary ||
+        storeResolution?.identity?.textColor ||
+        (isDark ? '#F2F2F2' : '#0F172A'),
+      textSecondary:
+        activeBuilderTokens?.colors.textSecondary || (isDark ? '#9B9B9B' : '#64748B'),
+      border: activeBuilderTokens?.colors.border || (isDark ? 'rgba(255,255,255,0.14)' : '#E2E8F0'),
+      primary,
+      buttonText: activeBuilderTokens?.buttons.textColor || '#FFFFFF',
+      success: activeBuilderTokens?.colors.success || '#059669',
+      headingFont,
+      bodyFont,
+      buttonFont,
+      headingFontFamily: `'${headingFont}', sans-serif`,
+      bodyFontFamily: `'${bodyFont}', sans-serif`,
+      buttonFontFamily: `'${buttonFont}', sans-serif`,
+      btnRadius: `${activeBuilderTokens?.buttons.radius ?? 12}px`,
+      cardRadius: `${Math.max(12, activeBuilderTokens?.layout.cardRadius ?? 16)}px`,
+      isIzakaya: activeBuilderTokens?.layout.headerVariant === 'izakaya',
+    };
+  }, [activeBuilderTokens, storeResolution, storeIdentity.primaryColor]);
+
   useEffect(() => {
-    return applyDocumentScrollbarColor(storeIdentity.primaryColor);
-  }, [storeIdentity.primaryColor]);
+    ensureAllowedStoreFontLoaded(trackingTheme.headingFont);
+    ensureAllowedStoreFontLoaded(trackingTheme.bodyFont);
+    ensureAllowedStoreFontLoaded(trackingTheme.buttonFont);
+  }, [trackingTheme.headingFont, trackingTheme.bodyFont, trackingTheme.buttonFont]);
+
+  useEffect(() => {
+    return applyDocumentScrollbarColor(trackingTheme.primary);
+  }, [trackingTheme.primary]);
 
   const backToStoreHref = storeIdentity.slug ? `/loja/${storeIdentity.slug}` : '/admin/login';
   const backToStoreLabel = storeIdentity.slug ? 'Voltar para a loja' : 'Acessar painel';
@@ -203,32 +288,57 @@ export const OrderTracking: React.FC = () => {
 
   if (!order) {
     return (
-      <div className="min-h-screen bg-[#F8FAFC] flex flex-col">
-        <header className="bg-white border-b border-slate-200">
+      <div
+        style={{
+          backgroundColor: trackingTheme.bg,
+          color: trackingTheme.textPrimary,
+          fontFamily: trackingTheme.bodyFontFamily,
+        }}
+        className="min-h-screen flex flex-col"
+      >
+        <header
+          style={{
+            backgroundColor: trackingTheme.cardBg,
+            borderColor: trackingTheme.border,
+          }}
+          className="border-b"
+        >
           <div className="max-w-5xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-3 sm:gap-8">
             <div className="flex items-center gap-2.5 min-w-0">
               <div
                 className="w-8 h-8 rounded-lg flex items-center justify-center overflow-hidden shrink-0"
-                style={{ backgroundColor: storeIdentity.primaryColor }}
+                style={{
+                  backgroundColor: trackingTheme.primary,
+                  color: trackingTheme.buttonText,
+                }}
               >
                 {storeIdentity.logoUrl ? (
                   <img
                     src={storeIdentity.logoUrl}
                     alt={storeIdentity.name}
                     referrerPolicy="no-referrer"
-                    className="w-5 h-5 object-contain brightness-0 invert"
+                    className="w-full h-full object-cover"
                   />
                 ) : (
-                  <Store className="w-4 h-4 text-white" />
+                  <Store className="w-4 h-4" />
                 )}
               </div>
-              <span className="text-base font-bold tracking-tight text-slate-900 truncate">
+              <span
+                style={{
+                  fontFamily: trackingTheme.headingFontFamily,
+                  color: trackingTheme.textPrimary,
+                }}
+                className={`text-base font-bold truncate ${
+                  trackingTheme.isIzakaya ? 'uppercase tracking-[0.2em] font-normal' : 'tracking-tight'
+                }`}
+              >
                 {storeIdentity.name}
               </span>
             </div>
             <Link
               to={backToStoreHref}
-              className="text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-950 transition-colors whitespace-nowrap shrink-0"
+              style={{ color: trackingTheme.textSecondary, fontFamily: trackingTheme.buttonFontFamily }}
+              className="text-xs sm:text-sm font-semibold hover:opacity-80 transition-opacity whitespace-nowrap shrink-0"
             >
               {backToStoreLabel}
             </Link>
@@ -236,22 +346,59 @@ export const OrderTracking: React.FC = () => {
         </header>
 
         <main className="flex-1 flex items-center justify-center p-6">
-          <div className="bg-white rounded-2xl border border-slate-200 p-8 max-w-md w-full text-center space-y-4">
-            <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto">
+          <div
+            style={{
+              backgroundColor: trackingTheme.cardBg,
+              borderColor: trackingTheme.border,
+              borderRadius: trackingTheme.cardRadius,
+            }}
+            className="border p-8 max-w-md w-full text-center space-y-4"
+          >
+            <div
+              style={{
+                backgroundColor: trackingTheme.isDark ? 'rgba(245, 158, 11, 0.14)' : '#FFFBEB',
+                color: trackingTheme.isDark ? '#FBBF24' : '#D97706',
+              }}
+              className="w-12 h-12 rounded-xl flex items-center justify-center mx-auto"
+            >
               <AlertCircle className="w-6 h-6" />
             </div>
             <div className="space-y-1.5">
-              <h1 className="text-lg font-bold text-slate-900">Pedido não encontrado</h1>
-              <p className="text-sm text-slate-500 leading-relaxed">
+              <h1
+                style={{
+                  fontFamily: trackingTheme.headingFontFamily,
+                  color: trackingTheme.textPrimary,
+                }}
+                className="text-lg font-bold"
+              >
+                Pedido não encontrado
+              </h1>
+              <p style={{ color: trackingTheme.textSecondary }} className="text-sm leading-relaxed">
                 Não localizamos o pedido{' '}
-                {id ? <span className="font-mono font-semibold text-slate-700">#{id}</span> : ''}{' '}
+                {id ? (
+                  <span
+                    style={{ color: trackingTheme.textPrimary }}
+                    className="font-mono font-semibold"
+                  >
+                    #{id}
+                  </span>
+                ) : (
+                  ''
+                )}{' '}
                 neste navegador. Verifique o link recebido ou fale diretamente com a loja.
               </p>
             </div>
             <div className="pt-2 flex flex-col sm:flex-row gap-2.5 justify-center">
               <Link
                 to={backToStoreHref}
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 transition-colors whitespace-nowrap"
+                style={{
+                  backgroundColor: trackingTheme.isDark ? 'rgba(255,255,255,0.08)' : '#0F172A',
+                  borderColor: trackingTheme.border,
+                  color: trackingTheme.isDark ? trackingTheme.textPrimary : '#FFFFFF',
+                  borderRadius: trackingTheme.btnRadius,
+                  fontFamily: trackingTheme.buttonFontFamily,
+                }}
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 border text-sm font-semibold hover:opacity-90 transition-opacity whitespace-nowrap"
               >
                 <ArrowLeft className="w-4 h-4" />
                 {backToStoreLabel}
@@ -264,8 +411,13 @@ export const OrderTracking: React.FC = () => {
                   )}
                   target="_blank"
                   rel="noopener noreferrer"
-                  style={{ backgroundColor: storeIdentity.primaryColor }}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-white text-sm font-semibold hover:brightness-95 transition-all whitespace-nowrap"
+                  style={{
+                    backgroundColor: trackingTheme.primary,
+                    color: trackingTheme.buttonText,
+                    borderRadius: trackingTheme.btnRadius,
+                    fontFamily: trackingTheme.buttonFontFamily,
+                  }}
+                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold hover:brightness-95 transition-all whitespace-nowrap"
                 >
                   <MessageCircle className="w-4 h-4" />
                   Falar no WhatsApp
@@ -305,9 +457,22 @@ export const OrderTracking: React.FC = () => {
   const cityLine = [details?.city, details?.state].filter(Boolean).join(' - ');
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-slate-900 flex flex-col">
+    <div
+      style={{
+        backgroundColor: trackingTheme.bg,
+        color: trackingTheme.textPrimary,
+        fontFamily: trackingTheme.bodyFontFamily,
+      }}
+      className="min-h-screen flex flex-col"
+    >
       {/* Top Bar clean — 3 zonas equilibradas */}
-      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+      <header
+        style={{
+          backgroundColor: trackingTheme.cardBg,
+          borderColor: trackingTheme.border,
+        }}
+        className="sticky top-0 z-30 backdrop-blur border-b"
+      >
         <div className="max-w-5xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-3 sm:gap-6">
           <Link
             to={backToStoreHref}
@@ -315,35 +480,51 @@ export const OrderTracking: React.FC = () => {
           >
             <div
               className="w-8 h-8 rounded-lg flex items-center justify-center overflow-hidden shrink-0"
-              style={{ backgroundColor: storeIdentity.primaryColor }}
+              style={{
+                backgroundColor: trackingTheme.primary,
+                color: trackingTheme.buttonText,
+              }}
             >
               {storeIdentity.logoUrl ? (
                 <img
                   src={storeIdentity.logoUrl}
                   alt={storeIdentity.name}
                   referrerPolicy="no-referrer"
-                  className="w-5 h-5 object-contain brightness-0 invert"
+                  className="w-full h-full object-cover"
                 />
               ) : (
-                <Store className="w-4 h-4 text-white" />
+                <Store className="w-4 h-4" />
               )}
             </div>
-            <span className="text-sm sm:text-base font-bold tracking-tight text-slate-900 truncate">
+            <span
+              style={{
+                fontFamily: trackingTheme.headingFontFamily,
+                color: trackingTheme.textPrimary,
+              }}
+              className={`text-sm sm:text-base truncate ${
+                trackingTheme.isIzakaya
+                  ? 'uppercase tracking-[0.2em] font-normal'
+                  : 'font-bold tracking-tight'
+              }`}
+            >
               {storeIdentity.name}
             </span>
           </Link>
 
-          <nav className="hidden sm:flex items-center gap-6 text-sm font-medium text-slate-600">
+          <nav
+            style={{ color: trackingTheme.textSecondary }}
+            className="hidden sm:flex items-center gap-6 text-sm font-medium"
+          >
             <Link
               to={backToStoreHref}
-              className="hover:text-slate-950 transition-colors whitespace-nowrap shrink-0"
+              className="hover:opacity-80 transition-opacity whitespace-nowrap shrink-0"
             >
               {backToStoreLabel}
             </Link>
             <button
               type="button"
               onClick={handleCopyTrackingLink}
-              className="hover:text-slate-950 transition-colors whitespace-nowrap shrink-0"
+              className="hover:opacity-80 transition-opacity whitespace-nowrap shrink-0"
             >
               {copiedLink ? 'Link copiado' : 'Copiar link'}
             </button>
@@ -355,8 +536,13 @@ export const OrderTracking: React.FC = () => {
               href={whatsappSupportUrl}
               target="_blank"
               rel="noopener noreferrer"
-              style={{ backgroundColor: storeIdentity.primaryColor }}
-              className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 min-h-[40px] rounded-xl text-xs font-semibold text-white hover:brightness-95 transition-all whitespace-nowrap shrink-0"
+              style={{
+                backgroundColor: trackingTheme.primary,
+                color: trackingTheme.buttonText,
+                borderRadius: trackingTheme.btnRadius,
+                fontFamily: trackingTheme.buttonFontFamily,
+              }}
+              className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 min-h-[40px] text-xs font-semibold hover:brightness-95 transition-all whitespace-nowrap shrink-0"
             >
               <MessageCircle className="w-3.5 h-3.5 shrink-0" />
               <span>
@@ -368,10 +554,18 @@ export const OrderTracking: React.FC = () => {
       </header>
 
       <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-8">
-        {/* Cabeçalho do pedido — Zero-pill metadata + título de status explícito */}
+        {/* Cabeçalho do pedido */}
         <section className="space-y-3">
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-500 font-medium">
-            <span className="font-mono font-semibold text-slate-800">Pedido #{order.id}</span>
+          <div
+            style={{ color: trackingTheme.textSecondary }}
+            className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium"
+          >
+            <span
+              style={{ color: trackingTheme.textPrimary }}
+              className="font-mono font-semibold"
+            >
+              Pedido #{order.id}
+            </span>
             <span aria-hidden="true">·</span>
             <span>{formattedDate}</span>
             <span aria-hidden="true">·</span>
@@ -380,10 +574,19 @@ export const OrderTracking: React.FC = () => {
 
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div className="space-y-1">
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-950">
+              <h1
+                style={{
+                  fontFamily: trackingTheme.headingFontFamily,
+                  color: trackingTheme.textPrimary,
+                }}
+                className="text-2xl sm:text-3xl font-bold tracking-tight"
+              >
                 {isCancelled ? 'Pedido cancelado' : activeStep.label}
               </h1>
-              <p className="text-sm text-slate-600 max-w-2xl">
+              <p
+                style={{ color: trackingTheme.textSecondary }}
+                className="text-sm max-w-2xl"
+              >
                 {isCancelled
                   ? 'Este pedido foi cancelado. Caso tenha dúvidas ou queira refazer a compra, fale com a loja pelo WhatsApp.'
                   : activeStep.description}
@@ -393,10 +596,17 @@ export const OrderTracking: React.FC = () => {
             <button
               type="button"
               onClick={handleCopyTrackingLink}
-              className="inline-flex items-center justify-center gap-2 px-4 min-h-[42px] rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 self-start sm:self-auto"
+              style={{
+                backgroundColor: trackingTheme.cardBg,
+                borderColor: trackingTheme.border,
+                color: trackingTheme.textPrimary,
+                borderRadius: trackingTheme.btnRadius,
+                fontFamily: trackingTheme.buttonFontFamily,
+              }}
+              className="inline-flex items-center justify-center gap-2 px-4 min-h-[42px] border text-xs font-semibold hover:opacity-85 transition-opacity whitespace-nowrap shrink-0 self-start sm:self-auto"
             >
               {copiedLink ? (
-                <Check className="w-3.5 h-3.5 text-emerald-600" />
+                <Check className="w-3.5 h-3.5" style={{ color: trackingTheme.success }} />
               ) : (
                 <Copy className="w-3.5 h-3.5" />
               )}
@@ -410,10 +620,28 @@ export const OrderTracking: React.FC = () => {
           {/* Coluna Esquerda: Linha do tempo + Itens + Avaliações */}
           <div className="space-y-5 sm:space-y-6">
             {/* Progresso e Etapas */}
-            <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 space-y-5 sm:space-y-6">
+            <section
+              style={{
+                backgroundColor: trackingTheme.cardBg,
+                borderColor: trackingTheme.border,
+                borderRadius: trackingTheme.cardRadius,
+              }}
+              className="border p-4 sm:p-6 space-y-5 sm:space-y-6"
+            >
               <div className="flex items-center justify-between gap-4">
-                <h2 className="text-base font-bold text-slate-900">Acompanhamento</h2>
-                <span className="text-xs font-semibold text-slate-500 tabular-nums">
+                <h2
+                  style={{
+                    fontFamily: trackingTheme.headingFontFamily,
+                    color: trackingTheme.textPrimary,
+                  }}
+                  className="text-base font-bold"
+                >
+                  Acompanhamento
+                </h2>
+                <span
+                  style={{ color: trackingTheme.textSecondary }}
+                  className="text-xs font-semibold tabular-nums"
+                >
                   {isCancelled
                     ? 'Cancelado'
                     : `Etapa ${Math.max(1, currentStepIdx + 1)} de ${steps.length}`}
@@ -421,11 +649,18 @@ export const OrderTracking: React.FC = () => {
               </div>
 
               {isCancelled ? (
-                <div className="rounded-xl bg-red-50 border border-red-200 p-5 flex items-start gap-3">
-                  <XCircle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
+                <div
+                  style={{
+                    backgroundColor: trackingTheme.isDark ? 'rgba(239, 68, 68, 0.14)' : '#FEF2F2',
+                    borderColor: trackingTheme.isDark ? 'rgba(239, 68, 68, 0.35)' : '#FECACA',
+                    color: trackingTheme.isDark ? '#FCA5A5' : '#B91C1C',
+                  }}
+                  className="rounded-xl border p-5 flex items-start gap-3"
+                >
+                  <XCircle className="w-5 h-5 shrink-0 mt-0.5" />
                   <div className="space-y-1">
-                    <p className="text-sm font-bold text-red-900">Este pedido foi cancelado</p>
-                    <p className="text-xs text-red-700 leading-relaxed">
+                    <p className="text-sm font-bold">Este pedido foi cancelado</p>
+                    <p className="text-xs leading-relaxed opacity-90">
                       Entre em contato com {storeIdentity.name} pelo WhatsApp se precisar de ajuda
                       ou desejar fazer um novo pedido.
                     </p>
@@ -434,17 +669,20 @@ export const OrderTracking: React.FC = () => {
               ) : (
                 <>
                   {/* Barra de progresso limpa */}
-                  <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                  <div
+                    style={{ backgroundColor: trackingTheme.mutedBg }}
+                    className="w-full h-1.5 rounded-full overflow-hidden"
+                  >
                     <div
                       className="h-full rounded-full transition-all duration-500"
                       style={{
                         width: `${progressPercent}%`,
-                        backgroundColor: storeIdentity.primaryColor,
+                        backgroundColor: trackingTheme.primary,
                       }}
                     />
                   </div>
 
-                  {/* Lista vertical de etapas com divisores limpos */}
+                  {/* Lista vertical de etapas */}
                   <ol className="space-y-5">
                     {steps.map((step, idx) => {
                       const isCompleted = idx < currentStepIdx || isDone;
@@ -456,15 +694,19 @@ export const OrderTracking: React.FC = () => {
                         <li key={step.key} className="flex items-start gap-4">
                           <div className="flex flex-col items-center shrink-0">
                             <div
-                              className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors ${
-                                isReached
-                                  ? 'text-white'
-                                  : 'bg-slate-100 text-slate-400 border border-slate-200'
-                              }`}
+                              className="w-9 h-9 rounded-full flex items-center justify-center transition-colors border"
                               style={
                                 isReached
-                                  ? { backgroundColor: storeIdentity.primaryColor }
-                                  : undefined
+                                  ? {
+                                      backgroundColor: trackingTheme.primary,
+                                      borderColor: trackingTheme.primary,
+                                      color: trackingTheme.buttonText,
+                                    }
+                                  : {
+                                      backgroundColor: trackingTheme.mutedBg,
+                                      borderColor: trackingTheme.border,
+                                      color: trackingTheme.textSecondary,
+                                    }
                               }
                             >
                               {isCompleted ? (
@@ -478,19 +720,25 @@ export const OrderTracking: React.FC = () => {
                           <div className="flex-1 min-w-0 pt-0.5">
                             <div className="flex items-center justify-between gap-2">
                               <p
-                                className={`text-sm font-semibold ${
-                                  isReached ? 'text-slate-900' : 'text-slate-400'
-                                }`}
+                                style={{
+                                  color: isReached
+                                    ? trackingTheme.textPrimary
+                                    : trackingTheme.textSecondary,
+                                }}
+                                className={`text-sm font-semibold ${!isReached ? 'opacity-65' : ''}`}
                               >
                                 {step.label}
                               </p>
                               <span
-                                className={`text-xs font-medium whitespace-nowrap ${
-                                  isCurrent
-                                    ? 'text-slate-900 font-semibold'
+                                style={{
+                                  color: isCurrent
+                                    ? trackingTheme.textPrimary
                                     : isCompleted
-                                      ? 'text-emerald-700'
-                                      : 'text-slate-400'
+                                      ? trackingTheme.success
+                                      : trackingTheme.textSecondary,
+                                }}
+                                className={`text-xs font-medium whitespace-nowrap ${
+                                  isCurrent ? 'font-semibold' : !isCompleted ? 'opacity-65' : ''
                                 }`}
                               >
                                 {isCurrent
@@ -501,8 +749,9 @@ export const OrderTracking: React.FC = () => {
                               </span>
                             </div>
                             <p
+                              style={{ color: trackingTheme.textSecondary }}
                               className={`text-xs mt-0.5 leading-relaxed ${
-                                isReached ? 'text-slate-600' : 'text-slate-400'
+                                !isReached ? 'opacity-60' : ''
                               }`}
                             >
                               {step.description}
@@ -517,12 +766,28 @@ export const OrderTracking: React.FC = () => {
             </section>
 
             {/* Itens do Pedido */}
-            <section className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 space-y-4">
+            <section
+              style={{
+                backgroundColor: trackingTheme.cardBg,
+                borderColor: trackingTheme.border,
+                borderRadius: trackingTheme.cardRadius,
+              }}
+              className="border p-4 sm:p-6 space-y-4"
+            >
               <div className="flex items-center justify-between">
-                <h2 className="text-base font-bold text-slate-900">
+                <h2
+                  style={{
+                    fontFamily: trackingTheme.headingFontFamily,
+                    color: trackingTheme.textPrimary,
+                  }}
+                  className="text-base font-bold"
+                >
                   {order.items.length === 1 ? 'Item do pedido' : 'Itens do pedido'}
                 </h2>
-                <span className="text-xs text-slate-500 tabular-nums">
+                <span
+                  style={{ color: trackingTheme.textSecondary }}
+                  className="text-xs tabular-nums"
+                >
                   {order.items.reduce((acc, item) => acc + item.quantity, 0)}{' '}
                   {order.items.reduce((acc, item) => acc + item.quantity, 0) === 1
                     ? 'unidade'
@@ -530,14 +795,24 @@ export const OrderTracking: React.FC = () => {
                 </span>
               </div>
 
-              <div className="divide-y divide-slate-100">
+              <div className="divide-y" style={{ borderColor: trackingTheme.border }}>
                 {order.items.map((item, idx) => {
                   const unitPrice = item.finalPrice ?? item.price ?? 0;
                   const itemSubtotal = unitPrice * item.quantity;
 
                   return (
-                    <div key={`${item.id || item.name}-${idx}`} className="py-4 first:pt-1 last:pb-1 flex items-start gap-4">
-                      <div className="w-16 h-16 rounded-xl bg-slate-50 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center">
+                    <div
+                      key={`${item.id || item.name}-${idx}`}
+                      style={{ borderColor: trackingTheme.border }}
+                      className="py-4 first:pt-1 last:pb-1 flex items-start gap-4"
+                    >
+                      <div
+                        style={{
+                          backgroundColor: trackingTheme.bg,
+                          borderColor: trackingTheme.border,
+                        }}
+                        className="w-16 h-16 rounded-xl border overflow-hidden shrink-0 flex items-center justify-center"
+                      >
                         {item.imageUrl ? (
                           <img
                             src={item.imageUrl}
@@ -546,12 +821,18 @@ export const OrderTracking: React.FC = () => {
                             className="w-full h-full object-cover"
                           />
                         ) : (
-                          <ShoppingBag className="w-5 h-5 text-slate-400" />
+                          <ShoppingBag
+                            className="w-5 h-5 opacity-50"
+                            style={{ color: trackingTheme.textSecondary }}
+                          />
                         )}
                       </div>
 
                       <div className="flex-1 min-w-0 space-y-1">
-                        <p className="text-sm font-semibold text-slate-900 leading-snug">
+                        <p
+                          style={{ color: trackingTheme.textPrimary }}
+                          className="text-sm font-semibold leading-snug"
+                        >
                           {item.quantity}x {item.name}
                         </p>
 
@@ -560,17 +841,24 @@ export const OrderTracking: React.FC = () => {
                             {item.chosenModifiers.map((mod, mIdx) => (
                               <p
                                 key={`${mod.groupName}-${mod.optionName}-${mIdx}`}
-                                className="text-xs text-slate-500 flex items-center gap-1.5"
+                                style={{ color: trackingTheme.textSecondary }}
+                                className="text-xs flex items-center gap-1.5"
                               >
                                 {mod.colorHex && (
                                   <span
-                                    className="w-3 h-3 rounded-full border border-slate-300 shrink-0 inline-block"
-                                    style={{ backgroundColor: mod.colorHex }}
+                                    className="w-3 h-3 rounded-full border shrink-0 inline-block"
+                                    style={{
+                                      backgroundColor: mod.colorHex,
+                                      borderColor: trackingTheme.border,
+                                    }}
                                   />
                                 )}
                                 <span>
                                   {mod.groupName}:{' '}
-                                  <span className="font-medium text-slate-700">
+                                  <span
+                                    style={{ color: trackingTheme.textPrimary }}
+                                    className="font-medium"
+                                  >
                                     {mod.optionName}
                                   </span>
                                 </span>
@@ -580,16 +868,24 @@ export const OrderTracking: React.FC = () => {
                         )}
 
                         {item.observations && (
-                          <p className="text-xs text-slate-500">Obs.: {item.observations}</p>
+                          <p style={{ color: trackingTheme.textSecondary }} className="text-xs">
+                            Obs.: {item.observations}
+                          </p>
                         )}
                       </div>
 
                       <div className="text-right shrink-0 tabular-nums">
-                        <p className="text-sm font-bold text-slate-900">
+                        <p
+                          style={{ color: trackingTheme.textPrimary }}
+                          className="text-sm font-bold"
+                        >
                           {formatCurrencyBrl(itemSubtotal)}
                         </p>
                         {item.quantity > 1 && (
-                          <p className="text-[11px] text-slate-400 mt-0.5">
+                          <p
+                            style={{ color: trackingTheme.textSecondary }}
+                            className="text-[11px] mt-0.5 opacity-80"
+                          >
                             {formatCurrencyBrl(unitPrice)} un.
                           </p>
                         )}
@@ -602,15 +898,30 @@ export const OrderTracking: React.FC = () => {
 
             {/* Avaliações pós-entrega */}
             {isDone && (
-              <section className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+              <section
+                style={{
+                  backgroundColor: trackingTheme.cardBg,
+                  borderColor: trackingTheme.border,
+                  borderRadius: trackingTheme.cardRadius,
+                }}
+                className="border p-6 space-y-4"
+              >
                 <div>
-                  <h2 className="text-base font-bold text-slate-900">Avalie sua compra</h2>
-                  <p className="text-xs text-slate-500 mt-0.5">
+                  <h2
+                    style={{
+                      fontFamily: trackingTheme.headingFontFamily,
+                      color: trackingTheme.textPrimary,
+                    }}
+                    className="text-base font-bold"
+                  >
+                    Avalie sua compra
+                  </h2>
+                  <p style={{ color: trackingTheme.textSecondary }} className="text-xs mt-0.5">
                     Conte como foi sua experiência com os produtos recebidos.
                   </p>
                 </div>
 
-                <div className="divide-y divide-slate-100">
+                <div className="divide-y" style={{ borderColor: trackingTheme.border }}>
                   {order.items.map((item, idx) => {
                     const productId = item.id || item.productId || `item-${idx}`;
                     const productName = item.name;
@@ -620,9 +931,12 @@ export const OrderTracking: React.FC = () => {
                       return (
                         <div
                           key={productId}
-                          className="py-3 flex items-center justify-between text-xs text-emerald-700 font-semibold"
+                          style={{ borderColor: trackingTheme.border, color: trackingTheme.success }}
+                          className="py-3 flex items-center justify-between text-xs font-semibold"
                         >
-                          <span className="text-slate-700 font-medium">{productName}</span>
+                          <span style={{ color: trackingTheme.textPrimary }} className="font-medium">
+                            {productName}
+                          </span>
                           <span className="inline-flex items-center gap-1">
                             <Check className="w-3.5 h-3.5" />
                             Avaliação enviada
@@ -633,8 +947,17 @@ export const OrderTracking: React.FC = () => {
 
                     if (reviewProduct === productId) {
                       return (
-                        <div key={productId} className="py-4 space-y-3">
-                          <p className="text-sm font-semibold text-slate-900">{productName}</p>
+                        <div
+                          key={productId}
+                          style={{ borderColor: trackingTheme.border }}
+                          className="py-4 space-y-3"
+                        >
+                          <p
+                            style={{ color: trackingTheme.textPrimary }}
+                            className="text-sm font-semibold"
+                          >
+                            {productName}
+                          </p>
                           <div className="flex gap-1">
                             {[1, 2, 3, 4, 5].map((n) => (
                               <button
@@ -648,7 +971,7 @@ export const OrderTracking: React.FC = () => {
                                   className={`w-6 h-6 ${
                                     n <= rating
                                       ? 'fill-amber-400 text-amber-400'
-                                      : 'text-slate-300'
+                                      : 'opacity-30'
                                   }`}
                                 />
                               </button>
@@ -658,22 +981,33 @@ export const OrderTracking: React.FC = () => {
                             value={comment}
                             onChange={(e) => setComment(e.target.value)}
                             placeholder="Deixe um comentário sobre o produto (opcional)"
-                            className="w-full border border-slate-200 rounded-xl p-3 text-base sm:text-sm outline-none focus:border-slate-500"
+                            style={{
+                              backgroundColor: trackingTheme.inputBg,
+                              borderColor: trackingTheme.border,
+                              color: trackingTheme.textPrimary,
+                            }}
+                            className="w-full border rounded-xl p-3 text-base sm:text-sm outline-none placeholder:opacity-50"
                             rows={2}
                           />
                           <div className="flex items-center gap-2">
                             <button
                               type="button"
                               onClick={() => void submitReview(productId, productName)}
-                              style={{ backgroundColor: storeIdentity.primaryColor }}
-                              className="px-4 min-h-[42px] rounded-xl text-white text-xs font-semibold hover:brightness-95 transition-all"
+                              style={{
+                                backgroundColor: trackingTheme.primary,
+                                color: trackingTheme.buttonText,
+                                borderRadius: trackingTheme.btnRadius,
+                                fontFamily: trackingTheme.buttonFontFamily,
+                              }}
+                              className="px-4 min-h-[42px] text-xs font-semibold hover:brightness-95 transition-all"
                             >
                               Enviar avaliação
                             </button>
                             <button
                               type="button"
                               onClick={() => setReviewProduct(null)}
-                              className="px-3 min-h-[42px] text-xs font-medium text-slate-600 hover:text-slate-900"
+                              style={{ color: trackingTheme.textSecondary }}
+                              className="px-3 min-h-[42px] text-xs font-medium hover:opacity-80"
                             >
                               Cancelar
                             </button>
@@ -686,14 +1020,21 @@ export const OrderTracking: React.FC = () => {
                     return (
                       <div
                         key={productId}
+                        style={{ borderColor: trackingTheme.border }}
                         className="py-3 flex items-center justify-between gap-3"
                       >
                         <div className="min-w-0">
-                          <p className="text-sm font-medium text-slate-900 truncate">
+                          <p
+                            style={{ color: trackingTheme.textPrimary }}
+                            className="text-sm font-medium truncate"
+                          >
                             {productName}
                           </p>
                           {count > 0 && (
-                            <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
+                            <p
+                              style={{ color: trackingTheme.textSecondary }}
+                              className="text-xs mt-0.5 tabular-nums"
+                            >
                               Média {avg.toFixed(1)} · {count}{' '}
                               {count === 1 ? 'avaliação' : 'avaliações'}
                             </p>
@@ -702,7 +1043,13 @@ export const OrderTracking: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => setReviewProduct(productId)}
-                          className="px-3.5 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-800 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
+                          style={{
+                            borderColor: trackingTheme.border,
+                            backgroundColor: trackingTheme.inputBg,
+                            color: trackingTheme.textPrimary,
+                            borderRadius: trackingTheme.btnRadius,
+                          }}
+                          className="px-3.5 py-2 border text-xs font-semibold hover:opacity-85 transition-opacity whitespace-nowrap shrink-0"
                         >
                           Avaliar
                         </button>
@@ -714,7 +1061,14 @@ export const OrderTracking: React.FC = () => {
             )}
 
             {order.pointsEarned !== undefined && order.pointsEarned > 0 && (
-              <div className="bg-amber-50 border border-amber-200 rounded-2xl px-5 py-4 text-sm text-amber-900">
+              <div
+                style={{
+                  backgroundColor: trackingTheme.isDark ? 'rgba(245, 158, 11, 0.14)' : '#FFFBEB',
+                  borderColor: trackingTheme.isDark ? 'rgba(245, 158, 11, 0.35)' : '#FDE68A',
+                  color: trackingTheme.isDark ? '#FCD34D' : '#78350F',
+                }}
+                className="border rounded-2xl px-5 py-4 text-sm"
+              >
                 Você acumulou <strong className="tabular-nums">{order.pointsEarned} pontos</strong>{' '}
                 de fidelidade neste pedido.
               </div>
@@ -722,32 +1076,66 @@ export const OrderTracking: React.FC = () => {
           </div>
 
           {/* Coluna Direita (sticky): Dados do Cliente, Entrega, Pagamento e Totais */}
-          <aside className="lg:sticky lg:top-24 bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 space-y-5">
-            <h2 className="text-base font-bold text-slate-900">Resumo do pedido</h2>
+          <aside
+            style={{
+              backgroundColor: trackingTheme.cardBg,
+              borderColor: trackingTheme.border,
+              borderRadius: trackingTheme.cardRadius,
+            }}
+            className="lg:sticky lg:top-24 border p-4 sm:p-6 space-y-5"
+          >
+            <h2
+              style={{
+                fontFamily: trackingTheme.headingFontFamily,
+                color: trackingTheme.textPrimary,
+              }}
+              className="text-base font-bold"
+            >
+              Resumo do pedido
+            </h2>
 
             {/* Cliente */}
             <div className="space-y-1.5 text-sm">
-              <p className="text-xs font-semibold text-slate-500 flex items-center gap-1.5">
-                <User className="w-3.5 h-3.5 text-slate-400" />
+              <p
+                style={{ color: trackingTheme.textSecondary }}
+                className="text-xs font-semibold flex items-center gap-1.5"
+              >
+                <User className="w-3.5 h-3.5 opacity-70" />
                 Cliente
               </p>
-              <p className="font-semibold text-slate-900">{order.customerName}</p>
+              <p style={{ color: trackingTheme.textPrimary }} className="font-semibold">
+                {order.customerName}
+              </p>
               {order.customerPhone && (
-                <p className="text-xs text-slate-600 tabular-nums">{order.customerPhone}</p>
+                <p
+                  style={{ color: trackingTheme.textSecondary }}
+                  className="text-xs tabular-nums"
+                >
+                  {order.customerPhone}
+                </p>
               )}
             </div>
 
             {/* Entrega / Retirada */}
-            <div className="pt-4 border-t border-slate-100 space-y-1.5 text-sm">
-              <p className="text-xs font-semibold text-slate-500 flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-slate-400" />
+            <div
+              style={{ borderColor: trackingTheme.border }}
+              className="pt-4 border-t space-y-1.5 text-sm"
+            >
+              <p
+                style={{ color: trackingTheme.textSecondary }}
+                className="text-xs font-semibold flex items-center gap-1.5"
+              >
+                <MapPin className="w-3.5 h-3.5 opacity-70" />
                 {order.method === 'delivery' ? 'Entrega' : 'Retirada'}
               </p>
-              <p className="font-semibold text-slate-900">
+              <p style={{ color: trackingTheme.textPrimary }} className="font-semibold">
                 {order.method === 'delivery' ? 'Entrega no endereço' : 'Retirada na loja'}
               </p>
               {order.method === 'delivery' && (
-                <div className="text-xs text-slate-600 space-y-0.5 leading-relaxed">
+                <div
+                  style={{ color: trackingTheme.textSecondary }}
+                  className="text-xs space-y-0.5 leading-relaxed"
+                >
                   {streetLine ? (
                     <>
                       <p>{streetLine}</p>
@@ -765,34 +1153,59 @@ export const OrderTracking: React.FC = () => {
             </div>
 
             {/* Pagamento */}
-            <div className="pt-4 border-t border-slate-100 space-y-1.5 text-sm">
-              <p className="text-xs font-semibold text-slate-500 flex items-center gap-1.5">
-                <CreditCard className="w-3.5 h-3.5 text-slate-400" />
+            <div
+              style={{ borderColor: trackingTheme.border }}
+              className="pt-4 border-t space-y-1.5 text-sm"
+            >
+              <p
+                style={{ color: trackingTheme.textSecondary }}
+                className="text-xs font-semibold flex items-center gap-1.5"
+              >
+                <CreditCard className="w-3.5 h-3.5 opacity-70" />
                 Pagamento
               </p>
               <div className="flex items-center justify-between gap-2">
-                <span className="font-semibold text-slate-900">{order.paymentMethod}</span>
+                <span style={{ color: trackingTheme.textPrimary }} className="font-semibold">
+                  {order.paymentMethod}
+                </span>
                 <span
-                  className={`text-xs font-semibold ${
-                    order.paymentStatus === 'paid' ? 'text-emerald-700' : 'text-amber-700'
-                  }`}
+                  style={{
+                    color:
+                      order.paymentStatus === 'paid'
+                        ? trackingTheme.success
+                        : trackingTheme.isDark
+                          ? '#FBBF24'
+                          : '#B45309',
+                  }}
+                  className="text-xs font-semibold"
                 >
                   {order.paymentStatus === 'paid' ? 'Confirmado' : 'A combinar / Pendente'}
                 </span>
               </div>
               {order.paymentMethod === 'Dinheiro' && order.changeFor && (
-                <p className="text-xs text-slate-600">Troco para: {order.changeFor}</p>
+                <p style={{ color: trackingTheme.textSecondary }} className="text-xs">
+                  Troco para: {order.changeFor}
+                </p>
               )}
             </div>
 
             {/* Totais */}
-            <div className="pt-4 border-t border-slate-100 space-y-2 text-xs tabular-nums">
-              <div className="flex justify-between text-slate-600">
+            <div
+              style={{ borderColor: trackingTheme.border }}
+              className="pt-4 border-t space-y-2 text-xs tabular-nums"
+            >
+              <div
+                style={{ color: trackingTheme.textSecondary }}
+                className="flex justify-between"
+              >
                 <span>Subtotal</span>
                 <span>{formatCurrencyBrl(orderSubtotal)}</span>
               </div>
               {order.method === 'delivery' && (
-                <div className="flex justify-between text-slate-600">
+                <div
+                  style={{ color: trackingTheme.textSecondary }}
+                  className="flex justify-between"
+                >
                   <span>Frete</span>
                   <span>
                     {orderDeliveryFee === 0 ? 'Grátis' : formatCurrencyBrl(orderDeliveryFee)}
@@ -800,14 +1213,34 @@ export const OrderTracking: React.FC = () => {
                 </div>
               )}
               {orderDiscount > 0 && (
-                <div className="flex justify-between text-emerald-700 font-semibold">
+                <div
+                  style={{ color: trackingTheme.success }}
+                  className="flex justify-between font-semibold"
+                >
                   <span>Desconto{order.couponCode ? ` (${order.couponCode})` : ''}</span>
                   <span>-{formatCurrencyBrl(orderDiscount)}</span>
                 </div>
               )}
-              <div className="pt-2.5 border-t border-slate-200 flex justify-between items-baseline">
-                <span className="text-sm font-bold text-slate-900">Total</span>
-                <span className="text-lg font-extrabold text-slate-950">
+              <div
+                style={{ borderColor: trackingTheme.border }}
+                className="pt-2.5 border-t flex justify-between items-baseline"
+              >
+                <span
+                  style={{
+                    color: trackingTheme.textPrimary,
+                    fontFamily: trackingTheme.headingFontFamily,
+                  }}
+                  className="text-sm font-bold"
+                >
+                  Total
+                </span>
+                <span
+                  style={{
+                    color: trackingTheme.textPrimary,
+                    fontFamily: trackingTheme.headingFontFamily,
+                  }}
+                  className="text-lg font-extrabold"
+                >
                   {formatCurrencyBrl(orderTotal)}
                 </span>
               </div>
@@ -815,7 +1248,10 @@ export const OrderTracking: React.FC = () => {
 
             {/* Notificações Push do pedido */}
             {effectiveSlug && !isCancelled && !isDone && (
-              <div className="pt-3 border-t border-slate-100">
+              <div
+                style={{ borderColor: trackingTheme.border }}
+                className="pt-3 border-t"
+              >
                 <PushNotificationPermission
                   mode="customer"
                   storeSlug={effectiveSlug}
@@ -831,8 +1267,13 @@ export const OrderTracking: React.FC = () => {
                 href={whatsappResendUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                style={{ backgroundColor: storeIdentity.primaryColor }}
-                className="w-full h-11 rounded-xl text-white text-xs font-bold flex items-center justify-center gap-2 hover:brightness-95 transition-all"
+                style={{
+                  backgroundColor: trackingTheme.primary,
+                  color: trackingTheme.buttonText,
+                  borderRadius: trackingTheme.btnRadius,
+                  fontFamily: trackingTheme.buttonFontFamily,
+                }}
+                className="w-full h-11 text-xs font-semibold flex items-center justify-center gap-2 hover:brightness-95 transition-all"
               >
                 <MessageCircle className="w-4 h-4" />
                 <span>Enviar pedido no WhatsApp</span>
@@ -840,7 +1281,14 @@ export const OrderTracking: React.FC = () => {
 
               <Link
                 to={backToStoreHref}
-                className="w-full h-10 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center justify-center gap-1.5 transition-colors"
+                style={{
+                  borderColor: trackingTheme.border,
+                  backgroundColor: trackingTheme.inputBg,
+                  color: trackingTheme.textPrimary,
+                  borderRadius: trackingTheme.btnRadius,
+                  fontFamily: trackingTheme.buttonFontFamily,
+                }}
+                className="w-full h-10 border text-xs font-semibold hover:opacity-85 flex items-center justify-center gap-1.5 transition-opacity"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>{backToStoreLabel}</span>

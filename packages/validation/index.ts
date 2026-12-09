@@ -1,6 +1,7 @@
 import type {
   AllowedStoreFont,
   Coupon,
+  OrderDeliveryLocation,
   OrderMethod,
   PlanCode,
   StoreAssetKind,
@@ -57,6 +58,7 @@ export const ALLOWED_STORE_FONTS: readonly AllowedStoreFont[] = [
   'Lora',
   'Space Grotesk',
   'Cormorant Garamond',
+  'Jost',
 ] as const;
 
 export const BRANDING_IMAGE_ALLOWED_MIMES: Record<StoreAssetKind, readonly string[]> = {
@@ -520,11 +522,40 @@ export function validateCouponAvailability(
   return { valid: errors.length === 0, errors };
 }
 
+export function isValidDeliveryLocation(value: unknown): value is OrderDeliveryLocation {
+  if (!value || typeof value !== 'object') return false;
+  const candidate = value as Record<string, unknown>;
+  const { lat, lng, accuracy } = candidate;
+  if (typeof lat !== 'number' || !Number.isFinite(lat) || lat < -90 || lat > 90) {
+    return false;
+  }
+  if (typeof lng !== 'number' || !Number.isFinite(lng) || lng < -180 || lng > 180) {
+    return false;
+  }
+  if (
+    accuracy !== undefined &&
+    (typeof accuracy !== 'number' || !Number.isFinite(accuracy) || accuracy < 0)
+  ) {
+    return false;
+  }
+  return true;
+}
+
+export function sanitizeDeliveryLocation(value: unknown): OrderDeliveryLocation | undefined {
+  if (!isValidDeliveryLocation(value)) return undefined;
+  return {
+    lat: Number(value.lat.toFixed(6)),
+    lng: Number(value.lng.toFixed(6)),
+    ...(typeof value.accuracy === 'number' ? { accuracy: Math.round(value.accuracy) } : {}),
+  };
+}
+
 export interface OrderInputValidation {
   customerName: string;
   customerPhone?: string;
   method: OrderMethod;
   address?: string;
+  deliveryLocation?: OrderDeliveryLocation;
   itemsCount: number;
   subtotal: number;
   minOrderValue?: number;
@@ -544,6 +575,9 @@ export function validateOrderInput(input: OrderInputValidation): ValidationResul
   }
   if (input.method === 'delivery' && (!input.address || input.address.trim().length < 4)) {
     errors.push('Endereço de entrega é obrigatório.');
+  }
+  if (input.deliveryLocation !== undefined && !isValidDeliveryLocation(input.deliveryLocation)) {
+    errors.push('Coordenadas de localização de entrega inválidas.');
   }
   if (!isValidMoneyAmount(input.subtotal)) {
     errors.push('Subtotal do pedido inválido.');

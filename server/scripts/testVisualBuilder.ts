@@ -471,11 +471,11 @@ async function run(): Promise<void> {
     assert.equal(sec.elements[0]?.type, def.type);
   }
 
-  // Verifica 13 templates completos multi-nicho (Template Padrão + 12 modelos de nichos reais: Tênis, Suplementos, Roupas, Autopeças, Pet Shop, Pizzaria, etc.)
+  // Verifica 14 templates completos multi-nicho (Template Padrão + 13 modelos de nichos reais: Sushi & Japonesa, Tênis, Suplementos, Roupas, Autopeças, Pet Shop, Pizzaria, etc.)
   assert.equal(
     BUILDER_TEMPLATES.length,
-    13,
-    'Devem existir 13 templates completos multi-nicho (padrão + 12 modelos)'
+    14,
+    'Devem existir 14 templates completos multi-nicho (padrão + 13 modelos)'
   );
   const defaultTemplate = getBuilderTemplateById('default-zapstore');
   assert.ok(defaultTemplate, 'Template Padrão — Atual (default-zapstore) deve existir');
@@ -507,6 +507,24 @@ async function run(): Promise<void> {
     assert.equal(nicheDoc.tokens.layout.headerVariant, 'shopify');
     assert.equal(nicheDoc.tokens.layout.footerVariant, 'shopify');
   }
+
+  const sushiTemplate = getBuilderTemplateById('kim-sushi-izakaya');
+  assert.ok(sushiTemplate, 'Template Kim Sushi — Izakaya Noir (kim-sushi-izakaya) deve existir');
+  assert.ok(sushiTemplate.previewImageUrl, 'Template Kim Sushi deve ter foto hero de estúdio');
+  const sushiDoc = validateAndSanitizeBuilderDocument(
+    sushiTemplate.createDocument({ storeName: 'Kim Sushi', logoUrl: null })
+  );
+  assert.equal(sushiDoc.tokens.layout.headerVariant, 'izakaya');
+  assert.equal(sushiDoc.tokens.layout.footerVariant, 'izakaya');
+  assert.equal(sushiDoc.tokens.typography.headingFont, 'Jost');
+  assert.equal(sushiDoc.tokens.typography.bodyFont, 'Jost');
+  assert.equal(sushiDoc.tokens.colors.background, '#0A0A0A');
+  assert.equal(sushiDoc.tokens.colors.surface, '#121212');
+  assert.equal(sushiDoc.tokens.colors.primary, '#B8461A');
+  assert.equal(sushiDoc.tokens.layout.productColumnsDesktop, 5);
+  const sushiCatalog = getTemplateDemoCatalog('kim-sushi-izakaya');
+  assert.ok(sushiCatalog.categories.length >= 7, 'Catálogo Kim Sushi deve conter 7 categorias japonesas');
+  assert.ok(sushiCatalog.products.length >= 15, 'Catálogo Kim Sushi deve conter cardápio japonês completo');
 
   const distinctPrimaryColors = new Set<string>();
   const distinctHeadingFonts = new Set<string>();
@@ -547,7 +565,7 @@ async function run(): Promise<void> {
   cloneA.pages.push(createCustomBuilderPage('Promoções Relâmpago', 'promocoes-relampago'));
   assert.notEqual(cloneA.tokens.colors.primary, cloneB.tokens.colors.primary);
   assert.notEqual(cloneA.pages.length, cloneB.pages.length);
-  checksPassed.push('1_element_catalog_and_13_multiniche_templates_verified');
+  checksPassed.push('1_element_catalog_and_14_multiniche_templates_verified');
 
   // ---------------------------------------------------------------------------
   // 2. Validação de Segurança do Documento JSON (Anti-XSS / HTML / JS / Fontes)
