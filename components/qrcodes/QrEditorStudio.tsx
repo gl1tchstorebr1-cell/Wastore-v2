@@ -614,7 +614,7 @@ export const QrEditorStudio: React.FC<QrEditorStudioProps> = ({
                 ? 'Domínio próprio ativo'
                 : storePublicInfo.source === 'subdomain'
                 ? 'Subdomínio ativo'
-                : `Slug /loja/${storeSlug}`}
+                : 'Endereço principal da loja'}
             </p>
           </div>
         </div>

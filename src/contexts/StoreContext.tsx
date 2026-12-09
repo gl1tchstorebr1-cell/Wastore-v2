@@ -6,12 +6,10 @@ import type {
   StoreMemberRole,
   StoreRecord,
   StoreSettingsRecord,
-  UserStoreMembership,
 } from '@shared';
 import { ApiClientError } from '../services/api/errors';
 import { frontendStoreResolverService } from '../services/tenant/storeResolverService';
 import { useAuth } from './AuthContext';
-import { clearTenantServiceWorkerCache } from '../lib/pwa/serviceWorkerBridge';
 
 export type StoreContextStatus =
   | 'idle'
@@ -33,18 +31,16 @@ export interface StoreContextValue {
   storeDomains: StoreDomainRecord[];
   storeRole: StoreMemberRole | null;
   storePermissions: AppPermission[];
-  availableStores: UserStoreMembership[];
   errorCode: string | null;
   errorMessage: string | null;
-  selectStore: (storeId: string) => void;
   refreshStoreContext: () => Promise<void>;
 }
 
 const StoreContext = createContext<StoreContextValue | undefined>(undefined);
 
 /**
- * StoreContext Multi-Tenant do frontend.
- * Recebe e mantém exclusivamente o contexto de estabelecimento validado pelo backend
+ * StoreContext da loja única no frontend.
+ * Recebe e mantém exclusivamente o contexto do estabelecimento validado pelo backend
  * (`/api/stores/context` ou `/api/stores/:storeId/context` sob RLS do PostgreSQL).
  */
 export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -54,7 +50,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     activeStoreId,
     memberships,
     platformRole,
-    selectActiveStore,
     isInitializing,
     isLoadingAccess,
   } = useAuth();
@@ -89,16 +84,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       return;
     }
 
-    if (memberships.length === 0) {
+    if (memberships.length === 0 && platformRole !== 'platform_owner') {
       setAuthorizedContext(null);
-      if (platformRole === 'platform_owner') {
-        setErrorCode(null);
-        setErrorMessage(null);
-        setStatus('idle');
-        return;
-      }
       setErrorCode('NO_STORE_ASSOCIATION');
-      setErrorMessage('Sua conta ainda não está associada a nenhum estabelecimento.');
+      setErrorMessage('Sua conta ainda não está associada à equipe deste estabelecimento.');
       setStatus('no_store');
       return;
     }
@@ -160,14 +149,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     void loadAuthorizedContext();
   }, [loadAuthorizedContext]);
 
-  const selectStore = useCallback(
-    (storeId: string) => {
-      void clearTenantServiceWorkerCache();
-      selectActiveStore(storeId);
-    },
-    [selectActiveStore]
-  );
-
   const value = useMemo<StoreContextValue>(
     () => ({
       status,
@@ -177,21 +158,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       storeDomains: authorizedContext?.domains ?? [],
       storeRole: authorizedContext?.role ?? null,
       storePermissions: authorizedContext?.permissions ?? [],
-      availableStores: memberships,
       errorCode,
       errorMessage,
-      selectStore,
       refreshStoreContext: loadAuthorizedContext,
     }),
-    [
-      status,
-      authorizedContext,
-      memberships,
-      errorCode,
-      errorMessage,
-      selectStore,
-      loadAuthorizedContext,
-    ]
+    [status, authorizedContext, errorCode, errorMessage, loadAuthorizedContext]
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

@@ -1,25 +1,20 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import {
   CheckCircle2,
   ExternalLink,
   Globe,
   Image as ImageIcon,
   Palette,
-  Plus,
   RefreshCw,
   Save,
   ShieldAlert,
   Store,
-  Trash2,
   Type,
   Upload,
 } from 'lucide-react';
 import type {
   AllowedStoreFont,
   StoreAssetKind,
-  StoreDomainRecord,
-  StoreDomainType,
   StoreVisualIdentity,
 } from '@shared';
 import {
@@ -65,18 +60,8 @@ function readFileAsBase64(file: File): Promise<string> {
   });
 }
 
-const DOMAIN_STATUS_BADGE: Record<
-  StoreDomainRecord['verification_status'],
-  { label: string; tone: 'success' | 'warning' | 'danger' | 'neutral' }
-> = {
-  verified: { label: 'Verificado', tone: 'success' },
-  pending: { label: 'Pendente DNS', tone: 'warning' },
-  failed: { label: 'Falhou', tone: 'danger' },
-  disabled: { label: 'Desativado', tone: 'neutral' },
-};
-
 export const AdminBranding: React.FC = () => {
-  const { accessToken, authMode, hasPermission } = useAuth();
+  const { accessToken, authMode } = useAuth();
   const { activeStore, refreshStoreContext } = useStoreContext();
 
   const [loading, setLoading] = useState(true);
@@ -86,13 +71,6 @@ export const AdminBranding: React.FC = () => {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const [identity, setIdentity] = useState<StoreVisualIdentity | null>(null);
-  const [domains, setDomains] = useState<StoreDomainRecord[]>([]);
-
-  const [newHostname, setNewHostname] = useState('');
-  const [newDomainType, setNewDomainType] = useState<StoreDomainType>('custom');
-  const [domainBusy, setDomainBusy] = useState(false);
-
-  const canManageDomains = hasPermission('store:domains:manage');
 
   const loadData = useCallback(async () => {
     if (authMode !== 'supabase' || !accessToken || !activeStore) {
@@ -102,12 +80,11 @@ export const AdminBranding: React.FC = () => {
     setLoading(true);
     setErrorMessage(null);
     try {
-      const [brandingData, domainsData] = await Promise.all([
-        frontendBrandingService.getStoreBranding(accessToken, activeStore.id),
-        frontendBrandingService.listStoreDomains(accessToken, activeStore.id),
-      ]);
+      const brandingData = await frontendBrandingService.getStoreBranding(
+        accessToken,
+        activeStore.id
+      );
       setIdentity(brandingData);
-      setDomains(domainsData);
     } catch (err) {
       setErrorMessage(
         err instanceof ApiClientError
@@ -260,90 +237,17 @@ export const AdminBranding: React.FC = () => {
     }
   };
 
-  const handleRegisterDomain = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!accessToken || !activeStore || !newHostname.trim()) return;
-
-    setDomainBusy(true);
-    setErrorMessage(null);
-    setSuccessMessage(null);
-
-    try {
-      const created = await frontendBrandingService.registerStoreDomain(
-        accessToken,
-        activeStore.id,
-        {
-          hostname: newHostname.trim(),
-          domainType: newDomainType,
-        }
-      );
-      setDomains((prev) => [...prev, created]);
-      setNewHostname('');
-      setSuccessMessage(`Domínio "${created.hostname}" registrado com sucesso.`);
-      await refreshStoreContext();
-    } catch (err) {
-      setErrorMessage(
-        err instanceof ApiClientError ? err.message : 'Não foi possível registrar o domínio.'
-      );
-    } finally {
-      setDomainBusy(false);
-    }
-  };
-
-  const handleVerifyDomain = async (domainId: string) => {
-    if (!accessToken || !activeStore) return;
-    setDomainBusy(true);
-    setErrorMessage(null);
-    setSuccessMessage(null);
-    try {
-      const verified = await frontendBrandingService.verifyStoreDomain(
-        accessToken,
-        activeStore.id,
-        domainId
-      );
-      setDomains((prev) => prev.map((d) => (d.id === domainId ? verified : d)));
-      setSuccessMessage(`Domínio "${verified.hostname}" verificado com sucesso via DNS TXT.`);
-      await refreshStoreContext();
-    } catch (err) {
-      setErrorMessage(
-        err instanceof ApiClientError
-          ? err.message
-          : 'Não foi possível verificar o registro TXT DNS deste domínio.'
-      );
-    } finally {
-      setDomainBusy(false);
-    }
-  };
-
-  const handleDeleteDomain = async (domainId: string) => {
-    if (!accessToken || !activeStore) return;
-    setDomainBusy(true);
-    setErrorMessage(null);
-    try {
-      await frontendBrandingService.deleteStoreDomain(accessToken, activeStore.id, domainId);
-      setDomains((prev) => prev.filter((d) => d.id !== domainId));
-      setSuccessMessage('Domínio removido do estabelecimento.');
-      await refreshStoreContext();
-    } catch (err) {
-      setErrorMessage(
-        err instanceof ApiClientError ? err.message : 'Não foi possível remover o domínio.'
-      );
-    } finally {
-      setDomainBusy(false);
-    }
-  };
-
   if (authMode !== 'supabase' || !activeStore) {
     return (
       <div className="p-6 max-w-4xl mx-auto">
         <Card className="p-8 text-center space-y-3">
           <ShieldAlert className="w-10 h-10 text-amber-600 mx-auto" />
           <h2 className="text-lg font-bold text-gray-900">
-            Autenticação Multi-Tenant necessária
+            Autenticação necessária
           </h2>
           <p className="text-sm text-gray-600">
-            Entre com sua conta Supabase associada a um estabelecimento para personalizar a
-            identidade visual e os domínios da loja.
+            Entre com sua conta autenticada para personalizar a identidade visual do
+            estabelecimento.
           </p>
         </Card>
       </div>
@@ -361,14 +265,11 @@ export const AdminBranding: React.FC = () => {
     );
   }
 
-  const publicSlugPath = `/loja/${identity.slug}`;
-  const managedSubdomainSuggestion = `${identity.slug}.zapstore.app`;
-
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-5 sm:space-y-6">
       <PageHeader
-        title="Identidade Visual e Domínios"
-        description={`Personalize marca, cores, tipografia e endereços exclusivos de ${identity.commercialName}.`}
+        title="Identidade Visual"
+        description={`Personalize marca, cores, tipografia e aparência da vitrine de ${identity.commercialName}.`}
         icon={<Palette className="w-5 h-5" />}
         actions={
           <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
@@ -383,13 +284,13 @@ export const AdminBranding: React.FC = () => {
               Recarregar
             </Button>
             <a
-              href={publicSlugPath}
+              href="/"
               target="_blank"
               rel="noopener noreferrer"
               className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-3.5 min-h-[44px] sm:min-h-[40px] rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition-colors"
             >
               <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">Abrir loja (/loja/{identity.slug})</span>
+              <span className="truncate">Abrir vitrine</span>
             </a>
           </div>
         }
@@ -746,7 +647,7 @@ export const AdminBranding: React.FC = () => {
                   <span className="truncate">{identity.commercialName}</span>
                 </div>
                 <span className="text-[10px] font-mono text-gray-400 truncate flex-1 text-right">
-                  /loja/{identity.slug}
+                  {typeof window !== 'undefined' ? window.location.host : '/'}
                 </span>
               </div>
 
@@ -840,115 +741,6 @@ export const AdminBranding: React.FC = () => {
                   ))}
                 </div>
               </div>
-            </div>
-
-            {/* Domínios da loja */}
-            <div className="pt-3 border-t border-gray-100 space-y-3">
-              <div className="flex items-center gap-2">
-                <Globe className="w-4 h-4 text-blue-600" />
-                <h3 className="text-sm font-bold text-gray-900">Endereços e Domínios</h3>
-              </div>
-
-              <div className="rounded-lg bg-slate-50 border border-slate-200 p-3 text-xs space-y-1">
-                <p className="text-slate-500">Endereço ativo por slug:</p>
-                <p className="font-mono font-semibold text-slate-900 break-all">
-                  /loja/{identity.slug}
-                </p>
-                <p className="text-slate-500 pt-1">Subdomínio gerenciado sugerido:</p>
-                <p className="font-mono text-slate-700 break-all">{managedSubdomainSuggestion}</p>
-              </div>
-
-              {domains.length > 0 && (
-                <div className="space-y-2">
-                  {domains.map((dom) => {
-                    const badge = DOMAIN_STATUS_BADGE[dom.verification_status];
-                    return (
-                      <div
-                        key={dom.id}
-                        className="rounded-lg border border-gray-200 p-3 flex items-start justify-between gap-2"
-                      >
-                        <div className="min-w-0 space-y-1">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-mono text-xs font-semibold text-gray-900 break-all">
-                              {dom.hostname}
-                            </span>
-                            <Badge tone={badge.tone}>{badge.label}</Badge>
-                          </div>
-                          <p className="text-[11px] text-gray-500">
-                            Tipo: {dom.domain_type === 'subdomain' ? 'Subdomínio' : 'Domínio próprio'}
-                          </p>
-                          {dom.verification_status === 'pending' && dom.verification_token && (
-                            <p className="text-[10px] font-mono bg-amber-50 text-amber-800 px-2 py-1 rounded break-all">
-                              TXT DNS: {dom.verification_token}
-                            </p>
-                          )}
-                        </div>
-                        {canManageDomains && (
-                          <div className="flex items-center gap-1 shrink-0">
-                            {dom.domain_type === 'custom' &&
-                              dom.verification_status !== 'verified' && (
-                                <button
-                                  type="button"
-                                  disabled={domainBusy}
-                                  onClick={() => void handleVerifyDomain(dom.id)}
-                                  className="px-2 py-1 rounded-lg text-[11px] font-semibold bg-blue-50 text-blue-700 hover:bg-blue-100 disabled:opacity-50"
-                                  title="Verificar registro TXT no DNS"
-                                >
-                                  Verificar DNS
-                                </button>
-                              )}
-                            <button
-                              type="button"
-                              disabled={domainBusy}
-                              onClick={() => void handleDeleteDomain(dom.id)}
-                              className="p-1.5 rounded-lg text-red-600 hover:bg-red-50"
-                              title="Remover domínio"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-
-              {canManageDomains && (
-                <form onSubmit={handleRegisterDomain} className="space-y-2 pt-1">
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    <Select
-                      value={newDomainType}
-                      onChange={(e) => {
-                        const next = e.target.value as StoreDomainType;
-                        setNewDomainType(next);
-                        if (next === 'subdomain' && !newHostname) {
-                          setNewHostname(managedSubdomainSuggestion);
-                        }
-                      }}
-                    >
-                      <option value="custom">Domínio próprio</option>
-                      <option value="subdomain">Subdomínio</option>
-                    </Select>
-                    <div className="sm:col-span-2">
-                      <Input
-                        value={newHostname}
-                        onChange={(e) => setNewHostname(e.target.value)}
-                        placeholder={
-                          newDomainType === 'subdomain'
-                            ? managedSubdomainSuggestion
-                            : 'pedidos.minhaloja.com.br'
-                        }
-                        required
-                      />
-                    </div>
-                  </div>
-                  <Button type="submit" variant="secondary" disabled={domainBusy} className="w-full">
-                    <Plus className="w-4 h-4" />
-                    {domainBusy ? 'Registrando...' : 'Vincular domínio'}
-                  </Button>
-                </form>
-              )}
             </div>
           </Card>
         </div>

@@ -3,7 +3,6 @@ import type {
   Coupon,
   OrderDeliveryLocation,
   OrderMethod,
-  PlanCode,
   StoreAssetKind,
   StoreSegment,
 } from '../shared-types';
@@ -40,8 +39,6 @@ export const STORE_SEGMENT_LABELS: Record<StoreSegment, string> = {
   beleza: 'Beleza & Estética',
   outros: 'Outros segmentos',
 };
-
-export const PLAN_CODES: readonly PlanCode[] = ['free', 'starter', 'pro', 'enterprise'] as const;
 
 export const ALLOWED_STORE_FONTS: readonly AllowedStoreFont[] = [
   'DM Sans',
@@ -329,10 +326,6 @@ export function isValidStoreSegment(value: unknown): value is StoreSegment {
   return typeof value === 'string' && STORE_SEGMENTS.includes(value as StoreSegment);
 }
 
-export function isValidPlanCode(value: unknown): value is PlanCode {
-  return typeof value === 'string' && PLAN_CODES.includes(value as PlanCode);
-}
-
 export function isValidHexColor(value: string): boolean {
   return HEX_COLOR_REGEX.test(value.trim());
 }
@@ -366,137 +359,6 @@ export function isValidBrazilianPhone(phone: string): boolean {
 
 export function isValidMoneyAmount(value: number): boolean {
   return Number.isFinite(value) && value >= 0;
-}
-
-export interface NormalizedStoreOnboardingData {
-  commercialName: string;
-  responsibleName: string;
-  email: string;
-  phone: string;
-  businessDocument: string | null;
-  segment: StoreSegment;
-  storeName: string;
-  slug: string;
-  selectedPlanCode: PlanCode;
-  initialStatus: 'pending_setup' | 'trial';
-}
-
-export function validateStoreOnboardingInput(raw: {
-  commercialName?: unknown;
-  responsibleName?: unknown;
-  email?: unknown;
-  phone?: unknown;
-  businessDocument?: unknown;
-  segment?: unknown;
-  storeName?: unknown;
-  slug?: unknown;
-  selectedPlanCode?: unknown;
-  initialStatus?: unknown;
-}): {
-  valid: boolean;
-  errors: string[];
-  fieldErrors: Record<string, string>;
-  normalized?: NormalizedStoreOnboardingData;
-} {
-  const errors: string[] = [];
-  const fieldErrors: Record<string, string> = {};
-
-  const addError = (field: string, message: string) => {
-    fieldErrors[field] = message;
-    errors.push(message);
-  };
-
-  const commercialName = typeof raw.commercialName === 'string' ? raw.commercialName.trim() : '';
-  if (commercialName.length < 2 || commercialName.length > 140) {
-    addError('commercialName', 'Nome comercial deve ter entre 2 e 140 caracteres.');
-  }
-
-  const responsibleName = typeof raw.responsibleName === 'string' ? raw.responsibleName.trim() : '';
-  if (responsibleName.length < 2 || responsibleName.length > 120) {
-    addError('responsibleName', 'Nome do responsável deve ter entre 2 e 120 caracteres.');
-  }
-
-  const email = typeof raw.email === 'string' ? raw.email.trim().toLowerCase() : '';
-  if (!isValidEmail(email)) {
-    addError('email', 'Informe um e-mail válido.');
-  }
-
-  const phone = typeof raw.phone === 'string' ? raw.phone.trim() : '';
-  if (!isValidBrazilianPhone(phone)) {
-    addError('phone', 'Informe um telefone/WhatsApp válido com DDD.');
-  }
-
-  const rawDoc = typeof raw.businessDocument === 'string' ? raw.businessDocument.trim() : '';
-  let businessDocument: string | null = null;
-  if (rawDoc.length > 0) {
-    if (!isValidCpfOrCnpj(rawDoc)) {
-      addError('businessDocument', 'Documento empresarial (CPF ou CNPJ) inválido.');
-    } else {
-      businessDocument = sanitizeDocument(rawDoc);
-    }
-  }
-
-  const segment = isValidStoreSegment(raw.segment) ? raw.segment : null;
-  if (!segment) {
-    addError('segment', 'Selecione um segmento válido.');
-  }
-
-  const storeName = typeof raw.storeName === 'string' ? raw.storeName.trim() : '';
-  if (storeName.length < 2 || storeName.length > 120) {
-    addError('storeName', 'Nome identificador da loja deve ter entre 2 e 120 caracteres.');
-  }
-
-  const rawSlug = typeof raw.slug === 'string' ? raw.slug : '';
-  const slug = normalizeSlug(rawSlug || storeName);
-  if (isReservedStoreSlug(slug)) {
-    addError('slug', 'Este slug é reservado pela plataforma. Escolha outro identificador.');
-  } else if (!isValidSlug(slug)) {
-    addError(
-      'slug',
-      'Slug inválido. Use entre 3 e 63 caracteres (letras minúsculas, números e hífens).'
-    );
-  }
-
-  const selectedPlanCode: PlanCode =
-    raw.selectedPlanCode === undefined || raw.selectedPlanCode === null || raw.selectedPlanCode === ''
-      ? 'starter'
-      : isValidPlanCode(raw.selectedPlanCode)
-        ? raw.selectedPlanCode
-        : (addError('selectedPlanCode', 'Plano selecionado inválido.'), 'starter');
-
-  let initialStatus: 'pending_setup' | 'trial' = 'trial';
-  if (raw.initialStatus !== undefined && raw.initialStatus !== null && raw.initialStatus !== '') {
-    if (raw.initialStatus === 'pending_setup' || raw.initialStatus === 'trial') {
-      initialStatus = raw.initialStatus;
-    } else {
-      addError(
-        'initialStatus',
-        'Estado inicial inválido. Apenas pending_setup ou trial são permitidos no cadastro.'
-      );
-    }
-  }
-
-  if (errors.length > 0 || !segment) {
-    return { valid: false, errors, fieldErrors };
-  }
-
-  return {
-    valid: true,
-    errors: [],
-    fieldErrors: {},
-    normalized: {
-      commercialName,
-      responsibleName,
-      email,
-      phone,
-      businessDocument,
-      segment,
-      storeName,
-      slug,
-      selectedPlanCode,
-      initialStatus,
-    },
-  };
 }
 
 export function validateCouponAvailability(

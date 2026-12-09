@@ -3,7 +3,6 @@ import {
   AlertCircle,
   CheckCircle2,
   Shield,
-  Store,
   Trash2,
   UserPlus,
   Users,
@@ -23,15 +22,12 @@ export const AdminTeam: React.FC = () => {
     platformRole,
     activeStoreRole,
     hasPermission,
-    refreshAccessContext,
   } = useAuth();
 
   const [members, setMembers] = useState<StoreMemberWithProfile[]>([]);
   const [loading, setLoading] = useState(false);
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState<StoreMemberRole>('attendant');
-  const [newStoreName, setNewStoreName] = useState('');
-  const [newStoreSlug, setNewStoreSlug] = useState('');
   const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; text: string } | null>(
     null
   );
@@ -121,27 +117,6 @@ export const AdminTeam: React.FC = () => {
     }
   };
 
-  const handleCreateStore = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!accessToken) return;
-    setFeedback(null);
-    try {
-      await frontendAuthorizationService.createStore(accessToken, {
-        name: newStoreName,
-        slug: newStoreSlug || undefined,
-      });
-      setNewStoreName('');
-      setNewStoreSlug('');
-      await refreshAccessContext();
-      setFeedback({ type: 'success', text: 'Estabelecimento criado e associado à sua conta.' });
-    } catch (err) {
-      setFeedback({
-        type: 'error',
-        text: err instanceof Error ? err.message : 'Não foi possível criar o estabelecimento.',
-      });
-    }
-  };
-
   if (authMode === 'legacy') {
     return (
       <div className="p-4 sm:p-6 lg:p-8 max-w-4xl mx-auto">
@@ -203,8 +178,8 @@ export const AdminTeam: React.FC = () => {
         title="Equipe e Acessos"
         description={
           activeMembership
-            ? `Estabelecimento ativo: ${activeMembership.storeName} (${frontendAuthorizationService.getRoleLabel(activeMembership.role)})`
-            : 'Crie ou selecione um estabelecimento para gerenciar acessos.'
+            ? `${activeMembership.storeName} · Seu papel: ${frontendAuthorizationService.getRoleLabel(activeMembership.role)}`
+            : 'Gerencie os colaboradores e papéis de acesso deste estabelecimento.'
         }
         icon={<Users className="w-5 h-5" />}
       />
@@ -336,39 +311,6 @@ export const AdminTeam: React.FC = () => {
           )}
         </Card>
       )}
-
-      <Card className="p-4 sm:p-6">
-        <h2 className="text-base font-bold text-gray-900 mb-4 flex items-center gap-2">
-          <Store className="w-4 h-4 text-blue-600" />
-          Criar novo estabelecimento
-        </h2>
-        <form onSubmit={handleCreateStore} className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
-          <div className="md:col-span-5">
-            <Field label="Nome do estabelecimento">
-              <Input
-                required
-                value={newStoreName}
-                onChange={(e) => setNewStoreName(e.target.value)}
-                placeholder="Ex.: Pizzaria Central"
-              />
-            </Field>
-          </div>
-          <div className="md:col-span-4">
-            <Field label="Slug único (opcional)">
-              <Input
-                value={newStoreSlug}
-                onChange={(e) => setNewStoreSlug(e.target.value)}
-                placeholder="ex.: pizzaria-central"
-              />
-            </Field>
-          </div>
-          <div className="md:col-span-3">
-            <Button type="submit" className="w-full">
-              Criar loja
-            </Button>
-          </div>
-        </form>
-      </Card>
     </div>
   );
 };

@@ -60,8 +60,6 @@ async function run(): Promise<void> {
     DATABASE_SSL: String(runtimeEnv.databaseSsl),
   });
 
-  const txtRecordsByHost = new Map<string, string[][]>();
-
   const { app } = createApiApp({
     env: testEnv,
     db: client,
@@ -72,13 +70,6 @@ async function run(): Promise<void> {
         return {
           publicUrl: `https://storage.zapstore.test/object/public/${input.bucket}/${input.storagePath}`,
         };
-      },
-      dnsTxtResolver: async (hostname) => {
-        const found = txtRecordsByHost.get(hostname.toLowerCase());
-        if (!found) {
-          throw new Error('ENOTFOUND');
-        }
-        return found;
       },
     },
   });
@@ -132,21 +123,21 @@ async function run(): Promise<void> {
     const slugA = `mercado-silva-${suffix}`;
     const slugB = `padaria-central-${suffix}`;
 
-    const createStoreA = await apiFetch('/api/stores', {
-      method: 'POST',
-      token: ownerA.token,
-      body: { name: 'Mercado Silva', slug: slugA },
-    });
-    assert.equal(createStoreA.status, 201);
-    const storeAId = (createStoreA.json.data as { id: string }).id;
+    const insertStoreA = await client.query<{ id: string }>(
+      `INSERT INTO public.stores (name, commercial_name, slug, status, owner_id)
+       VALUES ($1, $1, $2, 'active', $3)
+       RETURNING id`,
+      ['Mercado Silva', slugA, ownerA.user.id]
+    );
+    const storeAId = insertStoreA.rows[0].id;
 
-    const createStoreB = await apiFetch('/api/stores', {
-      method: 'POST',
-      token: ownerB.token,
-      body: { name: 'Padaria Central', slug: slugB },
-    });
-    assert.equal(createStoreB.status, 201);
-    const storeBId = (createStoreB.json.data as { id: string }).id;
+    const insertStoreB = await client.query<{ id: string }>(
+      `INSERT INTO public.stores (name, commercial_name, slug, status, owner_id)
+       VALUES ($1, $1, $2, 'active', $3)
+       RETURNING id`,
+      ['Padaria Central', slugB, ownerB.user.id]
+    );
+    const storeBId = insertStoreB.rows[0].id;
 
     // -------------------------------------------------------------------------
     // CENÁRIO 1: Identidades visuais independentes salvas no PostgreSQL e
@@ -342,160 +333,19 @@ async function run(): Promise<void> {
     checksPassed.push('3_arbitrary_html_js_and_unlisted_fonts_blocked');
 
     // -------------------------------------------------------------------------
-    // CENÁRIO 4: Resolução por subdomínio, domínio próprio verificado, 404 e loja suspensa
+    // CENÁRIO 4: Loja suspensa não resolve publicamente
     // -------------------------------------------------------------------------
-    const subDomainA = `${slugA}.zapstore.app`;
-    const registerSub = await apiFetch(`/api/stores/${storeAId}/domains`, {
-      method: 'POST',
-      token: ownerA.token,
-      body: { hostname: subDomainA, domainType: 'subdomain' },
-    });
-    assert.equal(registerSub.status, 201);
-    assert.equal(registerSub.json.data?.verification_status, 'verified');
-
-    const resolveSub = await apiFetch('/api/public/stores/resolve', {
-      headers: { 'X-Forwarded-Host': subDomainA },
-    });
-    assert.equal(resolveSub.status, 200);
-    assert.equal(resolveSub.json.data?.resolvedBy, 'subdomain');
-    assert.equal(
-      (resolveSub.json.data as { identity: { storeId: string } }).identity.storeId,
-      storeAId
-    );
-
-    // Subdomínio gerenciado automático mesmo sem registro explícito em store_domains (Loja B)
-    const resolveAutoSubB = await apiFetch('/api/public/stores/resolve', {
-      headers: { 'X-Forwarded-Host': `${slugB}.zapstore.app` },
-    });
-    assert.equal(resolveAutoSubB.status, 200);
-    assert.equal(resolveAutoSubB.json.data?.resolvedBy, 'subdomain');
-    assert.equal(
-      (resolveAutoSubB.json.data as { identity: { storeId: string } }).identity.storeId,
-      storeBId
-    );
-
-    // Domínio próprio pendente NÃO pode resolver publicamente antes de verificado
-    const customDomainA = `pedidos-${suffix}.mercadosilva.com.br`;
-    const registerCustom = await apiFetch(`/api/stores/${storeAId}/domains`, {
-      method: 'POST',
-      token: ownerA.token,
-      body: { hostname: customDomainA, domainType: 'custom' },
-    });
-    assert.equal(registerCustom.status, 201);
-    const customDomainId = String(registerCustom.json.data?.id);
-    const customVerificationToken = String(registerCustom.json.data?.verification_token);
-    assert.equal(registerCustom.json.data?.verification_status, 'pending');
-    assert.match(customVerificationToken, /^zapstore-verify=/);
-
-    const resolvePendingCustom = await apiFetch('/api/public/stores/resolve', {
-      headers: { 'X-Forwarded-Host': customDomainA },
-    });
-    assert.equal(resolvePendingCustom.status, 404);
-    assert.equal(resolvePendingCustom.json.error?.code, 'DOMAIN_NOT_FOUND');
-
-    // Sem registro TXT publicado no DNS, a verificação deve falhar com 422
-    const verifyWithoutDns = await apiFetch(
-      `/api/stores/${storeAId}/domains/${customDomainId}/verify`,
-      {
-        method: 'POST',
-        token: ownerA.token,
-      }
-    );
-    assert.equal(verifyWithoutDns.status, 422);
-    assert.equal(verifyWithoutDns.json.error?.code, 'DOMAIN_DNS_NOT_VERIFIED');
-
-    // Após publicar o registro TXT _zapstore.<hostname>, a API promove pending -> verified sob RLS
-    txtRecordsByHost.set(`_zapstore.${customDomainA}`, [[customVerificationToken]]);
-    const verifyWithDns = await apiFetch(
-      `/api/stores/${storeAId}/domains/${customDomainId}/verify`,
-      {
-        method: 'POST',
-        token: ownerA.token,
-      }
-    );
-    assert.equal(verifyWithDns.status, 200);
-    assert.equal(verifyWithDns.json.data?.verification_status, 'verified');
-
-    const resolveVerifiedCustom = await apiFetch('/api/public/stores/resolve', {
-      headers: { 'X-Forwarded-Host': customDomainA },
-    });
-    assert.equal(resolveVerifiedCustom.status, 200);
-    assert.equal(resolveVerifiedCustom.json.data?.resolvedBy, 'verified_domain');
-    assert.equal(
-      (resolveVerifiedCustom.json.data as { identity: { storeId: string } }).identity.storeId,
-      storeAId
-    );
-
-    // Em produção, o parâmetro ?hostname= deve ser ignorado pelo servidor
-    const prodEnv = validateServerEnv({
-      NODE_ENV: 'production',
-      PORT: '3000',
-      APP_URL: 'https://zapstore.app',
-      APP_ROOT_DOMAIN: 'zapstore.app',
-      CORS_ALLOWED_ORIGINS: 'https://zapstore.app',
-      LOG_LEVEL: 'silent',
-      DATABASE_URL: runtimeEnv.databaseUrl,
-      DATABASE_SSL: String(runtimeEnv.databaseSsl),
-    });
-    const { app: prodApp } = createApiApp({
-      env: prodEnv,
-      db: client,
-      tokenVerifier: async (token) => actorsByToken.get(token) ?? null,
-    });
-    const prodServer = await new Promise<ReturnType<typeof prodApp.listen>>((resolve) => {
-      const s = prodApp.listen(0, '127.0.0.1', () => resolve(s));
-    });
-    try {
-      const prodPort = (prodServer.address() as AddressInfo).port;
-      const spoofedQueryRes = await fetch(
-        `http://127.0.0.1:${prodPort}/api/public/stores/resolve?hostname=${encodeURIComponent(customDomainA)}`
-      );
-      assert.equal(
-        spoofedQueryRes.status,
-        404,
-        'Em produção, ?hostname= na query string nunca pode resolver uma loja'
-      );
-    } finally {
-      await new Promise<void>((resolve) => prodServer.close(() => resolve()));
-    }
-
-    // Domínio desconhecido retorna 404
-    const unknownHost = await apiFetch('/api/public/stores/resolve', {
-      headers: { 'X-Forwarded-Host': 'loja-inexistente.exemplo.com.br' },
-    });
-    assert.equal(unknownHost.status, 404);
-    assert.equal(unknownHost.json.error?.code, 'DOMAIN_NOT_FOUND');
-
-    // Loja suspensa não pode resolver nem por slug nem por subdomínio
     await client.query(`UPDATE public.stores SET status = 'suspended' WHERE id = $1`, [storeBId]);
     const suspendedSlug = await apiFetch(`/api/public/stores/by-slug/${slugB}`);
     assert.equal(suspendedSlug.status, 404);
     assert.equal(suspendedSlug.json.error?.code, 'STORE_INACTIVE');
 
-    const suspendedSub = await apiFetch('/api/public/stores/resolve', {
-      headers: { 'X-Forwarded-Host': `${slugB}.zapstore.app` },
-    });
-    assert.equal(suspendedSub.status, 404);
-    assert.equal(suspendedSub.json.error?.code, 'STORE_INACTIVE');
-
-    // Restaura Loja B para os testes seguintes de cross-tenant
+    // Restaura Loja B para os testes seguintes de isolamento
     await client.query(`UPDATE public.stores SET status = 'active' WHERE id = $1`, [storeBId]);
-    checksPassed.push('4_subdomain_custom_domain_unknown_host_and_suspended_store_verified');
+    checksPassed.push('4_suspended_store_blocked_publicly');
 
     // -------------------------------------------------------------------------
-    // CENÁRIO 5: Impedir domínio associado a duas lojas diferentes
-    // -------------------------------------------------------------------------
-    const duplicateDomain = await apiFetch(`/api/stores/${storeBId}/domains`, {
-      method: 'POST',
-      token: ownerB.token,
-      body: { hostname: customDomainA, domainType: 'custom' },
-    });
-    assert.equal(duplicateDomain.status, 409);
-    assert.equal(duplicateDomain.json.error?.code, 'DOMAIN_ALREADY_IN_USE');
-    checksPassed.push('5_duplicate_domain_across_stores_blocked_409');
-
-    // -------------------------------------------------------------------------
-    // CENÁRIO 6: Isolamento cross-tenant (API + PostgreSQL RLS + função Storage)
+    // CENÁRIO 5: Isolamento cross-tenant (API + PostgreSQL RLS + função Storage)
     // -------------------------------------------------------------------------
     const crossPatch = await apiFetch(`/api/stores/${storeBId}/branding`, {
       method: 'PATCH',
@@ -514,13 +364,6 @@ async function run(): Promise<void> {
       },
     });
     assert.equal(crossUpload.status, 403);
-
-    const crossDomain = await apiFetch(`/api/stores/${storeBId}/domains`, {
-      method: 'POST',
-      token: ownerA.token,
-      body: { hostname: `roubado-${suffix}.com.br`, domainType: 'custom' },
-    });
-    assert.equal(crossDomain.status, 403);
 
     // Prova direta no PostgreSQL com RLS ativa: Owner A não altera store_settings da Loja B
     await client.query('SAVEPOINT rls_branding_check');

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Download, Smartphone, X } from 'lucide-react';
 import { usePWA } from '../../src/contexts/PWAContext';
+import { webEnv } from '../../src/config/env';
 
 export interface InstallAppBannerProps {
   appName?: string;
@@ -9,7 +10,7 @@ export interface InstallAppBannerProps {
 }
 
 export const InstallAppBanner: React.FC<InstallAppBannerProps> = ({
-  appName = 'ZapStore',
+  appName = webEnv.storeName || webEnv.appBrandName || 'aplicativo',
   description = 'Acesse mais rápido na tela inicial, com experiência de aplicativo e avisos importantes.',
   className = '',
 }) => {

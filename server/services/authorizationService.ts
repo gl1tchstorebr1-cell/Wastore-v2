@@ -18,9 +18,7 @@ import {
   isForbiddenVisualKey,
   isSafeHttpUrl,
   isValidHexColor,
-  isValidSlug,
   isValidUuid,
-  normalizeSlug,
 } from '../../packages/validation/index.ts';
 import { getServerEnv, type ServerEnvConfig } from '../config/env.ts';
 import { requirePostgresPool } from '../db/postgres.ts';
@@ -250,24 +248,6 @@ export function createAuthorizationService(options: AuthorizationServiceOptions 
     return emailMap;
   };
 
-  const listAccessibleStores = async (context: AuthAccessContext): Promise<StoreRecord[]> => {
-    return withAuthenticatedRlsScope(
-      {
-        actorUserId: context.user.id,
-        db: getDb(),
-        env: getEnv(),
-      },
-      async (scopedDb) => {
-        const res = await scopedDb.query<StoreRecord>(
-          `SELECT id, name, slug, status, owner_id, created_at::text, updated_at::text
-           FROM public.stores
-           ORDER BY created_at DESC`
-        );
-        return res.rows;
-      }
-    );
-  };
-
   const getStoreWithSettings = async (
     context: AuthAccessContext,
     storeId: string
@@ -307,58 +287,6 @@ export function createAuthorizationService(options: AuthorizationServiceOptions 
         };
       }
     );
-  };
-
-  /**
-   * Cria um estabelecimento sempre usando o usuário autenticado como owner_id.
-   * Nunca confia em owner_id enviado pelo frontend.
-   */
-  const createStoreForActor = async (
-    context: AuthAccessContext,
-    input: { name?: unknown; slug?: unknown }
-  ): Promise<StoreRecord> => {
-    const name = typeof input.name === 'string' ? input.name.trim() : '';
-    const slug =
-      typeof input.slug === 'string' && input.slug.trim()
-        ? normalizeSlug(input.slug)
-        : normalizeSlug(name);
-
-    if (name.length < 2 || name.length > 120) {
-      throw new HttpError(400, 'VALIDATION_ERROR', 'O nome da loja deve ter entre 2 e 120 caracteres.');
-    }
-
-    if (containsUnsafeHtmlOrJs(name)) {
-      throw new HttpError(
-        400,
-        'UNSAFE_VISUAL_CONTENT',
-        'O nome da loja contém conteúdo HTML ou JavaScript não permitido.'
-      );
-    }
-
-    if (!isValidSlug(slug)) {
-      throw new HttpError(
-        400,
-        'VALIDATION_ERROR',
-        'Slug inválido ou reservado. Use entre 3 e 63 caracteres minúsculos, números ou hífens.'
-      );
-    }
-
-    const db = getDb();
-    try {
-      const inserted = await db.query<StoreRecord>(
-        `INSERT INTO public.stores (name, commercial_name, slug, status, owner_id, onboarding_source, created_by)
-         VALUES ($1, $1, $2, 'trial', $3, 'self_service', $3)
-         RETURNING id, name, slug, status, owner_id, created_at::text, updated_at::text`,
-        [name, slug, context.user.id]
-      );
-      return inserted.rows[0];
-    } catch (err) {
-      const pgErr = err as { code?: string };
-      if (pgErr?.code === '23505') {
-        throw new HttpError(409, 'SLUG_ALREADY_TAKEN', 'Este slug já está em uso por outro estabelecimento.');
-      }
-      throw err;
-    }
   };
 
   const updateStoreSettingsForActor = async (
@@ -837,9 +765,7 @@ export function createAuthorizationService(options: AuthorizationServiceOptions 
     assertStorePermission,
     assertPlatformPermission,
     rejectPlatformSelfPromotion,
-    listAccessibleStores,
     getStoreWithSettings,
-    createStoreForActor,
     updateStoreSettingsForActor,
     listStoreMembersForActor,
     addStoreMemberForActor,

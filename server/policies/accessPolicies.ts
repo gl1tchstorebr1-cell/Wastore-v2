@@ -1,4 +1,4 @@
-import type { AppPermission, PlanLimits, StoreRole } from '../../packages/shared-types/saas.ts';
+import type { AppPermission, StoreRole } from '../../packages/shared-types/saas.ts';
 import {
   canManageTargetStoreRole,
   getEffectivePermissions,
@@ -31,22 +31,4 @@ export {
 
 export function hasStorePermission(role: StoreRole, permission: StorePermission): boolean {
   return ROLE_PERMISSIONS_MAP[role].includes(permission);
-}
-
-export interface QuotaCheckInput {
-  resource: 'products' | 'categories' | 'banners' | 'teamMembers';
-  currentCount: number;
-  limits: PlanLimits;
-}
-
-export function canCreateWithinPlanQuota(input: QuotaCheckInput): boolean {
-  const map: Record<QuotaCheckInput['resource'], number> = {
-    products: input.limits.maxProducts,
-    categories: input.limits.maxCategories,
-    banners: input.limits.maxBanners,
-    teamMembers: input.limits.maxTeamMembers,
-  };
-  const maxAllowed = map[input.resource];
-  if (maxAllowed < 0) return true;
-  return input.currentCount < maxAllowed;
 }

@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AlertCircle, CheckCircle2, KeyRound, Lock, Mail, ShieldCheck, Store, UserPlus } from 'lucide-react';
-import type { AuthAccessContext, PlatformRole } from '@shared';
 import { webEnv } from '../src/config/env';
 import { useAuth } from '../src/contexts/AuthContext';
+import { sanitizeStoreLogoUrl, useAppContext } from '../store';
+import { frontendBrandingService } from '../src/services/branding/brandingService';
 import { Card, Button, Input, Field } from '../components/admin/AdminUI';
 
 type LoginMode = 'signin' | 'signup' | 'forgot' | 'legacy';
@@ -17,16 +18,50 @@ export const Login: React.FC = () => {
     authMode,
     accessContext,
     accessError,
-    platformRole,
-    memberships,
     signIn,
     signUp,
     signOut,
     requestPasswordReset,
     loginLegacy,
   } = useAuth();
+  const { settings } = useAppContext();
   const navigate = useNavigate();
   const location = useLocation();
+
+  const [publicBrand, setPublicBrand] = useState<{
+    name: string;
+    logoUrl: string | null;
+    primaryColor: string;
+  } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    frontendBrandingService
+      .resolvePublicStoreCurrent()
+      .then((res) => {
+        if (!active || !res?.identity) return;
+        setPublicBrand({
+          name: res.identity.commercialName || res.identity.storeName,
+          logoUrl: sanitizeStoreLogoUrl(res.identity.logoUrl),
+          primaryColor: res.identity.primaryColor || '#2563eb',
+        });
+      })
+      .catch(() => {
+        // Fallback silencioso para configurações locais/env
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const brandName =
+    publicBrand?.name ||
+    webEnv.storeName ||
+    settings.name ||
+    webEnv.appBrandName ||
+    'Painel da Loja';
+  const brandLogoUrl = publicBrand?.logoUrl || sanitizeStoreLogoUrl(settings.logoUrl);
+  const brandPrimaryColor = publicBrand?.primaryColor || settings.primaryColor || '#2563eb';
 
   const fromState = (location.state as { from?: string } | null)?.from;
   const fromPath =
@@ -47,34 +82,12 @@ export const Login: React.FC = () => {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  const resolvePostLoginPath = useCallback(
-    (
-      ctx: AuthAccessContext | null,
-      fallbackRole: PlatformRole | null,
-      fallbackMembershipCount: number
-    ): string => {
-      const effectiveRole = ctx?.platformRole ?? fallbackRole;
-      const membershipCount = ctx ? ctx.memberships.length : fallbackMembershipCount;
-
-      if (fromPath?.startsWith('/super-admin') && effectiveRole === 'platform_owner') {
-        return fromPath;
-      }
-
-      if (
-        effectiveRole === 'platform_owner' &&
-        (membershipCount === 0 || !fromPath || fromPath === '/admin')
-      ) {
-        return '/super-admin';
-      }
-
-      if (fromPath?.startsWith('/admin')) {
-        return fromPath;
-      }
-
-      return '/admin';
-    },
-    [fromPath]
-  );
+  const resolvePostLoginPath = useCallback((): string => {
+    if (fromPath?.startsWith('/admin')) {
+      return fromPath;
+    }
+    return '/admin';
+  }, [fromPath]);
 
   useEffect(() => {
     if (isInitializing || isLoadingAccess || !isAuthenticated) {
@@ -89,10 +102,7 @@ export const Login: React.FC = () => {
       return;
     }
 
-    navigate(
-      resolvePostLoginPath(accessContext, platformRole, memberships.length),
-      { replace: true }
-    );
+    navigate(resolvePostLoginPath(), { replace: true });
   }, [
     isAuthenticated,
     isInitializing,
@@ -100,8 +110,6 @@ export const Login: React.FC = () => {
     authMode,
     accessContext,
     accessError,
-    platformRole,
-    memberships.length,
     navigate,
     resolvePostLoginPath,
   ]);
@@ -123,10 +131,7 @@ export const Login: React.FC = () => {
     try {
       const ctx = await signIn(email, password);
       if (ctx) {
-        navigate(
-          resolvePostLoginPath(ctx, ctx.platformRole, ctx.memberships.length),
-          { replace: true }
-        );
+        navigate(resolvePostLoginPath(), { replace: true });
       }
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Não foi possível entrar.');
@@ -152,14 +157,7 @@ export const Login: React.FC = () => {
         );
         setMode('signin');
       } else if (result.accessContext) {
-        navigate(
-          resolvePostLoginPath(
-            result.accessContext,
-            result.accessContext.platformRole,
-            result.accessContext.memberships.length
-          ),
-          { replace: true }
-        );
+        navigate(resolvePostLoginPath(), { replace: true });
       }
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Não foi possível criar a conta.');
@@ -207,10 +205,17 @@ export const Login: React.FC = () => {
     <div className="min-h-screen bg-[#F8FAFC] flex flex-col items-center justify-center p-3 sm:p-4 gap-5">
       <Card className="p-5 sm:p-8 w-full max-w-md shadow-xl animate-in zoom-in-95 duration-300">
         <div className="text-center mb-6">
-          <div className="w-14 h-14 rounded-2xl mx-auto flex items-center justify-center mb-4 shadow-lg bg-blue-600">
-            <Store className="w-7 h-7 text-white" />
+          <div
+            className="w-14 h-14 rounded-2xl mx-auto flex items-center justify-center mb-4 shadow-lg overflow-hidden"
+            style={{ backgroundColor: brandPrimaryColor }}
+          >
+            {brandLogoUrl ? (
+              <img src={brandLogoUrl} alt={brandName} className="w-full h-full object-cover" />
+            ) : (
+              <Store className="w-7 h-7 text-white" />
+            )}
           </div>
-          <h1 className="text-xl font-bold text-gray-900">ZapStore</h1>
+          <h1 className="text-xl font-bold text-gray-900">{brandName}</h1>
           <p className="text-sm text-gray-500 mt-1">
             {mode === 'signin' && 'Acesse o painel com sua conta'}
             {mode === 'signup' && 'Crie sua conta de usuário'}
@@ -436,15 +441,8 @@ export const Login: React.FC = () => {
           </form>
         )}
 
-        <div className="mt-6 pt-5 border-t border-gray-100 flex flex-col items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => navigate('/cadastrar-loja')}
-            className="min-h-[40px] inline-flex items-center text-xs font-semibold text-blue-600 hover:text-blue-800 transition-colors"
-          >
-            Cadastrar novo estabelecimento
-          </button>
-          {allowLegacyAuth && mode !== 'legacy' && (
+        {allowLegacyAuth && mode !== 'legacy' && (
+          <div className="mt-6 pt-5 border-t border-gray-100 flex flex-col items-center gap-1.5">
             <button
               type="button"
               onClick={() => switchMode('legacy')}
@@ -453,8 +451,8 @@ export const Login: React.FC = () => {
               <KeyRound className="w-3.5 h-3.5" />
               Usar acesso local legado (temporário)
             </button>
-          )}
-        </div>
+          </div>
+        )}
       </Card>
 
       <nav
@@ -462,7 +460,7 @@ export const Login: React.FC = () => {
         className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-xs text-gray-500"
       >
         <Link to="/" className="hover:text-blue-700 transition-colors">
-          Página inicial
+          Voltar para a loja
         </Link>
         <span aria-hidden="true" className="text-gray-300">·</span>
         <Link to="/termos" className="hover:text-blue-700 transition-colors">
@@ -471,10 +469,6 @@ export const Login: React.FC = () => {
         <span aria-hidden="true" className="text-gray-300">·</span>
         <Link to="/privacidade" className="hover:text-blue-700 transition-colors">
           Privacidade
-        </Link>
-        <span aria-hidden="true" className="text-gray-300">·</span>
-        <Link to="/suporte" className="hover:text-blue-700 transition-colors">
-          Suporte
         </Link>
       </nav>
     </div>

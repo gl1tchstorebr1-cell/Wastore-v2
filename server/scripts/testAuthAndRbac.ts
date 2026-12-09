@@ -110,20 +110,22 @@ async function run(): Promise<void> {
       );
     }
 
-    // Cria Loja A (ownerA) e Loja B (ownerB) via API real (trigger cria store_owner + store_settings)
-    const createARes = await apiCall('POST', '/api/stores', {
-      token: ownerA.token,
-      body: { name: 'Loja Teste A', slug: `loja-a-${ownerA.user.id.slice(0, 6)}` },
-    });
-    assert.equal(createARes.status, 201, `Esperado 201 ao criar Loja A: ${JSON.stringify(createARes.json)}`);
-    const storeAId = (createARes.json?.data as { id: string }).id;
+    // Cria Loja A (ownerA) e Loja B (ownerB) na transação de teste (trigger cria store_owner + store_settings)
+    const insertStoreA = await client.query<{ id: string }>(
+      `INSERT INTO public.stores (name, commercial_name, slug, status, owner_id)
+       VALUES ($1, $1, $2, 'active', $3)
+       RETURNING id`,
+      ['Loja Teste A', `loja-a-${ownerA.user.id.slice(0, 6)}`, ownerA.user.id]
+    );
+    const storeAId = insertStoreA.rows[0].id;
 
-    const createBRes = await apiCall('POST', '/api/stores', {
-      token: ownerB.token,
-      body: { name: 'Loja Teste B', slug: `loja-b-${ownerB.user.id.slice(0, 6)}` },
-    });
-    assert.equal(createBRes.status, 201);
-    const storeBId = (createBRes.json?.data as { id: string }).id;
+    const insertStoreB = await client.query<{ id: string }>(
+      `INSERT INTO public.stores (name, commercial_name, slug, status, owner_id)
+       VALUES ($1, $1, $2, 'active', $3)
+       RETURNING id`,
+      ['Loja Teste B', `loja-b-${ownerB.user.id.slice(0, 6)}`, ownerB.user.id]
+    );
+    const storeBId = insertStoreB.rows[0].id;
 
     // =========================================================================
     // CENÁRIO 1: Usuário não autenticado
@@ -131,8 +133,8 @@ async function run(): Promise<void> {
     const unauthMe = await apiCall('GET', '/api/auth/me');
     assert.equal(unauthMe.status, 401);
 
-    const unauthStores = await apiCall('GET', '/api/stores');
-    assert.equal(unauthStores.status, 401);
+    const unauthContext = await apiCall('GET', '/api/stores/context');
+    assert.equal(unauthContext.status, 401);
 
     const unauthStoreDetail = await apiCall('GET', `/api/stores/${storeAId}`);
     assert.equal(unauthStoreDetail.status, 401);
@@ -180,9 +182,8 @@ async function run(): Promise<void> {
     assert.equal(orphanData.platformRole, null);
     assert.equal(orphanData.memberships.length, 0);
 
-    const orphanStores = await apiCall('GET', '/api/stores', { token: orphanUser.token });
-    assert.equal(orphanStores.status, 200);
-    assert.equal((orphanStores.json?.data as unknown[]).length, 0);
+    const orphanContext = await apiCall('GET', '/api/stores/context', { token: orphanUser.token });
+    assert.equal(orphanContext.status, 403);
 
     const orphanAccessStoreA = await apiCall('GET', `/api/stores/${storeAId}`, {
       token: orphanUser.token,

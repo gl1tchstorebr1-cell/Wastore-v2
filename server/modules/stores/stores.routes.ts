@@ -45,21 +45,7 @@ export function createStoresRouter(deps: StoresRouterDeps): Router {
   const requirePermission = (permission: AppPermission) =>
     createRequireAuthorizedStorePermission(deps.authorizationService, permission);
 
-  // Lista apenas estabelecimentos associados ao usuário autenticado
-  router.get('/', requireAuth, async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      const stores = await deps.authorizationService.listAccessibleStores(req.auth!);
-      res.status(200).json({
-        ok: true,
-        data: stores,
-        requestId: req.context?.requestId,
-      });
-    } catch (error) {
-      next(error);
-    }
-  });
-
-  // Resolve e retorna o contexto Multi-Tenant autorizado do estabelecimento ativo (com RLS ativa)
+  // Resolve e retorna o contexto autorizado do estabelecimento ativo (com RLS ativa)
   router.get(
     '/context',
     requireAuth,
@@ -83,28 +69,7 @@ export function createStoresRouter(deps: StoresRouterDeps): Router {
     }
   );
 
-  // Cria novo estabelecimento atribuindo owner_id estritamente ao usuário autenticado
-  router.post('/', requireAuth, async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
-        string,
-        unknown
-      >;
-      const created = await deps.authorizationService.createStoreForActor(req.auth!, {
-        name: body.name,
-        slug: body.slug,
-      });
-      res.status(201).json({
-        ok: true,
-        data: created,
-        requestId: req.context?.requestId,
-      });
-    } catch (error) {
-      next(error);
-    }
-  });
-
-  // Contexto Multi-Tenant autorizado por :storeId (pipeline: Auth -> StoreContext -> Authorization -> RLS)
+  // Contexto autorizado por :storeId (pipeline: Auth -> StoreContext -> Authorization -> RLS)
   router.get(
     '/:storeId/context',
     requireAuth,
@@ -120,102 +85,6 @@ export function createStoresRouter(deps: StoresRouterDeps): Router {
         res.status(200).json({
           ok: true,
           data: ctx,
-          requestId: req.context?.requestId,
-        });
-      } catch (error) {
-        next(error);
-      }
-    }
-  );
-
-  // Domínios do estabelecimento autorizado (executado sob RLS real)
-  router.get(
-    '/:storeId/domains',
-    requireAuth,
-    requireStoreContext,
-    requirePermission('store:read'),
-    async (req: Request, res: Response, next: NextFunction) => {
-      try {
-        const ctx = await deps.storeResolverService.loadAuthorizedStoreContext(req.auth!, {
-          store: req.storeContext!.store,
-          role: req.storeContext!.role,
-          resolvedBy: req.storeContext!.resolvedBy,
-        });
-        res.status(200).json({
-          ok: true,
-          data: ctx.domains,
-          requestId: req.context?.requestId,
-        });
-      } catch (error) {
-        next(error);
-      }
-    }
-  );
-
-  // Registra subdomínio gerenciado ou domínio próprio da loja (impede duplicação global)
-  router.post(
-    '/:storeId/domains',
-    requireAuth,
-    requireStoreContext,
-    requirePermission('store:domains:manage'),
-    async (req: Request, res: Response, next: NextFunction) => {
-      try {
-        const created = await deps.storeBrandingService.registerStoreDomain(
-          req.auth!,
-          req.storeContext!.storeId,
-          req.body
-        );
-        res.status(201).json({
-          ok: true,
-          data: created,
-          requestId: req.context?.requestId,
-        });
-      } catch (error) {
-        next(error);
-      }
-    }
-  );
-
-  // Verifica propriedade do domínio próprio via DNS TXT (promove pending -> verified sob RLS)
-  router.post(
-    '/:storeId/domains/:domainId/verify',
-    requireAuth,
-    requireStoreContext,
-    requirePermission('store:domains:manage'),
-    async (req: Request, res: Response, next: NextFunction) => {
-      try {
-        const verified = await deps.storeBrandingService.verifyStoreDomain(
-          req.auth!,
-          req.storeContext!.storeId,
-          getParam(req, 'domainId')
-        );
-        res.status(200).json({
-          ok: true,
-          data: verified,
-          requestId: req.context?.requestId,
-        });
-      } catch (error) {
-        next(error);
-      }
-    }
-  );
-
-  // Remove domínio associado ao estabelecimento autorizado
-  router.delete(
-    '/:storeId/domains/:domainId',
-    requireAuth,
-    requireStoreContext,
-    requirePermission('store:domains:manage'),
-    async (req: Request, res: Response, next: NextFunction) => {
-      try {
-        const result = await deps.storeBrandingService.deleteStoreDomain(
-          req.auth!,
-          req.storeContext!.storeId,
-          getParam(req, 'domainId')
-        );
-        res.status(200).json({
-          ok: true,
-          data: result,
           requestId: req.context?.requestId,
         });
       } catch (error) {

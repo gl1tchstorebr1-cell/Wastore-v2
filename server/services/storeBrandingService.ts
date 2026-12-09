@@ -1,5 +1,4 @@
 import crypto from 'node:crypto';
-import { resolveTxt as dnsResolveTxt } from 'node:dns/promises';
 import { createClient } from '@supabase/supabase-js';
 import type { Pool, PoolClient } from 'pg';
 import type {
@@ -9,7 +8,6 @@ import type {
   PublicStoreResolutionResult,
   StoreAppearanceConfig,
   StoreAssetKind,
-  StoreDomainRecord,
   StoreDomainType,
   StoreGeneralConfig,
   StoreSegment,
@@ -26,7 +24,6 @@ import {
   isSafeHttpUrl,
   isValidHexColor,
   isValidHostname,
-  isValidUuid,
   normalizeHostname,
   normalizeSlug,
   validateBrandingImageBytes,
@@ -82,13 +79,10 @@ export type BrandingStorageUploader = (
   input: BrandingStorageUploadInput
 ) => Promise<{ publicUrl: string }>;
 
-export type DnsTxtResolver = (hostname: string) => Promise<string[][]>;
-
 export interface StoreBrandingServiceOptions {
   env?: ServerEnvConfig;
   db?: SqlQueryable;
   storageUploader?: BrandingStorageUploader;
-  dnsTxtResolver?: DnsTxtResolver;
 }
 
 interface StoreBrandingRow {
@@ -334,8 +328,6 @@ export function createStoreBrandingService(options: StoreBrandingServiceOptions 
   };
 
   const uploader = options.storageUploader ?? defaultStorageUploader;
-  const resolveTxtRecords: DnsTxtResolver =
-    options.dnsTxtResolver ?? ((hostname) => dnsResolveTxt(hostname));
 
   /**
    * Resolve publicamente um estabelecimento por:
@@ -457,6 +449,69 @@ export function createStoreBrandingService(options: StoreBrandingServiceOptions 
     return {
       resolvedBy,
       hostname: resolvedHostname,
+      identity: mapRowToVisualIdentity(row),
+      publishedBuilderConfig: row.published_builder_config ?? null,
+    };
+  };
+
+  /**
+   * Resolve publicamente a loja única configurada neste deploy.
+   * Ordem de resolução:
+   * 1. STORE_ID (UUID) do ambiente (.env)
+   * 2. STORE_SLUG do ambiente (.env)
+   * 3. Estabelecimento único existente em public.stores
+   *
+   * Nunca expõe dados sensíveis e bloqueia loja suspensa/cancelada.
+   */
+  const resolveCurrentPublicStore = async (): Promise<PublicStoreResolutionResult> => {
+    const db = getDb();
+    const env = getEnv();
+    let row: StoreBrandingRow | null = null;
+
+    if (env.storeId) {
+      const res = await db.query<StoreBrandingRow>(
+        `${SELECT_PUBLIC_STORE_BRANDING_SQL}
+         WHERE s.id = $1
+         LIMIT 1`,
+        [env.storeId]
+      );
+      row = res.rows[0] ?? null;
+    } else if (env.storeSlug) {
+      const res = await db.query<StoreBrandingRow>(
+        `${SELECT_PUBLIC_STORE_BRANDING_SQL}
+         WHERE lower(s.slug) = lower($1)
+         LIMIT 1`,
+        [env.storeSlug]
+      );
+      row = res.rows[0] ?? null;
+    } else {
+      const res = await db.query<StoreBrandingRow>(
+        `${SELECT_PUBLIC_STORE_BRANDING_SQL}
+         ORDER BY s.created_at ASC
+         LIMIT 1`
+      );
+      row = res.rows[0] ?? null;
+    }
+
+    if (!row) {
+      throw new HttpError(
+        404,
+        'STORE_NOT_FOUND',
+        'Nenhuma loja configurada para este ambiente. Execute npm run setup:store.'
+      );
+    }
+
+    if (!OPERATIONAL_STORE_STATUSES.includes(row.status)) {
+      throw new HttpError(
+        404,
+        'STORE_INACTIVE',
+        'Este estabelecimento não está disponível no momento.'
+      );
+    }
+
+    return {
+      resolvedBy: 'single_store',
+      hostname: null,
       identity: mapRowToVisualIdentity(row),
       publishedBuilderConfig: row.published_builder_config ?? null,
     };
@@ -850,287 +905,12 @@ export function createStoreBrandingService(options: StoreBrandingServiceOptions 
     };
   };
 
-  /**
-   * Registra um subdomínio gerenciado ou domínio próprio para o estabelecimento,
-   * impedindo associação duplicada entre lojas diferentes.
-   */
-  const registerStoreDomain = async (
-    actor: AuthAccessContext,
-    storeId: string,
-    rawBody: unknown
-  ): Promise<StoreDomainRecord> => {
-    if (!isPlainObject(rawBody)) {
-      throw new HttpError(400, 'INVALID_PAYLOAD', 'Payload de domínio inválido.');
-    }
-
-    const domainType: StoreDomainType =
-      rawBody.domainType === 'subdomain' ? 'subdomain' : 'custom';
-    const rawHost = typeof rawBody.hostname === 'string' ? rawBody.hostname : '';
-    const hostname = extractCleanHostname(rawHost);
-
-    if (!hostname) {
-      throw new HttpError(
-        400,
-        'INVALID_HOSTNAME',
-        'Informe um hostname válido (ex.: pedidos.minhaloja.com.br). Não use localhost, IPs ou protocolos.'
-      );
-    }
-
-    const env = getEnv();
-    const rootDomain = normalizeHostname(env.appRootDomain);
-    if (hostname === rootDomain) {
-      throw new HttpError(
-        400,
-        'RESERVED_HOSTNAME',
-        'O domínio raiz da plataforma não pode ser vinculado a uma loja individual.'
-      );
-    }
-
-    // Verifica duplicidade global de domínio antes de inserir (impede conflito entre lojas diferentes)
-    const db = getDb();
-    const existingGlobal = await db.query<{ id: string; store_id: string }>(
-      `SELECT id, store_id
-       FROM public.store_domains
-       WHERE lower(hostname) = lower($1)
-       LIMIT 1`,
-      [hostname]
-    );
-    if (existingGlobal.rows[0]) {
-      throw new HttpError(
-        409,
-        'DOMAIN_ALREADY_IN_USE',
-        'Este domínio já está associado a um estabelecimento na plataforma.'
-      );
-    }
-
-    try {
-      return await withAuthenticatedRlsScope(
-        {
-          actorUserId: actor.user.id,
-          db,
-          env,
-        },
-        async (scopedDb) => {
-          const storeRes = await scopedDb.query<{ id: string; slug: string }>(
-            `SELECT id, slug FROM public.stores WHERE id = $1 LIMIT 1`,
-            [storeId]
-          );
-          const store = storeRes.rows[0];
-          if (!store) {
-            throw new HttpError(403, 'STORE_ACCESS_DENIED', 'Acesso negado ao estabelecimento.');
-          }
-
-          let verificationStatus: 'pending' | 'verified' = 'pending';
-          let verificationToken: string | null = null;
-          let verifiedAt: string | null = null;
-
-          if (domainType === 'subdomain') {
-            const expectedSubdomain = `${store.slug}.${rootDomain}`;
-            if (hostname !== expectedSubdomain) {
-              throw new HttpError(
-                400,
-                'INVALID_SUBDOMAIN',
-                `O subdomínio gerenciado desta loja deve ser "${expectedSubdomain}".`
-              );
-            }
-            verificationStatus = 'verified';
-            verifiedAt = new Date().toISOString();
-          } else {
-            if (hostname.endsWith(`.${rootDomain}`)) {
-              throw new HttpError(
-                400,
-                'INVALID_CUSTOM_DOMAIN',
-                'Para subdomínios da plataforma, selecione o tipo "subdomain".'
-              );
-            }
-            verificationToken = `zapstore-verify=${crypto.randomBytes(12).toString('hex')}`;
-          }
-
-          const insertRes = await scopedDb.query<StoreDomainRecord>(
-            `INSERT INTO public.store_domains (
-               store_id,
-               hostname,
-               domain_type,
-               verification_status,
-               verification_token,
-               is_primary,
-               verified_at
-             )
-             VALUES ($1, $2, $3, $4, $5, FALSE, $6)
-             RETURNING id, store_id, hostname, domain_type, verification_status, verification_token,
-                       is_primary, verified_at::text, created_at::text, updated_at::text`,
-            [storeId, hostname, domainType, verificationStatus, verificationToken, verifiedAt]
-          );
-
-          return insertRes.rows[0];
-        }
-      );
-    } catch (error) {
-      if (error instanceof HttpError) throw error;
-      const pgErr = error as { code?: string };
-      if (pgErr?.code === '23505') {
-        throw new HttpError(
-          409,
-          'DOMAIN_ALREADY_IN_USE',
-          'Este domínio já está associado a um estabelecimento na plataforma.'
-        );
-      }
-      throw error;
-    }
-  };
-
-  /**
-   * Remove um domínio cadastrado do estabelecimento sob RLS real.
-   */
-  const deleteStoreDomain = async (
-    actor: AuthAccessContext,
-    storeId: string,
-    domainId: string
-  ): Promise<{ deleted: true; domainId: string }> => {
-    if (!isValidUuid(domainId)) {
-      throw new HttpError(400, 'INVALID_DOMAIN_ID', 'Identificador de domínio inválido.');
-    }
-
-    const deletedId = await withAuthenticatedRlsScope(
-      {
-        actorUserId: actor.user.id,
-        db: getDb(),
-        env: getEnv(),
-      },
-      async (scopedDb) => {
-        const res = await scopedDb.query<{ id: string }>(
-          `DELETE FROM public.store_domains
-           WHERE id = $1 AND store_id = $2
-           RETURNING id`,
-          [domainId, storeId]
-        );
-        return res.rows[0]?.id ?? null;
-      }
-    );
-
-    if (!deletedId) {
-      throw new HttpError(404, 'DOMAIN_NOT_FOUND', 'Domínio não encontrado neste estabelecimento.');
-    }
-
-    return { deleted: true, domainId: deletedId };
-  };
-
-  /**
-   * Verifica a propriedade de um domínio próprio consultando registros DNS TXT reais
-   * (_zapstore.<hostname> e <hostname>) e promovendo pending -> verified sob RLS.
-   */
-  const verifyStoreDomain = async (
-    actor: AuthAccessContext,
-    storeId: string,
-    domainId: string
-  ): Promise<StoreDomainRecord> => {
-    if (!isValidUuid(domainId)) {
-      throw new HttpError(400, 'INVALID_DOMAIN_ID', 'Identificador de domínio inválido.');
-    }
-
-    const db = getDb();
-    const env = getEnv();
-
-    const domain = await withAuthenticatedRlsScope(
-      {
-        actorUserId: actor.user.id,
-        db,
-        env,
-      },
-      async (scopedDb) => {
-        const res = await scopedDb.query<StoreDomainRecord>(
-          `SELECT id, store_id, hostname, domain_type, verification_status, verification_token,
-                  is_primary, verified_at::text, created_at::text, updated_at::text
-           FROM public.store_domains
-           WHERE id = $1 AND store_id = $2
-           LIMIT 1`,
-          [domainId, storeId]
-        );
-        return res.rows[0] ?? null;
-      }
-    );
-
-    if (!domain) {
-      throw new HttpError(404, 'DOMAIN_NOT_FOUND', 'Domínio não encontrado neste estabelecimento.');
-    }
-
-    if (domain.verification_status === 'verified') {
-      return domain;
-    }
-
-    if (domain.domain_type !== 'custom' || !domain.verification_token) {
-      throw new HttpError(
-        400,
-        'DOMAIN_VERIFICATION_NOT_APPLICABLE',
-        'A verificação DNS TXT aplica-se apenas a domínios próprios pendentes.'
-      );
-    }
-
-    const expectedToken = domain.verification_token.trim();
-    const lookupHosts = [`_zapstore.${domain.hostname}`, domain.hostname];
-    let verifiedByDns = false;
-
-    for (const host of lookupHosts) {
-      try {
-        const records = await resolveTxtRecords(host);
-        const flattened = records.map((chunks) => chunks.join('').trim());
-        if (flattened.some((txt) => txt === expectedToken)) {
-          verifiedByDns = true;
-          break;
-        }
-      } catch {
-        // Ignora ENOTFOUND / ENODATA e tenta o próximo host candidato
-      }
-    }
-
-    if (!verifiedByDns) {
-      throw new HttpError(
-        422,
-        'DOMAIN_DNS_NOT_VERIFIED',
-        `Registro TXT "${expectedToken}" não encontrado no DNS de "_zapstore.${domain.hostname}" ou "${domain.hostname}". Aguarde a propagação DNS e tente novamente.`
-      );
-    }
-
-    const updated = await withAuthenticatedRlsScope(
-      {
-        actorUserId: actor.user.id,
-        db,
-        env,
-      },
-      async (scopedDb) => {
-        const res = await scopedDb.query<StoreDomainRecord>(
-          `UPDATE public.store_domains
-           SET verification_status = 'verified',
-               verified_at = NOW(),
-               updated_at = NOW()
-           WHERE id = $1 AND store_id = $2
-           RETURNING id, store_id, hostname, domain_type, verification_status, verification_token,
-                     is_primary, verified_at::text, created_at::text, updated_at::text`,
-          [domainId, storeId]
-        );
-        return res.rows[0] ?? null;
-      }
-    );
-
-    if (!updated) {
-      throw new HttpError(
-        403,
-        'STORE_ACCESS_DENIED',
-        'A política RLS impediu a confirmação deste domínio.'
-      );
-    }
-
-    return updated;
-  };
-
   return {
     resolvePublicStore,
+    resolveCurrentPublicStore,
     getStoreBranding,
     updateStoreBranding,
     uploadStoreBrandingAsset,
-    registerStoreDomain,
-    verifyStoreDomain,
-    deleteStoreDomain,
   };
 }
 

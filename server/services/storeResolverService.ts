@@ -42,13 +42,13 @@ export interface StoreResolverServiceOptions {
 }
 
 /**
- * Serviço de resolução e validação de estabelecimento (Multi-Tenant).
+ * Serviço de resolução e validação da loja única com RLS ativa.
  *
  * Responsabilidades:
- * 1. Identificar o estabelecimento alvo no PostgreSQL (por :storeId, slug, domínio verificado
- *    ou loja padrão autorizada do usuário).
+ * 1. Identificar o estabelecimento alvo no PostgreSQL (por :storeId explícito, STORE_ID/STORE_SLUG
+ *    do ambiente, ou associação autorizada do usuário).
  * 2. Bloquear divergências entre store_id da rota e store_id de headers/body (anti-tampering).
- * 3. Diferenciar loja inexistente (404), usuário sem acesso (403) e loja suspensa/arquivada (403).
+ * 3. Diferenciar loja inexistente (404), usuário sem acesso (403) e loja suspensa/cancelada (403).
  * 4. Carregar os dados do contexto autorizado usando escopo RLS real do PostgreSQL.
  */
 export function createStoreResolverService(options: StoreResolverServiceOptions = {}) {
@@ -167,13 +167,25 @@ export function createStoreResolverService(options: StoreResolverServiceOptions 
       }
     }
 
+    // 2.1 Resolução da loja única configurada via .env (STORE_ID ou STORE_SLUG)
+    if (!store) {
+      const env = getEnv();
+      if (env.storeId) {
+        store = await findStoreById(env.storeId);
+        resolvedBy = 'single_store_env';
+      } else if (env.storeSlug) {
+        store = await findStoreBySlug(env.storeSlug);
+        resolvedBy = 'single_store_env';
+      }
+    }
+
     if (!store) {
       const firstMembership = actor.memberships[0];
       if (!firstMembership) {
         throw new HttpError(
           403,
           'NO_STORE_ASSOCIATION',
-          'Sua conta não está associada a nenhum estabelecimento.'
+          'Sua conta não está associada a este estabelecimento.'
         );
       }
       store = await findStoreById(firstMembership.storeId);

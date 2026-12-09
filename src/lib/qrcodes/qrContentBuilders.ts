@@ -362,11 +362,10 @@ export function resolveStorePublicBaseUrl(input: {
 
   const origin = (
     input.fallbackOrigin ||
-    (typeof window !== 'undefined' && window.location?.origin ? window.location.origin : 'https://zapstore.app')
+    (typeof window !== 'undefined' && window.location?.origin ? window.location.origin : 'https://localhost:3000')
   ).replace(/\/+$/, '');
-  const slug = sanitizeFileSlug(input.storeSlug || 'minha-loja');
   return {
-    baseUrl: `${origin}/loja/${slug}`,
+    baseUrl: origin,
     source: 'slug',
   };
 }
@@ -1079,7 +1078,7 @@ export function resolveQrCodeContent(input: {
         } else {
           resourceId = order.id;
           resourceLabel = `Pedido #${order.id}`;
-          targetUrl = `${origin}/loja/${sanitizeFileSlug(sources.storeSlug)}/pedido/${encodeURIComponent(order.id)}`;
+          targetUrl = `${origin}/pedido/${encodeURIComponent(order.id)}`;
           encodedContent = targetUrl;
         }
       } else {
@@ -1129,7 +1128,7 @@ export function resolveQrCodeContent(input: {
           ).replace(/\/+$/, '');
           resourceId = order.id;
           resourceLabel = `Avaliação · Pedido #${order.id}`;
-          targetUrl = `${origin}/loja/${sanitizeFileSlug(sources.storeSlug)}/pedido/${encodeURIComponent(order.id)}?avaliacao=1`;
+          targetUrl = `${origin}/pedido/${encodeURIComponent(order.id)}?avaliacao=1`;
           encodedContent = targetUrl;
         }
       } else {

@@ -17,7 +17,6 @@ import {
   MessageSquare,
   Link2,
   Users,
-  ShieldCheck,
   Sparkles,
   ExternalLink,
   PanelLeftClose,
@@ -96,13 +95,12 @@ const SidebarContent: React.FC<SidebarContentProps> = ({
   onOpenFullDrawer,
 }) => {
   const { settings, orders } = useAppContext();
-  const { signOut, hasPermission, activeMembership, authMode, platformRole } = useAuth();
+  const { signOut, hasPermission, activeMembership, authMode } = useAuth();
   const { activeStore, storeSettings } = useStoreContext();
   const navigate = useNavigate();
 
   const newOrdersCount = orders.filter((o) => o.status === OrderStatus.NOVO).length;
-  const activeStoreSlug = activeStore?.slug || activeMembership?.storeSlug || '';
-  const publicStoreUrl = activeStoreSlug ? `/loja/${activeStoreSlug}` : null;
+  const publicStoreUrl = '/';
   const sidebarLogoUrl = sanitizeStoreLogoUrl(
     activeStore ? storeSettings?.logo_url : settings.logoUrl
   );
@@ -148,7 +146,7 @@ const SidebarContent: React.FC<SidebarContentProps> = ({
                 {displayStoreName}
               </p>
               <p className="text-[11px] font-medium text-gray-400 truncate">
-                {authMode === 'supabase' ? 'Painel Multi-Tenant' : 'Painel Local'}
+                {authMode === 'supabase' ? 'Painel Administrativo' : 'Painel Local'}
               </p>
             </div>
           )}
@@ -237,19 +235,6 @@ const SidebarContent: React.FC<SidebarContentProps> = ({
 
       {/* Ações de rodapé */}
       <div className={`border-t border-gray-100 dark:border-gray-800 space-y-1 ${collapsed ? 'p-2' : 'p-3'}`}>
-        {authMode === 'supabase' && platformRole === 'platform_owner' && (
-          <NavLink
-            to="/super-admin"
-            onClick={onNavigate}
-            title={collapsed ? 'Painel Super Admin' : undefined}
-            className={`flex items-center rounded-xl text-xs font-bold bg-slate-900 text-white hover:bg-slate-800 transition-colors mb-1 ${
-              collapsed ? 'justify-center h-11' : 'gap-3 min-h-[42px] px-3 py-2.5'
-            }`}
-          >
-            <ShieldCheck className="w-4 h-4 text-blue-400 shrink-0" />
-            {!collapsed && <span className="truncate">Painel Super Admin</span>}
-          </NavLink>
-        )}
         {publicStoreUrl && (
           <a
             href={publicStoreUrl}

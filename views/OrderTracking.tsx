@@ -29,6 +29,7 @@ import { sanitizeStoreLogoUrl, useAppContext } from '../store';
 import { OrderStatus } from '../types';
 import { frontendBrandingService } from '../src/services/branding/brandingService';
 import { localBuilderStorage } from '../src/services/builder/builderService';
+import { webEnv } from '../src/config/env';
 import {
   applyDocumentScrollbarColor,
   applyStoreVisualIdentityToDocument,
@@ -113,10 +114,9 @@ export const OrderTracking: React.FC = () => {
   const [reviewedIds, setReviewedIds] = useState<Set<string>>(() => new Set());
 
   useEffect(() => {
-    if (!effectiveSlug) return;
     let active = true;
     frontendBrandingService
-      .resolvePublicStoreBySlug(effectiveSlug)
+      .resolvePublicStoreCurrent()
       .then((res) => {
         if (active) setStoreResolution(res);
       })
@@ -126,7 +126,7 @@ export const OrderTracking: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [effectiveSlug]);
+  }, []);
 
   useEffect(() => {
     if (!storeResolution?.identity) return;
@@ -136,7 +136,14 @@ export const OrderTracking: React.FC = () => {
   const storeIdentity = useMemo(() => {
     const resolved = storeResolution?.identity;
     return {
-      name: resolved?.commercialName || resolved?.storeName || order?.storeName || settings.name || 'ZapStore',
+      name:
+        resolved?.commercialName ||
+        resolved?.storeName ||
+        order?.storeName ||
+        webEnv.storeName ||
+        settings.name ||
+        webEnv.appBrandName ||
+        'Nossa Loja',
       logoUrl: sanitizeStoreLogoUrl(
         resolved ? resolved.logoUrl : order?.storeLogoUrl || settings.logoUrl
       ),
@@ -215,8 +222,8 @@ export const OrderTracking: React.FC = () => {
     return applyDocumentScrollbarColor(trackingTheme.primary);
   }, [trackingTheme.primary]);
 
-  const backToStoreHref = storeIdentity.slug ? `/loja/${storeIdentity.slug}` : '/admin/login';
-  const backToStoreLabel = storeIdentity.slug ? 'Voltar para a loja' : 'Acessar painel';
+  const backToStoreHref = '/';
+  const backToStoreLabel = 'Voltar para a loja';
 
   const steps = useMemo(
     () => getTimelineSteps(order?.method || 'delivery'),

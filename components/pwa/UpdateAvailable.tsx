@@ -31,7 +31,7 @@ export const UpdateAvailable: React.FC = () => {
           </div>
           <div className="min-w-0">
             <p className="text-sm font-bold text-gray-900 dark:text-white leading-snug">
-              Uma nova versão do ZapStore está disponível.
+              Uma nova versão do aplicativo está disponível.
             </p>
             <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
               Atualize quando terminar o que estiver editando para aplicar as melhorias com segurança.

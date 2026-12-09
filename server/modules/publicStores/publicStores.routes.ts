@@ -1,5 +1,6 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import { getServerEnv, type ServerEnvConfig } from '../../config/env.ts';
+import { isDatabaseConnectivityOrAuthError } from '../../middleware/errorHandler.ts';
 import type { PushNotificationService } from '../../services/pushNotificationService.ts';
 import type { StoreBrandingService } from '../../services/storeBrandingService.ts';
 
@@ -21,32 +22,53 @@ function getQueryString(req: Request, key: string): string | undefined {
 }
 
 function buildShortName(name: string): string {
-  const cleaned = name.trim() || 'ZapStore';
+  const cleaned = name.trim() || 'Minha Loja';
   if (cleaned.length <= 12) return cleaned;
   return cleaned.slice(0, 12).trim();
 }
 
 /**
- * Rotas públicas de resolução de estabelecimento, manifest PWA dinâmico por tenant
+ * Rotas públicas da loja única: identidade visual, manifest PWA dinâmico
  * e inscrição push de acompanhamento de pedido para clientes.
  */
 export function createPublicStoresRouter(deps: PublicStoresRouterDeps): Router {
   const router = Router();
   const env = deps.env ?? getServerEnv();
 
+  const canUseLocalDevFallback = (error: unknown): boolean =>
+    !env.isProduction &&
+    !env.requireDatabase &&
+    isDatabaseConnectivityOrAuthError(error).matched;
+
+  // Endpoint principal da loja única configurada neste deploy
+  router.get('/current', async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const resolved = await deps.storeBrandingService.resolveCurrentPublicStore();
+      res.status(200).json({
+        ok: true,
+        data: resolved,
+        requestId: req.context?.requestId,
+      });
+    } catch (error) {
+      if (canUseLocalDevFallback(error)) {
+        res.status(200).json({
+          ok: true,
+          data: null,
+          meta: { fallbackMode: 'local' },
+          requestId: req.context?.requestId,
+        });
+        return;
+      }
+      next(error);
+    }
+  });
+
   router.get('/resolve', async (req: Request, res: Response, next: NextFunction) => {
     try {
       const slug = getQueryString(req, 'slug');
-      const queryHostname = env.isProduction ? undefined : getQueryString(req, 'hostname');
-      const forwardedHost = req.header('x-forwarded-host');
-      const hostHeader = req.header('host');
-
-      const effectiveHostname = forwardedHost || queryHostname || hostHeader || undefined;
-
-      const resolved = await deps.storeBrandingService.resolvePublicStore({
-        slug,
-        hostname: slug ? undefined : effectiveHostname,
-      });
+      const resolved = slug
+        ? await deps.storeBrandingService.resolvePublicStore({ slug })
+        : await deps.storeBrandingService.resolveCurrentPublicStore();
 
       res.status(200).json({
         ok: true,
@@ -54,24 +76,29 @@ export function createPublicStoresRouter(deps: PublicStoresRouterDeps): Router {
         requestId: req.context?.requestId,
       });
     } catch (error) {
+      if (!getQueryString(req, 'slug') && canUseLocalDevFallback(error)) {
+        res.status(200).json({
+          ok: true,
+          data: null,
+          meta: { fallbackMode: 'local' },
+          requestId: req.context?.requestId,
+        });
+        return;
+      }
       next(error);
     }
   });
 
-  // Manifest Web dinâmico adaptado ao tenant atual (por slug ou domínio próprio/subdomínio).
-  // Em domínios próprios/subdomínios oferece instalação com identidade isolada por origem.
+  // Manifest Web dinâmico da loja única (sempre na raiz /).
   router.get('/manifest', async (req: Request, res: Response) => {
     const slug = getQueryString(req, 'slug');
-    const queryHostname = env.isProduction ? undefined : getQueryString(req, 'hostname');
-    const forwardedHost = req.header('x-forwarded-host');
-    const hostHeader = req.header('host');
-    const effectiveHostname = forwardedHost || queryHostname || hostHeader || undefined;
+    const fallbackName = env.storeName || env.appBrandName || 'Minha Loja';
 
     const fallbackManifest = {
       id: '/',
-      name: 'ZapStore SaaS',
-      short_name: 'ZapStore',
-      description: 'Plataforma SaaS de catálogos digitais e pedidos via WhatsApp.',
+      name: fallbackName,
+      short_name: buildShortName(fallbackName),
+      description: `Catálogo digital e pedidos online de ${fallbackName}.`,
       lang: 'pt-BR',
       display: 'standalone',
       orientation: 'any',
@@ -92,25 +119,24 @@ export function createPublicStoresRouter(deps: PublicStoresRouterDeps): Router {
     };
 
     try {
-      const resolved = await deps.storeBrandingService.resolvePublicStore({
-        slug,
-        hostname: slug ? undefined : effectiveHostname,
-      });
+      const resolved = slug
+        ? await deps.storeBrandingService.resolvePublicStore({ slug })
+        : await deps.storeBrandingService.resolveCurrentPublicStore();
       const id = resolved.identity;
-      const startUrl = slug ? `/loja/${encodeURIComponent(id.slug)}` : '/';
+      const storeDisplayName = id.commercialName || id.storeName || fallbackName;
       const manifest = {
-        id: startUrl,
-        name: id.commercialName || id.storeName || 'ZapStore',
-        short_name: buildShortName(id.commercialName || id.storeName || 'ZapStore'),
+        id: '/',
+        name: storeDisplayName,
+        short_name: buildShortName(storeDisplayName),
         description:
           id.appearance.tagline ||
           id.publicContact.description ||
-          `Catálogo digital oficial de ${id.commercialName || id.storeName}.`,
+          `Catálogo digital oficial de ${storeDisplayName}.`,
         lang: 'pt-BR',
         display: 'standalone',
         orientation: 'any',
-        start_url: startUrl,
-        scope: slug ? `/loja/${encodeURIComponent(id.slug)}` : '/',
+        start_url: '/',
+        scope: '/',
         theme_color: id.primaryColor || '#1d4ed8',
         background_color: id.backgroundColor || '#ffffff',
         icons: fallbackManifest.icons,
@@ -118,7 +144,6 @@ export function createPublicStoresRouter(deps: PublicStoresRouterDeps): Router {
 
       res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
       res.setHeader('Cache-Control', 'private, max-age=300');
-      res.setHeader('Vary', 'Host, X-Forwarded-Host');
       res.status(200).send(JSON.stringify(manifest));
     } catch {
       res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
@@ -141,7 +166,67 @@ export function createPublicStoresRouter(deps: PublicStoresRouterDeps): Router {
     }
   });
 
-  // Inscrição pública de cliente vinculada estritamente à loja + orderId
+  // Inscrição pública de cliente na loja única (sem necessidade de slug na URL)
+  router.post(
+    '/push/customer-subscribe',
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        if (!deps.pushNotificationService) {
+          res.status(503).json({
+            ok: false,
+            error: { code: 'PUSH_UNAVAILABLE', message: 'Serviço push indisponível.' },
+          });
+          return;
+        }
+        const resolved = await deps.storeBrandingService.resolveCurrentPublicStore();
+        const result = await deps.pushNotificationService.registerCustomerOrderSubscription(
+          resolved.identity.storeId,
+          req.body,
+          req.header('user-agent') || undefined
+        );
+        res.status(201).json({
+          ok: true,
+          data: result,
+          requestId: req.context?.requestId,
+        });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+
+  router.post(
+    '/push/customer-unsubscribe',
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        if (!deps.pushNotificationService) {
+          res.status(503).json({
+            ok: false,
+            error: { code: 'PUSH_UNAVAILABLE', message: 'Serviço push indisponível.' },
+          });
+          return;
+        }
+        const resolved = await deps.storeBrandingService.resolveCurrentPublicStore();
+        const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
+          string,
+          unknown
+        >;
+        const result = await deps.pushNotificationService.unregisterCustomerOrderSubscription(
+          resolved.identity.storeId,
+          typeof body.endpoint === 'string' ? body.endpoint : ''
+        );
+        res.status(200).json({
+          ok: true,
+          data: result,
+          requestId: req.context?.requestId,
+        });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+
+  // Aliases retrocompatíveis com :slug
   router.post(
     '/:slug/push/customer-subscribe',
     async (req: Request, res: Response, next: NextFunction) => {

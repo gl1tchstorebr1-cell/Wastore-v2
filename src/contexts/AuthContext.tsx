@@ -14,8 +14,6 @@ import { useAppContext } from '../../store';
 import { clearPrivateServiceWorkerCaches } from '../lib/pwa/serviceWorkerBridge';
 import { clearAllOfflineOperations } from '../lib/pwa/offlineQueue';
 
-const ACTIVE_STORE_STORAGE_KEY = 'zapstore_active_store_id';
-
 export interface AuthContextValue {
   isInitializing: boolean;
   isLoadingAccess: boolean;
@@ -41,32 +39,11 @@ export interface AuthContextValue {
   requestPasswordReset: (email: string) => Promise<void>;
   updatePassword: (newPassword: string) => Promise<void>;
   refreshAccessContext: () => Promise<AuthAccessContext | null>;
-  selectActiveStore: (storeId: string) => void;
   hasPermission: (permission: AppPermission) => boolean;
   loginLegacy: (username: string, password: string) => boolean;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
-
-function readSavedStoreId(): string | null {
-  try {
-    return window.localStorage.getItem(ACTIVE_STORE_STORAGE_KEY);
-  } catch {
-    return null;
-  }
-}
-
-function saveStoreId(storeId: string | null): void {
-  try {
-    if (storeId) {
-      window.localStorage.setItem(ACTIVE_STORE_STORAGE_KEY, storeId);
-    } else {
-      window.localStorage.removeItem(ACTIVE_STORE_STORAGE_KEY);
-    }
-  } catch {
-    // Ignora falha de storage em navegadores restritivos
-  }
-}
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isLoggedIn: isLegacyLoggedIn, login: legacyLoginFn, logout: legacyLogoutFn } =
@@ -76,7 +53,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isLoadingAccess, setIsLoadingAccess] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
   const [accessContext, setAccessContext] = useState<AuthAccessContext | null>(null);
-  const [activeStoreId, setActiveStoreId] = useState<string | null>(() => readSavedStoreId());
   const [isPasswordRecoveryMode, setIsPasswordRecoveryMode] = useState(false);
   const [accessError, setAccessError] = useState<string | null>(null);
 
@@ -121,15 +97,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           latestAccessContextRef.current = ctx;
           setAccessContext(ctx);
           setAccessError(null);
-
-          // Seleciona apenas uma loja à qual o usuário esteja efetivamente associado no banco
-          setActiveStoreId((prev) => {
-            const stillValid = prev && ctx.memberships.some((m) => m.storeId === prev);
-            const resolved = stillValid ? prev : ctx.memberships[0]?.storeId ?? null;
-            saveStoreId(resolved);
-            return resolved;
-          });
-
           return ctx;
         } catch (err) {
           loadedTokenRef.current = null;
@@ -185,10 +152,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setIsPasswordRecoveryMode(false);
         setSession(null);
         setAccessContext(null);
-        setActiveStoreId(null);
         setAccessError(null);
         setIsLoadingAccess(false);
-        saveStoreId(null);
         void clearPrivateServiceWorkerCaches();
         void clearAllOfflineOperations();
         return;
@@ -246,11 +211,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
     setSession(null);
     setAccessContext(null);
-    setActiveStoreId(null);
     setIsPasswordRecoveryMode(false);
     setAccessError(null);
     setIsLoadingAccess(false);
-    saveStoreId(null);
     await Promise.all([
       clearPrivateServiceWorkerCaches(),
       clearAllOfflineOperations(),
@@ -270,16 +233,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return syncAccessContext(session, { force: true });
   }, [session, syncAccessContext]);
 
-  const selectActiveStore = useCallback(
-    (storeId: string) => {
-      const allowed = accessContext?.memberships.some((m) => m.storeId === storeId);
-      if (!allowed) return;
-      setActiveStoreId(storeId);
-      saveStoreId(storeId);
-    },
-    [accessContext]
-  );
-
   const loginLegacy = useCallback(
     (username: string, password: string) => {
       if (!webEnv.allowLegacyLocalAuth) {
@@ -297,8 +250,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       : 'none';
 
   const memberships = accessContext?.memberships ?? [];
-  const activeMembership =
-    memberships.find((m) => m.storeId === activeStoreId) ?? memberships[0] ?? null;
+  const activeMembership = memberships[0] ?? null;
   const platformRole = accessContext?.platformRole ?? null;
   const activeStoreRole = activeMembership?.role ?? null;
 
@@ -339,7 +291,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       requestPasswordReset,
       updatePassword,
       refreshAccessContext,
-      selectActiveStore,
       hasPermission,
       loginLegacy,
     }),
@@ -362,7 +313,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       requestPasswordReset,
       updatePassword,
       refreshAccessContext,
-      selectActiveStore,
       hasPermission,
       loginLegacy,
     ]

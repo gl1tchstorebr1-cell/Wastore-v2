@@ -125,20 +125,22 @@ async function run(): Promise<void> {
     const slugA = `loja-a-${ownerA.user.id.slice(0, 6)}`;
     const slugB = `loja-b-${ownerB.user.id.slice(0, 6)}`;
 
-    // Cria Loja A (ownerA) e Loja B (ownerB)
-    const createARes = await apiCall('POST', '/api/stores', {
-      token: ownerA.token,
-      body: { name: 'Hamburgueria Alfa', slug: slugA },
-    });
-    assert.equal(createARes.status, 201, `Falha ao criar Loja A: ${JSON.stringify(createARes.json)}`);
-    const storeAId = (createARes.json?.data as { id: string }).id;
+    // Cria Loja A (ownerA) e Loja B (ownerB) via SQL na transação isolada
+    const insertStoreA = await client.query<{ id: string }>(
+      `INSERT INTO public.stores (name, commercial_name, slug, status, owner_id)
+       VALUES ($1, $1, $2, 'active', $3)
+       RETURNING id`,
+      ['Hamburgueria Alfa', slugA, ownerA.user.id]
+    );
+    const storeAId = insertStoreA.rows[0].id;
 
-    const createBRes = await apiCall('POST', '/api/stores', {
-      token: ownerB.token,
-      body: { name: 'Pizzaria Beta', slug: slugB },
-    });
-    assert.equal(createBRes.status, 201, `Falha ao criar Loja B: ${JSON.stringify(createBRes.json)}`);
-    const storeBId = (createBRes.json?.data as { id: string }).id;
+    const insertStoreB = await client.query<{ id: string }>(
+      `INSERT INTO public.stores (name, commercial_name, slug, status, owner_id)
+       VALUES ($1, $1, $2, 'active', $3)
+       RETURNING id`,
+      ['Pizzaria Beta', slugB, ownerB.user.id]
+    );
+    const storeBId = insertStoreB.rows[0].id;
 
     // Associa staffA (attendant) à Loja A
     const addStaffARes = await apiCall('POST', `/api/stores/${storeAId}/members`, {
@@ -220,12 +222,6 @@ async function run(): Promise<void> {
       const getDetailB = await apiCall('GET', `/api/stores/${storeBId}`, { token: actor.token });
       assert.equal(getDetailB.status, 403);
       assert.equal(getErrorCode(getDetailB.json), 'STORE_ACCESS_DENIED');
-
-      const getDomainsB = await apiCall('GET', `/api/stores/${storeBId}/domains`, {
-        token: actor.token,
-      });
-      assert.equal(getDomainsB.status, 403);
-      assert.equal(getErrorCode(getDomainsB.json), 'STORE_ACCESS_DENIED');
 
       const getMembersB = await apiCall('GET', `/api/stores/${storeBId}/members`, {
         token: actor.token,

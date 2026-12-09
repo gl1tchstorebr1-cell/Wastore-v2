@@ -16,7 +16,6 @@ export type StoreRole = PlatformRole | StoreMemberRole;
 export type AppPermission =
   | 'store:read'
   | 'store:write'
-  | 'store:domains:manage'
   | 'catalog:read'
   | 'catalog:write'
   | 'orders:read'
@@ -42,21 +41,9 @@ export type StoreSegment =
   | 'beleza'
   | 'outros';
 
-export type StoreOnboardingSource = 'manual' | 'self_service';
-
-export type PlanCode = 'free' | 'starter' | 'pro' | 'enterprise';
-
-export type PlanActivationStatus = 'free' | 'pending_payment' | 'trial_limited' | 'active_paid';
-
-export type OwnerActivationStatus = 'pending_invite' | 'active';
-
-export type OwnerInvitationStatus = 'pending' | 'accepted' | 'revoked' | 'expired';
-
 export type StoreDomainType = 'subdomain' | 'custom';
 
 export type StoreDomainVerificationStatus = 'pending' | 'verified' | 'failed' | 'disabled';
-
-export type SubscriptionStatus = 'trialing' | 'active' | 'past_due' | 'canceled';
 
 export interface AuthUserSummary {
   id: string;
@@ -125,90 +112,9 @@ export interface StoreRecord {
   contact_phone?: string | null;
   business_document?: string | null;
   segment?: StoreSegment;
-  onboarding_source?: StoreOnboardingSource;
-  selected_plan_code?: PlanCode;
-  plan_activation_status?: PlanActivationStatus;
-  paid_features_enabled?: boolean;
-  trial_ends_at?: string | null;
-  owner_activation_status?: OwnerActivationStatus;
   created_by?: string | null;
   created_at: string;
   updated_at: string;
-}
-
-export interface StoreOnboardingInput {
-  commercialName: string;
-  responsibleName: string;
-  email: string;
-  phone: string;
-  businessDocument?: string | null;
-  segment: StoreSegment;
-  storeName: string;
-  slug: string;
-  selectedPlanCode?: PlanCode;
-  initialStatus?: 'pending_setup' | 'trial';
-}
-
-export interface ManualStoreOnboardingInput extends StoreOnboardingInput {
-  generateInviteIfUnregistered?: boolean;
-}
-
-export interface SlugAvailabilityResult {
-  slug: string;
-  normalizedSlug: string;
-  available: boolean;
-  reason?: 'invalid_format' | 'reserved' | 'already_taken';
-  suggestions: string[];
-}
-
-export interface StoreOwnerInvitationSummary {
-  id: string;
-  storeId: string;
-  invitedEmail: string;
-  responsibleName: string;
-  status: OwnerInvitationStatus;
-  expiresAt: string;
-  acceptedAt: string | null;
-  createdAt: string;
-}
-
-export interface StoreOwnerInvitationPreview {
-  invitationId: string;
-  storeId: string;
-  storeName: string;
-  commercialName: string | null;
-  storeSlug: string;
-  storeStatus: TenantStatus;
-  responsibleName: string;
-  maskedEmail: string;
-  status: OwnerInvitationStatus;
-  expiresAt: string;
-  isExpired: boolean;
-}
-
-export interface StoreOnboardingResult {
-  store: StoreRecord;
-  settings: StoreSettingsRecord;
-  ownerLinked: boolean;
-  ownerRole: StoreMemberRole | null;
-  invitation: {
-    id: string;
-    invitedEmail: string;
-    expiresAt: string;
-    activationToken: string;
-    activationPath: string;
-  } | null;
-  planNotice: string;
-}
-
-export interface OnboardingPlanCatalogItem {
-  code: PlanCode;
-  name: string;
-  description: string;
-  monthlyPriceCents: number;
-  isPaid: boolean;
-  trialDays: number;
-  highlights: string[];
 }
 
 export interface StoreMemberRecord {
@@ -347,7 +253,7 @@ export interface UploadedBrandingAssetResult {
   storageProvider: 'supabase_storage';
 }
 
-export type PublicStoreResolutionMethod = 'route_slug' | 'verified_domain' | 'subdomain';
+export type PublicStoreResolutionMethod = 'single_store' | 'route_slug' | 'verified_domain' | 'subdomain';
 
 export interface PublicStoreResolutionResult {
   resolvedBy: PublicStoreResolutionMethod;
@@ -357,6 +263,7 @@ export interface PublicStoreResolutionResult {
 }
 
 export type StoreResolutionSource =
+  | 'single_store_env'
   | 'route_param'
   | 'header_id'
   | 'header_slug'
@@ -391,35 +298,6 @@ export interface StoreMember {
   createdAt: string;
 }
 
-export interface PlanLimits {
-  maxProducts: number;
-  maxCategories: number;
-  maxBanners: number;
-  maxTeamMembers: number;
-  customDomainEnabled: boolean;
-  loyaltyEnabled: boolean;
-  couponsEnabled: boolean;
-}
-
-export interface Plan {
-  id: string;
-  code: string;
-  name: string;
-  description?: string;
-  monthlyPriceCents: number;
-  limits: PlanLimits;
-  active: boolean;
-}
-
-export interface Subscription {
-  id: string;
-  store_id: string;
-  plan_id: string;
-  status: SubscriptionStatus;
-  trialEndsAt?: string | null;
-  currentPeriodEnd?: string | null;
-}
-
 export interface ApiSuccessResponse<T> {
   ok: true;
   data: T;
@@ -437,175 +315,4 @@ export interface ApiErrorResponse {
 }
 
 export type ApiResponse<T> = ApiSuccessResponse<T> | ApiErrorResponse;
-
-// =============================================================================
-// FASE 4 — SUPER ADMIN (exclusivo platform_owner)
-// =============================================================================
-
-export type PlatformBillingMode = 'manual' | 'hybrid' | 'automated';
-
-export type PlatformAuditTargetType =
-  | 'store'
-  | 'user'
-  | 'store_member'
-  | 'platform_role'
-  | 'platform_settings'
-  | 'invitation';
-
-export type SuperAdminStoreStatusAction = 'activate' | 'suspend' | 'reactivate' | 'cancel';
-
-export interface PlatformSettingsRecord {
-  id: string;
-  singleton_key: 'global';
-  platform_name: string;
-  support_email: string | null;
-  support_whatsapp: string | null;
-  root_domain: string;
-  default_trial_days: number;
-  allow_self_service_signup: boolean;
-  default_plan_code: PlanCode;
-  billing_mode: PlatformBillingMode;
-  maintenance_mode: boolean;
-  terms_url: string | null;
-  privacy_url: string | null;
-  updated_by: string | null;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface UpdatePlatformSettingsInput {
-  platformName?: string;
-  supportEmail?: string | null;
-  supportWhatsapp?: string | null;
-  rootDomain?: string;
-  defaultTrialDays?: number;
-  allowSelfServiceSignup?: boolean;
-  defaultPlanCode?: PlanCode;
-  billingMode?: PlatformBillingMode;
-  maintenanceMode?: boolean;
-  termsUrl?: string | null;
-  privacyUrl?: string | null;
-}
-
-export interface PlatformAuditLogRecord {
-  id: string;
-  actor_user_id: string;
-  actor_email: string | null;
-  action: string;
-  target_type: PlatformAuditTargetType;
-  target_id: string | null;
-  target_label: string | null;
-  details: Record<string, unknown>;
-  ip_address: string | null;
-  user_agent: string | null;
-  created_at: string;
-}
-
-export interface SuperAdminStoreListItem {
-  id: string;
-  name: string;
-  commercial_name: string | null;
-  slug: string;
-  status: TenantStatus;
-  owner_id: string;
-  owner_email: string | null;
-  responsible_name: string | null;
-  contact_email: string | null;
-  contact_phone: string | null;
-  business_document: string | null;
-  segment: StoreSegment;
-  onboarding_source: StoreOnboardingSource;
-  selected_plan_code: PlanCode;
-  plan_activation_status: PlanActivationStatus;
-  paid_features_enabled: boolean;
-  trial_ends_at: string | null;
-  owner_activation_status: OwnerActivationStatus;
-  members_count: number;
-  domains_count: number;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface SuperAdminStoreDetail {
-  store: SuperAdminStoreListItem;
-  settings: StoreSettingsRecord | null;
-  domains: StoreDomainRecord[];
-  members: StoreMemberWithProfile[];
-  pendingInvitations: Array<{
-    id: string;
-    invited_email: string;
-    invited_name: string;
-    status: 'pending' | 'accepted' | 'expired' | 'revoked';
-    expires_at: string;
-    created_at: string;
-  }>;
-}
-
-export interface UpdateSuperAdminStoreInput {
-  name?: string;
-  commercialName?: string;
-  responsibleName?: string;
-  contactEmail?: string;
-  contactPhone?: string;
-  businessDocument?: string | null;
-  segment?: StoreSegment;
-  selectedPlanCode?: PlanCode;
-  planActivationStatus?: PlanActivationStatus;
-  paidFeaturesEnabled?: boolean;
-  trialEndsAt?: string | null;
-}
-
-export interface SuperAdminUserRecord {
-  id: string;
-  email: string | null;
-  fullName: string;
-  phone: string | null;
-  createdAt: string;
-  platformRole: PlatformRole | null;
-  platformRoleStatus: 'active' | 'revoked' | null;
-  memberships: Array<{
-    membershipId: string;
-    storeId: string;
-    storeName: string;
-    storeSlug: string;
-    storeStatus: TenantStatus;
-    role: StoreMemberRole;
-    status: StoreMemberStatus;
-  }>;
-}
-
-export interface SuperAdminPlanBreakdown {
-  planCode: PlanCode;
-  planName: string;
-  monthlyPriceCents: number;
-  totalStores: number;
-  activePaidStores: number;
-  trialStores: number;
-  pendingPaymentStores: number;
-  freeStores: number;
-}
-
-export interface SuperAdminDashboardSummary {
-  metrics: {
-    totalStores: number;
-    activeStores: number;
-    trialStores: number;
-    pendingSetupStores: number;
-    suspendedStores: number;
-    canceledStores: number;
-    totalUsers: number;
-    activeMemberships: number;
-    verifiedDomains: number;
-  };
-  planBreakdown: SuperAdminPlanBreakdown[];
-  recentStores: SuperAdminStoreListItem[];
-  recentAuditLogs: PlatformAuditLogRecord[];
-}
-
-export interface SuperAdminPlansOverview {
-  billingMode: PlatformBillingMode;
-  plans: OnboardingPlanCatalogItem[];
-  breakdown: SuperAdminPlanBreakdown[];
-  stores: SuperAdminStoreListItem[];
-}
 

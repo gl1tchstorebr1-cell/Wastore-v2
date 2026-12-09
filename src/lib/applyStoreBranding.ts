@@ -126,15 +126,13 @@ export function applyStoreVisualIdentityToDocument(identity: StoreVisualIdentity
   let manifestLink = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
   const previousManifestHref = manifestLink?.getAttribute('href') ?? null;
   let createdManifestLink = false;
-  if (identity.slug) {
-    if (!manifestLink) {
-      manifestLink = document.createElement('link');
-      manifestLink.rel = 'manifest';
-      document.head.appendChild(manifestLink);
-      createdManifestLink = true;
-    }
-    manifestLink.href = `/api/public/stores/manifest?slug=${encodeURIComponent(identity.slug)}`;
+  if (!manifestLink) {
+    manifestLink = document.createElement('link');
+    manifestLink.rel = 'manifest';
+    document.head.appendChild(manifestLink);
+    createdManifestLink = true;
   }
+  manifestLink.href = '/api/public/stores/manifest';
 
   let existingFavicon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
   const previousFaviconHref = existingFavicon?.href ?? null;

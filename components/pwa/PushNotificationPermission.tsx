@@ -40,8 +40,8 @@ const MERCHANT_PREFERENCE_ITEMS: Array<{
   { key: 'paymentConfirmed', label: 'Pagamento confirmado', description: 'Confirmação de pagamento recebido.' },
   { key: 'lowStock', label: 'Estoque baixo', description: 'Produtos atingindo limite baixo ou esgotados.' },
   { key: 'newReview', label: 'Nova avaliação', description: 'Avaliações enviadas pelos clientes.' },
-  { key: 'systemUpdates', label: 'Atualizações importantes', description: 'Melhorias e novidades do ZapStore.' },
-  { key: 'adminAlerts', label: 'Avisos administrativos', description: 'Comunicados da plataforma e alertas de conta.' },
+  { key: 'systemUpdates', label: 'Atualizações importantes', description: 'Melhorias e novidades do painel da loja.' },
+  { key: 'adminAlerts', label: 'Avisos administrativos', description: 'Comunicados internos e alertas da conta.' },
 ];
 
 export const PushNotificationPermission: React.FC<PushNotificationPermissionProps> = ({

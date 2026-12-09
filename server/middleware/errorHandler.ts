@@ -62,7 +62,7 @@ const DB_UNAVAILABLE_CODES = new Set([
   'EAI_AGAIN',
 ]);
 
-function isDatabaseConnectivityOrAuthError(err: unknown): {
+export function isDatabaseConnectivityOrAuthError(err: unknown): {
   matched: boolean;
   code?: string;
   isAuthError: boolean;

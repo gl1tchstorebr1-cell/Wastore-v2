@@ -502,7 +502,7 @@ export const AdminSettings: React.FC = () => {
                     Aplicativo (PWA) e Notificações Push
                   </h2>
                   <p className="text-xs text-gray-500 mt-0.5">
-                    Instale o ZapStore no seu dispositivo e gerencie alertas de pedidos em tempo real.
+                    Instale o aplicativo da loja no seu dispositivo e gerencie alertas de pedidos em tempo real.
                   </p>
                 </div>
                 <div className="flex items-center gap-2">

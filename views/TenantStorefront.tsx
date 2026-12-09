@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { AlertCircle, Globe, Home, Store } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { AlertCircle, Home, Store } from 'lucide-react';
 import type { PublicStoreResolutionResult } from '@shared';
 import { sanitizeStoreLogoUrl, useAppContext } from '../store';
 import type { StoreSettings } from '../types';
@@ -12,20 +12,7 @@ import { applyStoreVisualIdentityToDocument } from '../src/lib/applyStoreBrandin
 import { useViewportDevice } from '../src/lib/useViewportDevice';
 import { InstallAppButton } from '../components/pwa';
 
-interface TenantStorefrontProps {
-  mode?: 'slug' | 'host';
-}
-
-const RESOLUTION_LABELS: Record<PublicStoreResolutionResult['resolvedBy'], string> = {
-  route_slug: 'Via rota /loja',
-  subdomain: 'Via subdomínio',
-  verified_domain: 'Via domínio próprio',
-};
-
-export const TenantStorefront: React.FC<TenantStorefrontProps> = ({
-  mode = 'slug',
-}) => {
-  const { slug } = useParams<{ slug: string }>();
+export const TenantStorefront: React.FC = () => {
   const { settings: baseSettings } = useAppContext();
   const viewportDevice = useViewportDevice();
 
@@ -40,10 +27,7 @@ export const TenantStorefront: React.FC<TenantStorefrontProps> = ({
 
     const run = async () => {
       try {
-        const result =
-          mode === 'host'
-            ? await frontendBrandingService.resolvePublicStoreByHost()
-            : await frontendBrandingService.resolvePublicStoreBySlug(slug || '');
+        const result = await frontendBrandingService.resolvePublicStoreCurrent();
         if (!active) return;
         setResolution(result);
       } catch (err) {
@@ -53,8 +37,8 @@ export const TenantStorefront: React.FC<TenantStorefrontProps> = ({
           setErrorInfo({ code: err.code, message: err.message });
         } else {
           setErrorInfo({
-            code: 'STORE_RESOLUTION_ERROR',
-            message: 'Não foi possível carregar este estabelecimento.',
+            code: 'NETWORK_ERROR',
+            message: 'Não foi possível carregar o estabelecimento.',
           });
         }
       } finally {
@@ -67,7 +51,7 @@ export const TenantStorefront: React.FC<TenantStorefrontProps> = ({
     return () => {
       active = false;
     };
-  }, [mode, slug]);
+  }, []);
 
   useEffect(() => {
     if (!resolution?.identity) return;
@@ -97,11 +81,15 @@ export const TenantStorefront: React.FC<TenantStorefrontProps> = ({
         <div className="text-center space-y-3">
           <div className="w-9 h-9 border-2 border-slate-900 border-t-transparent rounded-full animate-spin mx-auto" />
           <p className="text-sm font-medium text-slate-600">
-            Carregando identidade do estabelecimento...
+            Carregando vitrine da loja...
           </p>
         </div>
       </div>
     );
+  }
+
+  if (!errorInfo && !resolution) {
+    return <Storefront storeSlug={baseSettings.subdomain} />;
   }
 
   if (errorInfo || !resolution || !mappedSettings) {
@@ -110,10 +98,10 @@ export const TenantStorefront: React.FC<TenantStorefrontProps> = ({
       errorInfo?.code === 'NETWORK_ERROR' ||
       errorInfo?.code === 'INTERNAL_SERVER_ERROR';
 
-    // Em desenvolvimento/preview, se o banco PostgreSQL estiver indisponível ou com credencial local desatualizada,
-    // renderiza a vitrine local (incluindo o layout publicado do Editor Visual) para não travar o preview da loja.
-    if (import.meta.env.DEV && mode === 'slug' && isServiceUnavailable) {
-      return <Storefront storeSlug={slug || baseSettings.subdomain} />;
+    // Quando o banco/API não está conectado (ex.: modo local ou preview offline),
+    // renderiza a vitrine local (incluindo o layout publicado no Editor Visual).
+    if (isServiceUnavailable) {
+      return <Storefront storeSlug={baseSettings.subdomain} />;
     }
 
     const isInactive = errorInfo?.code === 'STORE_INACTIVE';
@@ -125,43 +113,20 @@ export const TenantStorefront: React.FC<TenantStorefrontProps> = ({
             <AlertCircle className="w-6 h-6" />
           </div>
           <h1 className="text-lg font-bold text-slate-900">
-            {isServiceUnavailable
-              ? 'Serviço temporariamente indisponível'
-              : isInactive
-                ? 'Estabelecimento indisponível'
-                : 'Estabelecimento não encontrado'}
+            {isInactive ? 'Loja temporariamente indisponível' : 'Loja ainda não configurada'}
           </h1>
           <p className="text-sm text-slate-600">
             {errorInfo?.message ||
-              'Verifique o endereço digitado ou confirme se o domínio foi verificado.'}
+              'Execute o provisionamento inicial ou verifique o status da loja no painel administrativo.'}
           </p>
           <div className="pt-2 flex flex-col sm:flex-row gap-2 justify-center">
-            {isServiceUnavailable ? (
-              <button
-                type="button"
-                onClick={() => window.location.reload()}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 transition-colors"
-              >
-                Tentar novamente
-              </button>
-            ) : (
-              <>
-                <Link
-                  to="/admin/login"
-                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 transition-colors"
-                >
-                  <Home className="w-4 h-4" />
-                  Acessar painel
-                </Link>
-                <Link
-                  to="/cadastrar-loja"
-                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 text-sm font-semibold hover:bg-slate-50 transition-colors"
-                >
-                  <Store className="w-4 h-4" />
-                  Criar minha loja
-                </Link>
-              </>
-            )}
+            <Link
+              to="/admin/login"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 transition-colors"
+            >
+              <Home className="w-4 h-4" />
+              Acessar painel
+            </Link>
           </div>
         </div>
       </div>
@@ -231,13 +196,6 @@ export const TenantStorefront: React.FC<TenantStorefrontProps> = ({
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <InstallAppButton variant="compact" label="Instalar" />
-            <span
-              style={{ backgroundColor: identity.accentColor }}
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold text-white"
-            >
-              <Globe className="w-3 h-3" />
-              {RESOLUTION_LABELS[resolution.resolvedBy]}
-            </span>
           </div>
         </div>
       </div>

@@ -15,6 +15,12 @@ export interface ServerEnvConfig {
   port: number;
   appUrl: string;
   appRootDomain: string;
+  appBrandName: string;
+  storeId: string;
+  storeSlug: string;
+  storeName: string;
+  storeWhatsapp: string;
+  ownerEmail: string;
   corsAllowedOrigins: string[];
   bodyLimit: string;
   logLevel: LogLevel;
@@ -198,13 +204,38 @@ export function validateServerEnv(
     issues.push('APP_URL deve ser uma URL HTTP/HTTPS válida.');
   }
 
-  const rawRootDomain = (rawEnv.APP_ROOT_DOMAIN || 'zapstore.app')
+  const inferredHost = (() => {
+    try {
+      return appUrl ? new URL(appUrl).hostname.toLowerCase() : 'localhost';
+    } catch {
+      return 'localhost';
+    }
+  })();
+
+  const rawRootDomain = (rawEnv.APP_ROOT_DOMAIN || inferredHost)
     .trim()
     .toLowerCase()
     .replace(/^https?:\/\//, '')
     .replace(/\/.*$/, '')
     .replace(/\.$/, '');
-  const appRootDomain = rawRootDomain || 'zapstore.app';
+  const appRootDomain = rawRootDomain || 'localhost';
+
+  const storeId = cleanEnvValue(rawEnv.STORE_ID || '');
+  if (
+    storeId &&
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(storeId)
+  ) {
+    issues.push('STORE_ID deve ser um UUID válido.');
+  }
+
+  const storeSlug = cleanEnvValue(rawEnv.STORE_SLUG || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  const storeName = cleanEnvValue(rawEnv.STORE_NAME || '');
+  const storeWhatsapp = cleanEnvValue(rawEnv.STORE_WHATSAPP || '');
+  const ownerEmail = cleanEnvValue(rawEnv.OWNER_EMAIL || '').toLowerCase();
+  const appBrandName = cleanEnvValue(rawEnv.APP_BRAND_NAME || storeName || 'Painel da Loja');
 
   const rawCors = (rawEnv.CORS_ALLOWED_ORIGINS || '').trim();
   const originEntries = rawCors
@@ -328,7 +359,8 @@ export function validateServerEnv(
 
   const vapidPublicKey = cleanEnvValue(rawEnv.VAPID_PUBLIC_KEY || '');
   const vapidPrivateKey = cleanEnvValue(rawEnv.VAPID_PRIVATE_KEY || '');
-  const vapidSubject = cleanEnvValue(rawEnv.VAPID_SUBJECT || `mailto:suporte@${appRootDomain}`);
+  const defaultVapidSubject = ownerEmail ? `mailto:${ownerEmail}` : `mailto:contato@${appRootDomain}`;
+  const vapidSubject = cleanEnvValue(rawEnv.VAPID_SUBJECT || defaultVapidSubject);
 
   if ((vapidPublicKey && !vapidPrivateKey) || (!vapidPublicKey && vapidPrivateKey)) {
     issues.push(
@@ -355,6 +387,12 @@ export function validateServerEnv(
     port,
     appUrl: appUrl || `http://localhost:${port}`,
     appRootDomain,
+    appBrandName,
+    storeId,
+    storeSlug,
+    storeName,
+    storeWhatsapp,
+    ownerEmail,
     corsAllowedOrigins,
     bodyLimit,
     logLevel,

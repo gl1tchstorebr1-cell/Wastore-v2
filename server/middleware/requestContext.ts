@@ -58,7 +58,9 @@ export function createRequestContextMiddleware(logger: Logger) {
         storeSlug,
       };
 
-      if (res.statusCode >= 500) {
+      if (res.statusCode === 503) {
+        logger.warn('HTTP request completed with service unavailable', meta);
+      } else if (res.statusCode >= 500) {
         logger.error('HTTP request failed', meta);
       } else if (res.statusCode >= 400) {
         logger.warn('HTTP request completed with client error', meta);

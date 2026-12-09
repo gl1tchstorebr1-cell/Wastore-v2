@@ -29,6 +29,16 @@ export default defineConfig(({mode}) => {
     'SUPABASE_PUBLISHABLE_KEY'
   );
 
+  const publicStoreName = pickPublicEnv('VITE_STORE_NAME', 'STORE_NAME');
+  const publicAppBrandName = pickPublicEnv(
+    'VITE_APP_BRAND_NAME',
+    'APP_BRAND_NAME',
+    'VITE_STORE_NAME',
+    'STORE_NAME'
+  );
+  const manifestName = publicStoreName || publicAppBrandName || 'Loja Online';
+  const manifestShortName = manifestName.slice(0, 12);
+
   return {
     define: {
       ...(publicSupabaseUrl
@@ -36,6 +46,12 @@ export default defineConfig(({mode}) => {
         : {}),
       ...(publicSupabaseAnonKey
         ? {'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify(publicSupabaseAnonKey)}
+        : {}),
+      ...(publicStoreName
+        ? {'import.meta.env.VITE_STORE_NAME': JSON.stringify(publicStoreName)}
+        : {}),
+      ...(publicAppBrandName
+        ? {'import.meta.env.VITE_APP_BRAND_NAME': JSON.stringify(publicAppBrandName)}
         : {}),
     },
     plugins: [
@@ -55,10 +71,9 @@ export default defineConfig(({mode}) => {
         ],
         manifest: {
           id: '/',
-          name: 'ZapStore SaaS',
-          short_name: 'ZapStore',
-          description:
-            'Plataforma SaaS multi-tenant de catálogos digitais, editor visual e pedidos via WhatsApp.',
+          name: manifestName,
+          short_name: manifestShortName,
+          description: 'Catálogo digital, pedidos via WhatsApp e painel administrativo.',
           lang: 'pt-BR',
           dir: 'ltr',
           theme_color: '#1d4ed8',

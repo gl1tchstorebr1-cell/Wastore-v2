@@ -1,6 +1,9 @@
 import React from 'react';
 import { CheckCircle2, Compass, Download, PlusSquare, Share, Smartphone } from 'lucide-react';
 import { usePWA } from '../../src/contexts/PWAContext';
+import { useStoreContext } from '../../src/contexts/StoreContext';
+import { useAppContext } from '../../store';
+import { webEnv } from '../../src/config/env';
 import { ResponsiveModal } from '../ui/ResponsiveModal';
 
 export const InstallAppModal: React.FC = () => {
@@ -12,8 +15,18 @@ export const InstallAppModal: React.FC = () => {
     env,
     isInstalled,
   } = usePWA();
+  const { activeStore } = useStoreContext();
+  const { settings } = useAppContext();
 
   if (!isInstallModalOpen) return null;
+
+  const brandName =
+    activeStore?.commercial_name ||
+    activeStore?.name ||
+    webEnv.storeName ||
+    settings.name ||
+    webEnv.appBrandName ||
+    'Loja Online';
 
   const isIOSOtherBrowser = installCapability === 'ios_other_browser';
   const isIOSSafari = installCapability === 'ios_safari_manual';
@@ -23,7 +36,7 @@ export const InstallAppModal: React.FC = () => {
     <ResponsiveModal
       open={isInstallModalOpen}
       onClose={closeInstallModal}
-      title="Instalar aplicativo ZapStore"
+      title={`Instalar aplicativo ${brandName}`}
       subtitle="Experiência de aplicativo em tela cheia no seu dispositivo"
       size="sm"
       footer={
@@ -54,7 +67,7 @@ export const InstallAppModal: React.FC = () => {
             <CheckCircle2 className="w-6 h-6" />
           </div>
           <p className="text-sm font-semibold text-gray-900 dark:text-white">
-            O ZapStore já está instalado neste dispositivo.
+            O aplicativo {brandName} já está instalado neste dispositivo.
           </p>
         </div>
       ) : isIOSSafari ? (
@@ -128,7 +141,7 @@ export const InstallAppModal: React.FC = () => {
               <Smartphone className="w-5 h-5" />
             </div>
             <div>
-              <p className="text-sm font-bold text-gray-900 dark:text-white">ZapStore SaaS</p>
+              <p className="text-sm font-bold text-gray-900 dark:text-white">{brandName}</p>
               <p className="text-xs text-gray-600 dark:text-gray-300">
                 Abertura instantânea, modo tela cheia e atualizações automáticas.
               </p>

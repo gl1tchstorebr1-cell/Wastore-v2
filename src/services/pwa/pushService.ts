@@ -152,7 +152,7 @@ export const frontendPushService = {
       {
         audience: 'merchant',
         eventType: 'admin_alerts',
-        title: 'Notificações ZapStore ativas',
+        title: 'Notificações da loja ativas',
         body: 'Este dispositivo está configurado para receber alertas em tempo real da sua loja.',
         url: '/admin/orders',
       },
@@ -161,25 +161,19 @@ export const frontendPushService = {
   },
 
   async registerCustomerOrderSubscription(
-    storeSlug: string,
+    _storeSlug: string,
     orderId: string,
     subscription: PushSubscriptionJSON
   ): Promise<void> {
-    await apiClient.post(
-      `/public/stores/${encodeURIComponent(storeSlug)}/push/customer-subscribe`,
-      {
-        orderId,
-        endpoint: subscription.endpoint,
-        keys: subscription.keys,
-        deviceLabel: buildDeviceLabel(),
-      }
-    );
+    await apiClient.post('/public/stores/push/customer-subscribe', {
+      orderId,
+      endpoint: subscription.endpoint,
+      keys: subscription.keys,
+      deviceLabel: buildDeviceLabel(),
+    });
   },
 
-  async unregisterCustomerOrderSubscription(storeSlug: string, endpoint: string): Promise<void> {
-    await apiClient.post(
-      `/public/stores/${encodeURIComponent(storeSlug)}/push/customer-unsubscribe`,
-      { endpoint }
-    );
+  async unregisterCustomerOrderSubscription(_storeSlug: string, endpoint: string): Promise<void> {
+    await apiClient.post('/public/stores/push/customer-unsubscribe', { endpoint });
   },
 };

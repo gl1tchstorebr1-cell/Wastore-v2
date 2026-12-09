@@ -46,7 +46,7 @@ async function runTests() {
   const offlineHtmlPath = path.join(rootDir, 'public/offline.html');
   assert.ok(fs.existsSync(offlineHtmlPath), 'public/offline.html deve existir');
   const offlineHtml = fs.readFileSync(offlineHtmlPath, 'utf8');
-  assert.ok(offlineHtml.includes('ZapStore'), 'offline.html deve manter identidade ZapStore');
+  assert.ok(offlineHtml.includes('Sem conexão'), 'offline.html deve exibir aviso de modo sem conexão');
 
   const iconSvgPath = path.join(rootDir, 'public/icon.svg');
   assert.ok(fs.existsSync(iconSvgPath), 'public/icon.svg deve existir');

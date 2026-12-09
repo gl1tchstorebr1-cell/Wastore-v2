@@ -13,6 +13,8 @@ export interface WebEnvConfig {
   supabaseAnonKey: string;
   isSupabaseConfigured: boolean;
   allowLegacyLocalAuth: boolean;
+  storeName: string;
+  appBrandName: string;
 }
 
 function parseAppEnv(raw: string | undefined, viteMode: string | undefined): AppEnvironment {
@@ -72,6 +74,12 @@ const supabaseAnonKey = (
   import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ??
   ''
 ).trim();
+const storeName = (import.meta.env.VITE_STORE_NAME ?? '').trim();
+const appBrandName = (
+  import.meta.env.VITE_APP_BRAND_NAME ??
+  storeName ??
+  ''
+).trim() || 'Painel da Loja';
 
 export const webEnv: WebEnvConfig = {
   appEnv,
@@ -84,4 +92,6 @@ export const webEnv: WebEnvConfig = {
   supabaseAnonKey,
   isSupabaseConfigured: Boolean(supabaseUrl && supabaseAnonKey),
   allowLegacyLocalAuth: appEnv !== 'production',
+  storeName,
+  appBrandName,
 };

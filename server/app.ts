@@ -6,12 +6,10 @@ import { createErrorHandlerMiddleware, notFoundHandler } from './middleware/erro
 import { createRequestContextMiddleware } from './middleware/requestContext.ts';
 import { createAuthRouter } from './modules/auth/auth.routes.ts';
 import { createHealthRouter } from './modules/health/health.routes.ts';
-import { createOnboardingRouter } from './modules/onboarding/onboarding.routes.ts';
 import { createPublicStoresRouter } from './modules/publicStores/publicStores.routes.ts';
 import { createPushRouter } from './modules/push/push.routes.ts';
 import { createPublicQrRouter } from './modules/qrcodes/publicQr.routes.ts';
 import { createStoresRouter } from './modules/stores/stores.routes.ts';
-import { createSuperAdminRouter } from './modules/superAdmin/superAdmin.routes.ts';
 import {
   createAuthService,
   type AccessTokenVerifier,
@@ -24,16 +22,11 @@ import {
 } from './services/storeBrandingService.ts';
 import { createStoreBuilderService } from './services/storeBuilderService.ts';
 import {
-  createStoreOnboardingService,
-  type StoreOnboardingServiceOptions,
-} from './services/storeOnboardingService.ts';
-import {
   createPushNotificationService,
   type PushNotificationServiceOptions,
 } from './services/pushNotificationService.ts';
 import { createQrCodeService } from './services/qrCodeService.ts';
 import { createStoreResolverService } from './services/storeResolverService.ts';
-import { createSuperAdminService } from './services/superAdminService.ts';
 
 export interface CreateApiAppOptions {
   env?: ServerEnvConfig;
@@ -41,8 +34,7 @@ export interface CreateApiAppOptions {
   attachErrorHandler?: boolean;
   db?: SqlQueryable;
   tokenVerifier?: AccessTokenVerifier;
-  onboardingOptions?: Pick<StoreOnboardingServiceOptions, 'onAfterStoreInsert'>;
-  brandingOptions?: Pick<StoreBrandingServiceOptions, 'storageUploader' | 'dnsTxtResolver'>;
+  brandingOptions?: Pick<StoreBrandingServiceOptions, 'storageUploader'>;
   pushOptions?: Pick<PushNotificationServiceOptions, 'pushDispatcher'>;
 }
 
@@ -56,8 +48,8 @@ export interface ApiAppBundle {
 /**
  * Fábrica organizada da aplicação Express.
  * Configura identificação de requisição, logs estruturados, CORS restritivo por ambiente,
- * limite de payload, rotas /health, /api/auth, /api/stores, /api/public/stores, /api/onboarding
- * e tratamento padronizado de erros.
+ * limite de payload, rotas /health, /api/auth, /api/stores, /api/public/stores, /api/push,
+ * /api/public/qrcodes e tratamento padronizado de erros.
  */
 export function createApiApp(options: CreateApiAppOptions = {}): ApiAppBundle {
   const env = options.env ?? getServerEnv();
@@ -127,21 +119,10 @@ export function createApiApp(options: CreateApiAppOptions = {}): ApiAppBundle {
     env,
     db: options.db,
     storageUploader: options.brandingOptions?.storageUploader,
-    dnsTxtResolver: options.brandingOptions?.dnsTxtResolver,
   });
   const storeBuilderService = createStoreBuilderService({
     env,
     db: options.db,
-  });
-  const storeOnboardingService = createStoreOnboardingService({
-    env,
-    db: options.db,
-    onAfterStoreInsert: options.onboardingOptions?.onAfterStoreInsert,
-  });
-  const superAdminService = createSuperAdminService({
-    env,
-    db: options.db,
-    storeOnboardingService,
   });
   const pushNotificationService = createPushNotificationService({
     env,
@@ -171,16 +152,6 @@ export function createApiApp(options: CreateApiAppOptions = {}): ApiAppBundle {
     storeBrandingService,
     pushNotificationService,
   });
-  const onboardingRouter = createOnboardingRouter({
-    authService,
-    authorizationService,
-    storeOnboardingService,
-  });
-  const superAdminRouter = createSuperAdminRouter({
-    authService,
-    authorizationService,
-    superAdminService,
-  });
 
   app.use('/health', ...apiMiddlewareStack, healthRouter);
   app.use('/api/health', ...apiMiddlewareStack, healthRouter);
@@ -189,8 +160,6 @@ export function createApiApp(options: CreateApiAppOptions = {}): ApiAppBundle {
   app.use('/api/public/qrcodes', ...apiMiddlewareStack, publicQrRouter);
   app.use('/api/public/stores', ...apiMiddlewareStack, publicStoresRouter);
   app.use('/api/stores', ...storesMiddlewareStack, storesRouter);
-  app.use('/api/onboarding', ...apiMiddlewareStack, onboardingRouter);
-  app.use('/api/super-admin', ...apiMiddlewareStack, superAdminRouter);
   app.use('/api', ...apiMiddlewareStack, notFoundHandler);
 
   if (options.attachErrorHandler !== false) {

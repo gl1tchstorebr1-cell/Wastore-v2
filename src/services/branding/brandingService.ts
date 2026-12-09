@@ -1,8 +1,6 @@
 import type {
   PublicStoreResolutionResult,
   StoreAssetKind,
-  StoreDomainRecord,
-  StoreDomainType,
   StoreVisualIdentity,
   UpdateStoreBrandingInput,
   UploadedBrandingAssetResult,
@@ -16,12 +14,11 @@ export interface UploadBrandingAssetPayload {
   dataBase64: string;
 }
 
-export interface RegisterStoreDomainPayload {
-  hostname: string;
-  domainType: StoreDomainType;
-}
-
 export const frontendBrandingService = {
+  resolvePublicStoreCurrent(): Promise<PublicStoreResolutionResult | null> {
+    return apiClient.get<PublicStoreResolutionResult | null>('/public/stores/current');
+  },
+
   resolvePublicStoreBySlug(slug: string): Promise<PublicStoreResolutionResult> {
     return apiClient.get<PublicStoreResolutionResult>(
       `/public/stores/by-slug/${encodeURIComponent(slug.trim())}`
@@ -60,47 +57,6 @@ export const frontendBrandingService = {
       `/stores/${encodeURIComponent(storeId)}/branding/assets`,
       payload,
       { accessToken, timeoutMs: 30000 }
-    );
-  },
-
-  listStoreDomains(accessToken: string, storeId: string): Promise<StoreDomainRecord[]> {
-    return apiClient.get<StoreDomainRecord[]>(`/stores/${encodeURIComponent(storeId)}/domains`, {
-      accessToken,
-    });
-  },
-
-  registerStoreDomain(
-    accessToken: string,
-    storeId: string,
-    payload: RegisterStoreDomainPayload
-  ): Promise<StoreDomainRecord> {
-    return apiClient.post<StoreDomainRecord>(
-      `/stores/${encodeURIComponent(storeId)}/domains`,
-      payload,
-      { accessToken }
-    );
-  },
-
-  verifyStoreDomain(
-    accessToken: string,
-    storeId: string,
-    domainId: string
-  ): Promise<StoreDomainRecord> {
-    return apiClient.post<StoreDomainRecord>(
-      `/stores/${encodeURIComponent(storeId)}/domains/${encodeURIComponent(domainId)}/verify`,
-      {},
-      { accessToken }
-    );
-  },
-
-  deleteStoreDomain(
-    accessToken: string,
-    storeId: string,
-    domainId: string
-  ): Promise<{ deleted: true; domainId: string }> {
-    return apiClient.delete<{ deleted: true; domainId: string }>(
-      `/stores/${encodeURIComponent(storeId)}/domains/${encodeURIComponent(domainId)}`,
-      { accessToken }
     );
   },
 };

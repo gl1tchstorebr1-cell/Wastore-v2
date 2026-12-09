@@ -170,15 +170,16 @@ export const StoreFooter: React.FC<StoreFooterProps> = ({ store, onOpenHours }) 
 
            <div className="pt-6 w-full flex flex-col items-center gap-4">
               <div className="h-px bg-gray-100 w-full"></div>
-               <div className="flex items-center gap-3">
-                  <span className="text-xs font-medium text-gray-400 tracking-wide">Loja Feita Com</span>
+               <div className="flex items-center gap-2">
                   <button
+                    type="button"
                     onClick={handleSecretClick}
-                    className="flex items-center gap-1.5 opacity-50 hover:opacity-100 transition-opacity select-none"
-                    aria-label="ZapStore"
+                    className="flex items-center gap-1.5 opacity-60 hover:opacity-100 transition-opacity select-none"
+                    aria-label={store.name}
                   >
-                     <div style={{ backgroundColor: store.primaryColor }} className="w-5 h-5 rounded flex items-center justify-center text-white text-[10px] font-bold">Z</div>
-                     <span className="text-xs font-bold text-gray-900 tracking-tight">ZapStore.</span>
+                     <span className="text-xs font-medium text-gray-500 tracking-tight">
+                       © {new Date().getFullYear()} {store.name}
+                     </span>
                      {secretClicks > 0 && <span className="text-[10px] text-gray-400">{'·'.repeat(secretClicks)}</span>}
                   </button>
                </div>

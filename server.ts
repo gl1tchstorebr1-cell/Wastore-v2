@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
@@ -18,12 +19,16 @@ async function bootstrap(): Promise<void> {
     attachErrorHandler: false,
   });
 
+  const server = http.createServer(app);
+
   if (!apiOnly) {
     if (env.isDevelopment) {
       const { createServer: createViteServer } = await import('vite');
       const vite = await createViteServer({
         server: {
           middlewareMode: true,
+          hmr: process.env.DISABLE_HMR === 'true' ? false : true,
+          ws: { server },
         },
         appType: 'spa',
       });
@@ -45,8 +50,8 @@ async function bootstrap(): Promise<void> {
 
   app.use(errorHandler);
 
-  const server = app.listen(env.port, '0.0.0.0', () => {
-    logger.info('ZapStore server initialized', {
+  server.listen(env.port, '0.0.0.0', () => {
+    logger.info('Store server initialized', {
       port: env.port,
       environment: env.nodeEnv,
       apiOnly,
@@ -58,7 +63,7 @@ async function bootstrap(): Promise<void> {
   });
 
   const shutdown = (signal: string) => {
-    logger.info('Shutting down ZapStore server', { signal });
+    logger.info('Shutting down store server', { signal });
     server.close(async () => {
       await closePostgresPool().catch(() => undefined);
       process.exit(0);

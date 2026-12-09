@@ -172,7 +172,7 @@ registerRoute(
     const offlinePage = await caches.match(OFFLINE_FALLBACK_URL, { ignoreSearch: true });
     return (
       offlinePage ||
-      new Response('Você está offline. Reconecte-se para continuar usando o ZapStore.', {
+      new Response('Você está offline. Reconecte-se para continuar navegando.', {
         status: 503,
         headers: { 'Content-Type': 'text/plain; charset=utf-8' },
       })
@@ -181,7 +181,7 @@ registerRoute(
 );
 
 // ---------------------------------------------------------------------------
-// 5. MENSAGENS CONTROLADAS (ATUALIZAÇÃO E ISOLAMENTO MULTI-TENANT)
+// 5. MENSAGENS CONTROLADAS (ATUALIZAÇÃO E LIMPEZA DE CACHES)
 // ---------------------------------------------------------------------------
 self.addEventListener('message', (event) => {
   const payload = event.data as { type?: string; tenantSlug?: string } | undefined;
@@ -245,12 +245,12 @@ self.addEventListener('push', (event) => {
     data = event.data ? (event.data.json() as PushPayloadData) : {};
   } catch {
     data = {
-      title: 'ZapStore',
+      title: 'Nova notificação',
       body: event.data?.text() || 'Você recebeu uma nova atualização.',
     };
   }
 
-  const title = (data.title || 'ZapStore').slice(0, 120);
+  const title = (data.title || 'Nova notificação').slice(0, 120);
   const body = (data.body || 'Confira os detalhes no aplicativo.').slice(0, 260);
   const targetUrl = sanitizeNotificationTargetUrl(data.url);
 

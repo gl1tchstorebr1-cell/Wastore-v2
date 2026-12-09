@@ -37,7 +37,6 @@ export const ROLE_PERMISSIONS_MAP: Record<StoreRole, readonly AppPermission[]> =
   platform_owner: [
     'store:read',
     'store:write',
-    'store:domains:manage',
     'catalog:read',
     'catalog:write',
     'orders:read',
@@ -64,7 +63,6 @@ export const ROLE_PERMISSIONS_MAP: Record<StoreRole, readonly AppPermission[]> =
   store_owner: [
     'store:read',
     'store:write',
-    'store:domains:manage',
     'catalog:read',
     'catalog:write',
     'orders:read',

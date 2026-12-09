@@ -5,7 +5,6 @@ import type {
   StoreMemberRole,
   StoreMemberStatus,
   StoreMemberWithProfile,
-  StoreRecord,
 } from '@shared';
 import {
   canManageTargetStoreRole,
@@ -23,17 +22,6 @@ import { apiClient } from '../api/httpClient';
 export const frontendAuthorizationService = {
   async fetchAccessContext(accessToken: string): Promise<AuthAccessContext> {
     return apiClient.get<AuthAccessContext>('/auth/me', { accessToken });
-  },
-
-  async listAccessibleStores(accessToken: string): Promise<StoreRecord[]> {
-    return apiClient.get<StoreRecord[]>('/stores', { accessToken });
-  },
-
-  async createStore(
-    accessToken: string,
-    payload: { name: string; slug?: string }
-  ): Promise<StoreRecord> {
-    return apiClient.post<StoreRecord>('/stores', payload, { accessToken });
   },
 
   async listStoreMembers(

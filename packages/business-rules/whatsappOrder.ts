@@ -37,12 +37,8 @@ export function formatCurrencyBrl(value: number): string {
   return safe.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }
 
-export function buildOrderTrackingPath(orderId: string, storeSlug?: string): string {
+export function buildOrderTrackingPath(orderId: string, _storeSlug?: string): string {
   const cleanId = encodeURIComponent(orderId.trim());
-  const cleanSlug = (storeSlug || '').trim().toLowerCase();
-  if (cleanSlug) {
-    return `/loja/${encodeURIComponent(cleanSlug)}/pedido/${cleanId}`;
-  }
   return `/pedido/${cleanId}`;
 }
 
