@@ -127,7 +127,7 @@ export const BuilderTopBar: React.FC<BuilderTopBarProps> = ({
             <img
               src={logoUrl}
               alt={storeName}
-              className="w-7 h-7 rounded-lg object-cover border border-slate-200 shrink-0"
+              className="w-7 h-7 object-contain shrink-0"
             />
           ) : (
             <div className="w-7 h-7 rounded-lg bg-blue-700 text-white flex items-center justify-center shrink-0">

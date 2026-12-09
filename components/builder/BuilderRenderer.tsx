@@ -2474,8 +2474,7 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                   <img
                     src={store.logoUrl}
                     alt={store.name}
-                    style={{ borderColor: themeColors.border }}
-                    className="w-8 h-8 rounded-lg object-cover border shrink-0"
+                    className="w-8 h-8 object-contain shrink-0"
                   />
                 ) : (
                   <div

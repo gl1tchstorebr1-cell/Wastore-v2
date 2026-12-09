@@ -1263,8 +1263,7 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
                     <img
                       src={store.logoUrl}
                       alt={store.name}
-                      className="w-9 h-9 rounded-lg object-cover border"
-                      style={{ borderColor: colors.border }}
+                      className="w-9 h-9 object-contain shrink-0"
                     />
                   ) : (
                     <div
@@ -1429,8 +1428,7 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
                 <img
                   src={store.logoUrl}
                   alt={store.name}
-                  className="w-9 h-9 rounded-lg object-cover border"
-                  style={{ borderColor: colors.border }}
+                  className="w-9 h-9 object-contain shrink-0"
                 />
               ) : (
                 <div
@@ -2171,8 +2169,7 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
                     <img
                       src={store.logoUrl}
                       alt={store.name}
-                      className="w-8 h-8 rounded-lg object-cover border"
-                      style={{ borderColor: colors.border }}
+                      className="w-8 h-8 object-contain shrink-0"
                     />
                   )}
                   <span
@@ -2381,7 +2378,7 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
                   <img
                     src={store.logoUrl}
                     alt={store.name}
-                    className="w-8 h-8 rounded-lg object-cover"
+                    className="w-8 h-8 object-contain shrink-0"
                   />
                 )}
                 <span

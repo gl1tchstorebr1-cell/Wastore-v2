@@ -1,4 +1,4 @@
-import React, { Suspense, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, useLocation, Navigate, useNavigate } from 'react-router-dom';
 import { Ban, ExternalLink, LogOut, Menu, ShieldAlert, Store, Volume2, VolumeX } from 'lucide-react';
 import type { AppPermission } from '@shared';
@@ -9,6 +9,8 @@ import { ThemeProvider, useTheme } from './src/contexts/ThemeContext';
 import { PWAProvider } from './src/contexts/PWAContext';
 import { ThemeToggle } from './src/components/ui/theme-toggle';
 import { frontendAuthorizationService } from './src/services/auth/authorizationService';
+import { frontendBrandingService } from './src/services/branding/brandingService';
+import { applyDocumentFavicon } from './src/lib/applyStoreBranding';
 import { Login } from './views/Login';
 import { ResetPassword } from './views/ResetPassword';
 import { TenantStorefront } from './views/TenantStorefront';
@@ -453,6 +455,36 @@ const AdminToastBridge: React.FC = () => {
   return <AdminOrderToast />;
 };
 
+const StoreFaviconSync: React.FC = () => {
+  const { storeSettings } = useStoreContext();
+
+  useEffect(() => {
+    if (storeSettings) {
+      applyDocumentFavicon(storeSettings.favicon_url ?? null);
+      return;
+    }
+
+    let active = true;
+    frontendBrandingService
+      .resolvePublicStoreCurrent()
+      .then((res) => {
+        if (!active) return;
+        if (res?.identity?.faviconUrl) {
+          applyDocumentFavicon(res.identity.faviconUrl);
+        }
+      })
+      .catch(() => {
+        // Fallback silencioso quando offline ou em modo local
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [storeSettings]);
+
+  return null;
+};
+
 const App: React.FC = () => {
   return (
     <AppProvider>
@@ -461,6 +493,7 @@ const App: React.FC = () => {
           <ThemeProvider>
             <PWAProvider>
               <Router>
+                <StoreFaviconSync />
                 <OfflineIndicator />
                 <Suspense fallback={<RouteLoadingFallback />}>
                   <Routes>

@@ -137,7 +137,7 @@ export const StoreFooter: React.FC<StoreFooterProps> = ({ store, onOpenHours }) 
              <div className="pt-8">
                 <div className="inline-flex items-center gap-3 grayscale opacity-40 hover:grayscale-0 hover:opacity-100 transition-all cursor-pointer">
                   {store.logoUrl ? (
-                    <img src={store.logoUrl} alt={store.name} className="w-10 h-10 rounded-xl object-cover" />
+                    <img src={store.logoUrl} alt={store.name} className="w-10 h-10 object-contain shrink-0" />
                   ) : (
                     <div
                       style={{ backgroundColor: store.primaryColor || '#1D4ED8' }}

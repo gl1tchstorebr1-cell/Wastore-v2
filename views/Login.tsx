@@ -205,16 +205,20 @@ export const Login: React.FC = () => {
     <div className="min-h-screen bg-[#F8FAFC] flex flex-col items-center justify-center p-3 sm:p-4 gap-5">
       <Card className="p-5 sm:p-8 w-full max-w-md shadow-xl animate-in zoom-in-95 duration-300">
         <div className="text-center mb-6">
-          <div
-            className="w-14 h-14 rounded-2xl mx-auto flex items-center justify-center mb-4 shadow-lg overflow-hidden"
-            style={{ backgroundColor: brandPrimaryColor }}
-          >
-            {brandLogoUrl ? (
-              <img src={brandLogoUrl} alt={brandName} className="w-full h-full object-cover" />
-            ) : (
+          {brandLogoUrl ? (
+            <img
+              src={brandLogoUrl}
+              alt={brandName}
+              className="w-14 h-14 mx-auto mb-4 object-contain"
+            />
+          ) : (
+            <div
+              className="w-14 h-14 rounded-2xl mx-auto flex items-center justify-center mb-4 shadow-lg overflow-hidden"
+              style={{ backgroundColor: brandPrimaryColor }}
+            >
               <Store className="w-7 h-7 text-white" />
-            )}
-          </div>
+            </div>
+          )}
           <h1 className="text-xl font-bold text-gray-900">{brandName}</h1>
           <p className="text-sm text-gray-500 mt-1">
             {mode === 'signin' && 'Acesse o painel com sua conta'}

@@ -312,24 +312,24 @@ export const OrderTracking: React.FC = () => {
         >
           <div className="max-w-5xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-3 sm:gap-8">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div
-                className="w-8 h-8 rounded-lg flex items-center justify-center overflow-hidden shrink-0"
-                style={{
-                  backgroundColor: trackingTheme.primary,
-                  color: trackingTheme.buttonText,
-                }}
-              >
-                {storeIdentity.logoUrl ? (
-                  <img
-                    src={storeIdentity.logoUrl}
-                    alt={storeIdentity.name}
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
+              {storeIdentity.logoUrl ? (
+                <img
+                  src={storeIdentity.logoUrl}
+                  alt={storeIdentity.name}
+                  referrerPolicy="no-referrer"
+                  className="w-8 h-8 object-contain shrink-0"
+                />
+              ) : (
+                <div
+                  className="w-8 h-8 rounded-lg flex items-center justify-center overflow-hidden shrink-0"
+                  style={{
+                    backgroundColor: trackingTheme.primary,
+                    color: trackingTheme.buttonText,
+                  }}
+                >
                   <Store className="w-4 h-4" />
-                )}
-              </div>
+                </div>
+              )}
               <span
                 style={{
                   fontFamily: trackingTheme.headingFontFamily,
@@ -485,24 +485,24 @@ export const OrderTracking: React.FC = () => {
             to={backToStoreHref}
             className="flex items-center gap-2 sm:gap-2.5 min-w-0"
           >
-            <div
-              className="w-8 h-8 rounded-lg flex items-center justify-center overflow-hidden shrink-0"
-              style={{
-                backgroundColor: trackingTheme.primary,
-                color: trackingTheme.buttonText,
-              }}
-            >
-              {storeIdentity.logoUrl ? (
-                <img
-                  src={storeIdentity.logoUrl}
-                  alt={storeIdentity.name}
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover"
-                />
-              ) : (
+            {storeIdentity.logoUrl ? (
+              <img
+                src={storeIdentity.logoUrl}
+                alt={storeIdentity.name}
+                referrerPolicy="no-referrer"
+                className="w-8 h-8 object-contain shrink-0"
+              />
+            ) : (
+              <div
+                className="w-8 h-8 rounded-lg flex items-center justify-center overflow-hidden shrink-0"
+                style={{
+                  backgroundColor: trackingTheme.primary,
+                  color: trackingTheme.buttonText,
+                }}
+              >
                 <Store className="w-4 h-4" />
-              )}
-            </div>
+              </div>
+            )}
             <span
               style={{
                 fontFamily: trackingTheme.headingFontFamily,

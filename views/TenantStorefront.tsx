@@ -177,7 +177,7 @@ export const TenantStorefront: React.FC = () => {
               <img
                 src={identity.logoUrl}
                 alt={identity.commercialName}
-                className="w-7 h-7 rounded-lg object-cover bg-white/90 shrink-0"
+                className="w-7 h-7 object-contain shrink-0"
               />
             ) : (
               <div

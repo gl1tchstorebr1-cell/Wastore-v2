@@ -29,7 +29,10 @@ import { useAuth } from '../src/contexts/AuthContext';
 import { useStoreContext } from '../src/contexts/StoreContext';
 import { frontendBrandingService } from '../src/services/branding/brandingService';
 import { ApiClientError } from '../src/services/api/errors';
-import { ensureAllowedStoreFontLoaded } from '../src/lib/applyStoreBranding';
+import {
+  applyDocumentFavicon,
+  ensureAllowedStoreFontLoaded,
+} from '../src/lib/applyStoreBranding';
 
 const CARD_RADIUS_CLASS: Record<StoreVisualIdentity['appearance']['cardRadius'], string> = {
   sm: 'rounded-md',
@@ -44,6 +47,17 @@ const BUTTON_RADIUS_CLASS: Record<StoreVisualIdentity['appearance']['buttonRadiu
   lg: 'rounded-xl',
   full: 'rounded-full',
 };
+
+function resolveUploadMimeType(file: File): string {
+  const rawType = file.type.trim().toLowerCase();
+  if (rawType) return rawType;
+  const lowerName = file.name.trim().toLowerCase();
+  if (lowerName.endsWith('.ico')) return 'image/x-icon';
+  if (lowerName.endsWith('.png')) return 'image/png';
+  if (lowerName.endsWith('.webp')) return 'image/webp';
+  if (lowerName.endsWith('.jpg') || lowerName.endsWith('.jpeg')) return 'image/jpeg';
+  return '';
+}
 
 function readFileAsBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -170,6 +184,7 @@ export const AdminBranding: React.FC = () => {
         }
       );
       setIdentity(updated);
+      applyDocumentFavicon(updated.faviconUrl);
       setSuccessMessage('Identidade visual salva com sucesso no banco de dados.');
       await refreshStoreContext();
     } catch (err) {
@@ -187,8 +202,9 @@ export const AdminBranding: React.FC = () => {
     setErrorMessage(null);
     setSuccessMessage(null);
 
+    const resolvedMimeType = resolveUploadMimeType(file);
     const allowed = BRANDING_IMAGE_ALLOWED_MIMES[kind];
-    if (file.type === 'image/svg+xml' || !allowed.includes(file.type)) {
+    if (resolvedMimeType === 'image/svg+xml' || !allowed.includes(resolvedMimeType)) {
       setErrorMessage(
         kind === 'logo'
           ? 'Formato não permitido para logo. Envie PNG, JPEG ou WebP (SVG bloqueado por segurança).'
@@ -214,12 +230,15 @@ export const AdminBranding: React.FC = () => {
         activeStore.id,
         {
           kind,
-          mimeType: file.type,
+          mimeType: resolvedMimeType,
           fileName: file.name,
           dataBase64,
         }
       );
       setIdentity(res.identity);
+      if (kind === 'favicon') {
+        applyDocumentFavicon(res.identity.faviconUrl);
+      }
       setSuccessMessage(
         kind === 'logo'
           ? 'Logo enviada ao Supabase Storage e aplicada ao estabelecimento.'
@@ -422,7 +441,7 @@ export const AdminBranding: React.FC = () => {
                       {uploadingKind === 'favicon' ? 'Enviando...' : 'Enviar favicon'}
                       <input
                         type="file"
-                        accept="image/png,image/webp,image/x-icon"
+                        accept="image/png,image/webp,image/x-icon,image/vnd.microsoft.icon,.ico"
                         className="hidden"
                         disabled={uploadingKind !== null}
                         onChange={(e) => {
@@ -678,7 +697,7 @@ export const AdminBranding: React.FC = () => {
                     <img
                       src={identity.logoUrl}
                       alt="Preview Logo"
-                      className="w-11 h-11 rounded-lg object-cover bg-white shrink-0"
+                      className="w-11 h-11 object-contain shrink-0"
                     />
                   ) : (
                     <div

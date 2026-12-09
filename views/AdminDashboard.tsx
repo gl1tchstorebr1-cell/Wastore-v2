@@ -847,26 +847,28 @@ export const AdminDashboard: React.FC = () => {
         />
 
         <div className="flex items-center gap-3.5 relative z-10 min-w-0">
-          <div className="w-12 h-12 rounded-full bg-gray-100 dark:bg-gray-800 p-0.5 ring-2 ring-blue-600/30 shadow-sm flex items-center justify-center shrink-0 overflow-hidden">
-            {activeTargetCustomer ? (
-              <span className="w-full h-full rounded-full bg-blue-700 text-white font-bold text-sm flex items-center justify-center">
-                {getInitials(activeTargetCustomer.name)}
-              </span>
-            ) : storeLogoUrl && !logoError ? (
-              <img
-                src={storeLogoUrl}
-                alt={storeName}
-                decoding="async"
-                referrerPolicy="no-referrer"
-                onError={() => setLogoError(true)}
-                className="w-full h-full rounded-full object-cover"
-              />
-            ) : (
-              <span className="w-full h-full rounded-full bg-blue-700 text-white flex items-center justify-center">
-                <Store className="w-5 h-5" />
-              </span>
-            )}
-          </div>
+          {!activeTargetCustomer && storeLogoUrl && !logoError ? (
+            <img
+              src={storeLogoUrl}
+              alt={storeName}
+              decoding="async"
+              referrerPolicy="no-referrer"
+              onError={() => setLogoError(true)}
+              className="w-12 h-12 object-contain shrink-0"
+            />
+          ) : (
+            <div className="w-12 h-12 rounded-full bg-gray-100 dark:bg-gray-800 p-0.5 ring-2 ring-blue-600/30 shadow-sm flex items-center justify-center shrink-0 overflow-hidden">
+              {activeTargetCustomer ? (
+                <span className="w-full h-full rounded-full bg-blue-700 text-white font-bold text-sm flex items-center justify-center">
+                  {getInitials(activeTargetCustomer.name)}
+                </span>
+              ) : (
+                <span className="w-full h-full rounded-full bg-blue-700 text-white flex items-center justify-center">
+                  <Store className="w-5 h-5" />
+                </span>
+              )}
+            </div>
+          )}
 
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">

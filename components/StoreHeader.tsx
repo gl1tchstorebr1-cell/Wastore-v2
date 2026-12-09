@@ -98,7 +98,7 @@ export const StoreHeader: React.FC<StoreHeaderProps> = ({
         <div className="max-w-7xl mx-auto px-3 sm:px-4 py-2.5 sm:py-5 flex items-center justify-between gap-2 sm:gap-8">
           <Link to="/" onClick={() => onSelectCategory('Tudo')} className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 md:flex-none">
             {store.logoUrl ? (
-              <img src={store.logoUrl} alt={store.name} className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl object-cover shrink-0" />
+              <img src={store.logoUrl} alt={store.name} className="w-9 h-9 sm:w-11 sm:h-11 object-contain shrink-0" />
             ) : (
               <div
                 style={{ backgroundColor: store.primaryColor || '#1D4ED8' }}
@@ -247,7 +247,7 @@ export const StoreHeader: React.FC<StoreHeaderProps> = ({
             <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
               <div className="flex items-center gap-3">
                 {store.logoUrl ? (
-                  <img src={store.logoUrl} alt={store.name} className="w-9 h-9 rounded-xl object-cover" />
+                  <img src={store.logoUrl} alt={store.name} className="w-9 h-9 object-contain shrink-0" />
                 ) : (
                   <div
                     style={{ backgroundColor: store.primaryColor || '#1D4ED8' }}

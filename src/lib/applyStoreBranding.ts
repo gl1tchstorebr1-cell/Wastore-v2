@@ -59,6 +59,96 @@ export function applyDocumentScrollbarColor(colorHex?: string): () => void {
   };
 }
 
+function isSafeFaviconUrl(url: string): boolean {
+  const trimmed = url.trim();
+  if (!trimmed) return false;
+  if (isSafeHttpUrl(trimmed)) return true;
+  return /^data:image\/(png|webp|x-icon|vnd\.microsoft\.icon|jpeg);base64,[A-Za-z0-9+/=\s]+$/i.test(
+    trimmed
+  );
+}
+
+function inferFaviconMimeType(url: string): string | null {
+  const trimmed = url.trim().toLowerCase();
+  if (trimmed.startsWith('data:image/')) {
+    const match = /^data:(image\/[a-z0-9.+-]+);/i.exec(trimmed);
+    return match?.[1] ?? null;
+  }
+  try {
+    const pathname = new URL(trimmed).pathname.toLowerCase();
+    if (pathname.endsWith('.png')) return 'image/png';
+    if (pathname.endsWith('.webp')) return 'image/webp';
+    if (pathname.endsWith('.ico')) return 'image/x-icon';
+    if (pathname.endsWith('.jpg') || pathname.endsWith('.jpeg')) return 'image/jpeg';
+  } catch {
+    // ignore URL parsing errors
+  }
+  return null;
+}
+
+/**
+ * Atualiza o favicon da aba do navegador substituindo todas as tags `<link rel="icon">`
+ * e `<link rel="shortcut icon">` existentes (evitando conflito com `type="image/svg+xml"`
+ * ou ícones padrão do `index.html`). Quando `faviconUrl` é nulo/vazio, restaura os padrões.
+ */
+export function applyDocumentFavicon(faviconUrl: string | null | undefined): void {
+  if (typeof document === 'undefined' || !document.head) return;
+
+  const head = document.head;
+  const existingIcons = head.querySelectorAll<HTMLLinkElement>(
+    'link[rel="icon"], link[rel="shortcut icon"]'
+  );
+  existingIcons.forEach((node) => node.remove());
+
+  const appleTouchIcon = head.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]');
+  if (appleTouchIcon && !appleTouchIcon.dataset.defaultHref) {
+    appleTouchIcon.dataset.defaultHref =
+      appleTouchIcon.getAttribute('href') || '/apple-touch-icon.png';
+  }
+
+  const trimmed = typeof faviconUrl === 'string' ? faviconUrl.trim() : '';
+  if (trimmed && isSafeFaviconUrl(trimmed)) {
+    const inferredType = inferFaviconMimeType(trimmed);
+
+    const iconLink = document.createElement('link');
+    iconLink.rel = 'icon';
+    if (inferredType) iconLink.type = inferredType;
+    iconLink.href = trimmed;
+    iconLink.dataset.storeFavicon = 'true';
+    head.appendChild(iconLink);
+
+    const shortcutLink = document.createElement('link');
+    shortcutLink.rel = 'shortcut icon';
+    if (inferredType) shortcutLink.type = inferredType;
+    shortcutLink.href = trimmed;
+    shortcutLink.dataset.storeFavicon = 'true';
+    head.appendChild(shortcutLink);
+
+    if (appleTouchIcon && inferredType !== 'image/x-icon') {
+      appleTouchIcon.href = trimmed;
+    }
+    return;
+  }
+
+  // Restaura os ícones padrão do aplicativo quando o favicon personalizado for removido
+  const defaultSvg = document.createElement('link');
+  defaultSvg.rel = 'icon';
+  defaultSvg.type = 'image/svg+xml';
+  defaultSvg.href = '/icon.svg';
+  head.appendChild(defaultSvg);
+
+  const defaultPng = document.createElement('link');
+  defaultPng.rel = 'icon';
+  defaultPng.type = 'image/png';
+  defaultPng.sizes = '32x32';
+  defaultPng.href = '/favicon-32x32.png';
+  head.appendChild(defaultPng);
+
+  if (appleTouchIcon && appleTouchIcon.dataset.defaultHref) {
+    appleTouchIcon.href = appleTouchIcon.dataset.defaultHref;
+  }
+}
+
 /**
  * Aplica dinamicamente a identidade visual de uma loja ao documento (CSS variables,
  * fonte permitida, título e favicon validado) sem permitir CSS/JS arbitrário.
@@ -101,7 +191,7 @@ export function applyStoreVisualIdentityToDocument(identity: StoreVisualIdentity
   ensureAllowedStoreFontLoaded(identity.fontFamily);
   document.title = identity.commercialName || identity.storeName;
 
-  // Sincroniza meta theme-color, título iOS e manifest dinâmico para identidade PWA por tenant
+  // Sincroniza meta theme-color, título iOS e manifest dinâmico para identidade PWA da loja
   let themeColorMeta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
   const previousThemeColor = themeColorMeta?.content ?? null;
   let createdThemeColor = false;
@@ -134,18 +224,8 @@ export function applyStoreVisualIdentityToDocument(identity: StoreVisualIdentity
   }
   manifestLink.href = '/api/public/stores/manifest';
 
-  let existingFavicon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
-  const previousFaviconHref = existingFavicon?.href ?? null;
-  let createdFavicon = false;
-
-  if (identity.faviconUrl && isSafeHttpUrl(identity.faviconUrl)) {
-    if (!existingFavicon) {
-      existingFavicon = document.createElement('link');
-      existingFavicon.rel = 'icon';
-      document.head.appendChild(existingFavicon);
-      createdFavicon = true;
-    }
-    existingFavicon.href = identity.faviconUrl;
+  if (identity.faviconUrl && isSafeFaviconUrl(identity.faviconUrl)) {
+    applyDocumentFavicon(identity.faviconUrl);
   }
 
   return () => {
@@ -167,13 +247,6 @@ export function applyStoreVisualIdentityToDocument(identity: StoreVisualIdentity
     if (manifestLink) {
       if (createdManifestLink) manifestLink.remove();
       else if (previousManifestHref) manifestLink.href = previousManifestHref;
-    }
-    if (existingFavicon) {
-      if (createdFavicon) {
-        existingFavicon.remove();
-      } else if (previousFaviconHref) {
-        existingFavicon.href = previousFaviconHref;
-      }
     }
   };
 }
