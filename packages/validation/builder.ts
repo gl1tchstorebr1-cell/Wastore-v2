@@ -1,13 +1,17 @@
 import type {
   AllowedStoreFont,
+  BuilderAnimationOverride,
   BuilderButtonClickEffect,
   BuilderButtonHoverEffect,
   BuilderButtonShape,
   BuilderDesignTokens,
+  BuilderEffectPresetId,
+  BuilderEffectsTokens,
   BuilderElementNode,
   BuilderElementType,
   BuilderImageStyle,
   BuilderPageNode,
+  BuilderScrollEffectStyle,
   BuilderSectionNode,
   BuilderSystemPageKey,
   StoreBuilderDocument,
@@ -54,6 +58,7 @@ export const ALLOWED_BUILDER_ELEMENT_TYPES: readonly BuilderElementType[] = [
   'new_arrivals',
   'heading',
   'text',
+  'reveal_text',
   'image',
   'gallery',
   'video',
@@ -87,6 +92,37 @@ const FOOTER_VARIANTS = new Set(['classic', 'minimal', 'columns', 'dark', 'shopi
 const SECTION_WIDTHS = new Set(['contained', 'full', 'narrow']);
 const SECTION_ALIGNMENTS = new Set(['left', 'center', 'right']);
 const SECTION_LAYOUTS = new Set(['stack', 'grid-2', 'grid-3', 'grid-4', 'split']);
+const SCROLL_EFFECT_STYLES = new Set<BuilderScrollEffectStyle>([
+  'none',
+  'fade-blur-up',
+  'fade-up',
+  'fade-in',
+  'slide-left',
+  'slide-right',
+  'zoom-soft',
+]);
+const EFFECT_PRESET_IDS = new Set<BuilderEffectPresetId>([
+  'editorial-blur',
+  'subtle-clean',
+  'cinematic',
+  'minimal-fade',
+  'off',
+]);
+
+export const DEFAULT_BUILDER_EFFECTS_TOKENS: BuilderEffectsTokens = {
+  enabled: true,
+  preset: 'editorial-blur',
+  textRevealEnabled: true,
+  elementRevealEnabled: true,
+  elementEffect: 'fade-blur-up',
+  blur: 10,
+  yOffset: 24,
+  duration: 0.78,
+  stagger: 0.045,
+  delay: 0,
+  once: true,
+  previewInEditor: true,
+};
 const EXTRA_FORBIDDEN_KEYS = new Set([
   '__proto__',
   'constructor',
@@ -272,7 +308,60 @@ export function sanitizeBuilderTokens(raw: unknown): BuilderDesignTokens {
         ? String(l.footerVariant)
         : 'classic') as BuilderDesignTokens['layout']['footerVariant'],
     },
+    ...(isPlainObject(src.effects)
+      ? {
+          effects: {
+            enabled: src.effects.enabled !== false,
+            preset: EFFECT_PRESET_IDS.has(src.effects.preset as BuilderEffectPresetId)
+              ? (src.effects.preset as BuilderEffectPresetId)
+              : DEFAULT_BUILDER_EFFECTS_TOKENS.preset,
+            textRevealEnabled: src.effects.textRevealEnabled !== false,
+            elementRevealEnabled: src.effects.elementRevealEnabled !== false,
+            elementEffect: SCROLL_EFFECT_STYLES.has(
+              src.effects.elementEffect as BuilderScrollEffectStyle
+            )
+              ? (src.effects.elementEffect as BuilderScrollEffectStyle)
+              : DEFAULT_BUILDER_EFFECTS_TOKENS.elementEffect,
+            blur: clampNumber(src.effects.blur, DEFAULT_BUILDER_EFFECTS_TOKENS.blur, 0, 20),
+            yOffset: clampNumber(
+              src.effects.yOffset,
+              DEFAULT_BUILDER_EFFECTS_TOKENS.yOffset,
+              0,
+              48
+            ),
+            duration: clampNumber(
+              src.effects.duration,
+              DEFAULT_BUILDER_EFFECTS_TOKENS.duration,
+              0.25,
+              1.6
+            ),
+            stagger: clampNumber(
+              src.effects.stagger,
+              DEFAULT_BUILDER_EFFECTS_TOKENS.stagger,
+              0.01,
+              0.12
+            ),
+            delay: clampNumber(src.effects.delay, DEFAULT_BUILDER_EFFECTS_TOKENS.delay, 0, 0.8),
+            once: src.effects.once !== false,
+            previewInEditor: src.effects.previewInEditor !== false,
+          },
+        }
+      : {}),
   };
+}
+
+function sanitizeAnimationOverride(raw: unknown): BuilderAnimationOverride | undefined {
+  if (!isPlainObject(raw)) return undefined;
+  const effectRaw = String(raw.effect || 'inherit');
+  const effect =
+    effectRaw === 'inherit' || SCROLL_EFFECT_STYLES.has(effectRaw as BuilderScrollEffectStyle)
+      ? (effectRaw as BuilderAnimationOverride['effect'])
+      : 'inherit';
+  const delay =
+    typeof raw.delay === 'number' && Number.isFinite(raw.delay)
+      ? Math.min(1, Math.max(0, raw.delay))
+      : undefined;
+  return delay !== undefined ? { effect, delay } : { effect };
 }
 
 function sanitizeElementNode(raw: unknown, idx: number): BuilderElementNode {
@@ -322,6 +411,7 @@ function sanitizeElementNode(raw: unknown, idx: number): BuilderElementNode {
           ? style.borderColor.toUpperCase()
           : undefined,
       fontFamily: isAllowedStoreFont(style.fontFamily) ? style.fontFamily : undefined,
+      animation: sanitizeAnimationOverride(style.animation),
     },
   };
 }
@@ -395,6 +485,7 @@ function sanitizeSectionNode(raw: unknown, idx: number): BuilderSectionNode {
       gap: clampNumber(s.gap, 16, 0, 64),
       borderRadius: clampNumber(s.borderRadius, 0, 0, 40),
       borderBottom: Boolean(s.borderBottom),
+      animation: sanitizeAnimationOverride(s.animation),
     },
     elements: elementsRaw.map((el, elIdx) => sanitizeElementNode(el, elIdx)),
   };

@@ -24,6 +24,7 @@ import {
   Sliders,
   Smartphone,
   Tablet,
+  Wand2,
   X,
 } from 'lucide-react';
 import type {
@@ -108,11 +109,24 @@ export const VisualEditor: React.FC = () => {
   const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
   const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
-  // Estado de Drag-and-Drop
+  // Estado de Drag-and-Drop e replay de efeitos
   const [activeDragInfo, setActiveDragInfo] = useState<{
     kind: 'catalog' | 'section';
     label: string;
   } | null>(null);
+  const [effectsReplayKey, setEffectsReplayKey] = useState(0);
+  const [sectionDropNonces, setSectionDropNonces] = useState<Record<string, number>>({});
+
+  const triggerSectionReveal = useCallback((sectionId: string) => {
+    setSectionDropNonces((prev) => ({
+      ...prev,
+      [sectionId]: (prev[sectionId] || 0) + 1,
+    }));
+  }, []);
+
+  const handleReplayEffects = useCallback(() => {
+    setEffectsReplayKey((k) => k + 1);
+  }, []);
 
   const autosaveTimerRef = useRef<number | null>(null);
   const isInitialLoadRef = useRef(true);
@@ -523,6 +537,7 @@ export const VisualEditor: React.FC = () => {
         copy.splice(targetIdx, 0, newSec);
         return copy;
       });
+      triggerSectionReveal(newSec.id);
       setSelection({
         kind: 'element',
         pageId: activePage.id,
@@ -530,7 +545,7 @@ export const VisualEditor: React.FC = () => {
         elementId: newSec.elements[0].id,
       });
     },
-    [updateActivePageSections, activePage.id]
+    [updateActivePageSections, activePage.id, triggerSectionReveal]
   );
 
   const handleMoveSection = useCallback(
@@ -542,22 +557,26 @@ export const VisualEditor: React.FC = () => {
         if (targetIdx < 0 || targetIdx >= sections.length) return sections;
         return arrayMove(sections, idx, targetIdx);
       });
+      triggerSectionReveal(sectionId);
     },
-    [updateActivePageSections]
+    [updateActivePageSections, triggerSectionReveal]
   );
 
   const handleDuplicateSection = useCallback(
     (sectionId: string) => {
+      const source = activePage.sections.find((s) => s.id === sectionId);
+      if (!source) return;
+      const cloned = duplicateSectionNode(source);
       updateActivePageSections((sections) => {
         const idx = sections.findIndex((s) => s.id === sectionId);
         if (idx < 0) return sections;
-        const cloned = duplicateSectionNode(sections[idx]);
         const copy = [...sections];
         copy.splice(idx + 1, 0, cloned);
         return copy;
       });
+      triggerSectionReveal(cloned.id);
     },
-    [updateActivePageSections]
+    [activePage.sections, updateActivePageSections, triggerSectionReveal]
   );
 
   const handleToggleSectionHidden = useCallback(
@@ -637,6 +656,7 @@ export const VisualEditor: React.FC = () => {
           s.id === sectionId ? { ...s, elements: [...s.elements, newEl] } : s
         )
       );
+      triggerSectionReveal(sectionId);
       setSelection({
         kind: 'element',
         pageId: activePage.id,
@@ -644,7 +664,7 @@ export const VisualEditor: React.FC = () => {
         elementId: newEl.id,
       });
     },
-    [updateActivePageSections, activePage.id]
+    [updateActivePageSections, activePage.id, triggerSectionReveal]
   );
 
   // Handlers de páginas
@@ -777,6 +797,7 @@ export const VisualEditor: React.FC = () => {
         if (oldIndex < 0 || newIndex < 0) return sections;
         return arrayMove(sections, oldIndex, newIndex);
       });
+      triggerSectionReveal(String(active.id));
     }
   };
 
@@ -957,6 +978,7 @@ export const VisualEditor: React.FC = () => {
                 onDeletePage={handleDeletePage}
                 onUpdateTokens={handleUpdateTokens}
                 onResetTokensToTemplateDefault={handleResetTokensToTemplateDefault}
+                onReplayEffects={handleReplayEffects}
                 onOpenTemplatesStore={() => {
                   setMobileLeftOpen(false);
                   setIsTemplatesOpen(true);
@@ -1018,6 +1040,8 @@ export const VisualEditor: React.FC = () => {
                   }))
                 }
                 isDraggingFromCatalog={activeDragInfo?.kind === 'catalog'}
+                effectsReplayKey={effectsReplayKey}
+                sectionDropNonces={sectionDropNonces}
               />
             </div>
           </main>
@@ -1067,12 +1091,13 @@ export const VisualEditor: React.FC = () => {
           aria-label="Controles do editor visual"
           className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-4px_20px_rgba(15,23,42,0.08)] pb-safe"
         >
-          <div className="grid grid-cols-5 h-[60px] max-w-2xl mx-auto px-1">
+          <div className="grid grid-cols-6 h-[60px] max-w-2xl mx-auto px-1">
             {(
               [
-                { id: 'elements', label: 'Elementos', icon: Box },
+                { id: 'elements', label: 'Blocos', icon: Box },
                 { id: 'sections', label: 'Seções', icon: Layers },
                 { id: 'design', label: 'Design', icon: Palette },
+                { id: 'effects', label: 'Efeitos', icon: Wand2 },
               ] as const
             ).map((btn) => {
               const isOpenHere = mobileLeftOpen && leftTab === btn.id;

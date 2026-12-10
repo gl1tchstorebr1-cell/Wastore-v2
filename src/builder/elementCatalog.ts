@@ -1,5 +1,7 @@
 import type {
   BuilderColorTokens,
+  BuilderEffectPresetId,
+  BuilderEffectsTokens,
   BuilderElementCategory,
   BuilderElementNode,
   BuilderElementType,
@@ -7,6 +9,117 @@ import type {
   BuilderSectionNode,
   BuilderTypographyTokens,
 } from '../../packages/shared-types/index.ts';
+
+export interface BuilderEffectPresetOption {
+  id: BuilderEffectPresetId;
+  name: string;
+  description: string;
+  badge: string;
+  config: BuilderEffectsTokens;
+}
+
+export const BUILDER_EFFECT_PRESETS: readonly BuilderEffectPresetOption[] = [
+  {
+    id: 'editorial-blur',
+    name: 'Editorial Blur',
+    description: 'Palavras surgem uma a uma com desfoque suave e subida fluida.',
+    badge: 'Recomendado',
+    config: {
+      enabled: true,
+      preset: 'editorial-blur',
+      textRevealEnabled: true,
+      elementRevealEnabled: true,
+      elementEffect: 'fade-blur-up',
+      blur: 10,
+      yOffset: 24,
+      duration: 0.78,
+      stagger: 0.045,
+      delay: 0,
+      once: true,
+      previewInEditor: true,
+    },
+  },
+  {
+    id: 'subtle-clean',
+    name: 'Sutil & Elegante',
+    description: 'Entrada leve e rápida, ideal para vitrines com muitos produtos.',
+    badge: 'Leve',
+    config: {
+      enabled: true,
+      preset: 'subtle-clean',
+      textRevealEnabled: true,
+      elementRevealEnabled: true,
+      elementEffect: 'fade-up',
+      blur: 4,
+      yOffset: 14,
+      duration: 0.55,
+      stagger: 0.025,
+      delay: 0,
+      once: true,
+      previewInEditor: true,
+    },
+  },
+  {
+    id: 'cinematic',
+    name: 'Cinematográfico',
+    description: 'Desfoque marcante e ritmo envolvente para marcas premium.',
+    badge: 'Impacto',
+    config: {
+      enabled: true,
+      preset: 'cinematic',
+      textRevealEnabled: true,
+      elementRevealEnabled: true,
+      elementEffect: 'zoom-soft',
+      blur: 14,
+      yOffset: 34,
+      duration: 0.95,
+      stagger: 0.06,
+      delay: 0.08,
+      once: true,
+      previewInEditor: true,
+    },
+  },
+  {
+    id: 'minimal-fade',
+    name: 'Fade Minimalista',
+    description: 'Transição limpa focada apenas em opacidade, sem desfoque.',
+    badge: 'Clean',
+    config: {
+      enabled: true,
+      preset: 'minimal-fade',
+      textRevealEnabled: true,
+      elementRevealEnabled: true,
+      elementEffect: 'fade-in',
+      blur: 0,
+      yOffset: 8,
+      duration: 0.5,
+      stagger: 0.02,
+      delay: 0,
+      once: true,
+      previewInEditor: true,
+    },
+  },
+  {
+    id: 'off',
+    name: 'Sem animações',
+    description: 'Exibição imediata e estática para todos os blocos.',
+    badge: 'Estático',
+    config: {
+      enabled: false,
+      preset: 'off',
+      textRevealEnabled: false,
+      elementRevealEnabled: false,
+      elementEffect: 'none',
+      blur: 0,
+      yOffset: 0,
+      duration: 0.5,
+      stagger: 0.03,
+      delay: 0,
+      once: true,
+      previewInEditor: false,
+    },
+  },
+] as const;
 
 export interface ElementCatalogItem {
   type: BuilderElementType;
@@ -213,6 +326,15 @@ export const BUILDER_ELEMENT_CATALOG: readonly ElementCatalogItem[] = [
     iconName: 'RectangleHorizontal',
     isSectionNative: true,
     defaultSectionName: 'Banner Promocional',
+  },
+  {
+    type: 'reveal_text',
+    category: 'content',
+    name: 'Texto Animado (Fade In)',
+    description: 'Frase de destaque com entrada palavra por palavra e efeito blur suave ao rolar.',
+    iconName: 'Sparkles',
+    isSectionNative: true,
+    defaultSectionName: 'Texto Animado (Fade In)',
   },
   {
     type: 'testimonials',
@@ -525,6 +647,27 @@ export function createElementNode(
         fontWeight: 400,
         textAlign: 'left',
         lineHeight: 1.6,
+      },
+    },
+    reveal_text: {
+      props: {
+        eyebrow: 'DESTAQUE DA LOJA',
+        text: 'Qualidade que se sente em cada detalhe do seu pedido.',
+        subtitle: 'Feito com cuidado, entregue rápido e pensado para encantar você desde o primeiro clique.',
+        size: 'display',
+        align: 'center',
+        blur: 10,
+        yOffset: 24,
+        duration: 0.8,
+        stagger: 0.045,
+        delay: 0.1,
+        eyebrowColor: '',
+      },
+      style: {
+        textAlign: 'center',
+        paddingY: 36,
+        paddingX: 16,
+        borderRadius: 20,
       },
     },
     image: {

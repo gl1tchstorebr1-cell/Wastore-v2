@@ -13,9 +13,11 @@ import {
   Tablet,
   Trash2,
   Upload,
+  Wand2,
 } from 'lucide-react';
 import type {
   AllowedStoreFont,
+  BuilderAnimationOverride,
   BuilderElementNode,
   BuilderElementType,
   BuilderPageNode,
@@ -351,6 +353,74 @@ export const BuilderInspectorPanel: React.FC<BuilderInspectorPanelProps> = ({
             </div>
           </div>
 
+          {/* Efeito de entrada ao rolar / arrastar */}
+          <div className="space-y-2.5 pt-2 border-t border-slate-100">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+              <Wand2 className="w-3 h-3 text-blue-600" />
+              Efeito de Entrada (Scroll)
+            </p>
+            <div className="space-y-1">
+              <label className="text-[11px] font-semibold text-slate-600">Estilo da seção</label>
+              <select
+                value={settings.animation?.effect || 'inherit'}
+                onChange={(e) => {
+                  const nextEffect = e.target.value as BuilderAnimationOverride['effect'];
+                  onUpdateSection(selectedSection.id, (prev) => ({
+                    ...prev,
+                    settings: {
+                      ...prev.settings,
+                      animation: {
+                        ...prev.settings.animation,
+                        effect: nextEffect,
+                      },
+                    },
+                  }));
+                }}
+                className="w-full h-8 px-2 rounded-lg border border-slate-200 bg-white"
+              >
+                <option value="inherit">Herdar configuração global</option>
+                <option value="none">Sem efeito</option>
+                <option value="fade-blur-up">Fade + Blur + Subir</option>
+                <option value="fade-up">Fade + Subir suave</option>
+                <option value="fade-in">Fade puro</option>
+                <option value="zoom-soft">Zoom suave</option>
+                <option value="slide-left">Entrar da direita</option>
+                <option value="slide-right">Entrar da esquerda</option>
+              </select>
+            </div>
+            {(settings.animation?.effect || 'inherit') !== 'none' && (
+              <div>
+                <div className="flex justify-between text-[11px] mb-1">
+                  <span className="font-semibold text-slate-600">Atraso da seção</span>
+                  <span className="font-mono text-slate-500">
+                    {(settings.animation?.delay ?? 0).toFixed(2)}s
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={1.2}
+                  step={0.05}
+                  value={settings.animation?.delay ?? 0}
+                  onChange={(e) =>
+                    onUpdateSection(selectedSection.id, (prev) => ({
+                      ...prev,
+                      settings: {
+                        ...prev.settings,
+                        animation: {
+                          ...prev.settings.animation,
+                          effect: prev.settings.animation?.effect || 'inherit',
+                          delay: Number(e.target.value),
+                        },
+                      },
+                    }))
+                  }
+                  className="w-full accent-blue-700"
+                />
+              </div>
+            )}
+          </div>
+
           {/* Adicionar elemento dentro desta seção */}
           <div className="space-y-2 pt-2 border-t border-slate-100">
             <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
@@ -359,6 +429,7 @@ export const BuilderInspectorPanel: React.FC<BuilderInspectorPanelProps> = ({
             <div className="grid grid-cols-2 gap-1.5">
               {(
                 [
+                  { type: 'reveal_text', label: 'Texto Animado' },
                   { type: 'heading', label: 'Título' },
                   { type: 'text', label: 'Texto' },
                   { type: 'image', label: 'Imagem' },
@@ -595,6 +666,254 @@ export const BuilderInspectorPanel: React.FC<BuilderInspectorPanelProps> = ({
                     <a.icon className="w-4 h-4" />
                   </button>
                 ))}
+              </div>
+            </div>
+          </>
+        )}
+
+        {/* TEXTO ANIMADO (REVEAL TEXT — FADE IN + BLUR) */}
+        {selectedElement.type === 'reveal_text' && (
+          <>
+            <div className="space-y-1">
+              <label className="text-[11px] font-semibold text-slate-600">
+                Selo superior (opcional)
+              </label>
+              <input
+                type="text"
+                value={String(selectedElement.props.eyebrow || '')}
+                onChange={(e) => updateProps({ eyebrow: e.target.value })}
+                placeholder="Ex: NOVIDADE • DESTAQUE"
+                className="w-full h-8 px-2.5 rounded-lg border border-slate-200 outline-none focus:border-blue-500"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-[11px] font-semibold text-slate-600">
+                Frase principal (palavra por palavra)
+              </label>
+              <textarea
+                rows={3}
+                value={String(selectedElement.props.text || '')}
+                onChange={(e) => updateProps({ text: e.target.value })}
+                className="w-full p-2.5 rounded-lg border border-slate-200 outline-none focus:border-blue-500 resize-none"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-[11px] font-semibold text-slate-600">
+                Subtítulo (opcional)
+              </label>
+              <textarea
+                rows={2}
+                value={String(selectedElement.props.subtitle || '')}
+                onChange={(e) => updateProps({ subtitle: e.target.value })}
+                className="w-full p-2.5 rounded-lg border border-slate-200 outline-none focus:border-blue-500 resize-none"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-[11px] font-semibold text-slate-600">Escala tipográfica</label>
+              <select
+                value={String(selectedElement.props.size || 'display')}
+                onChange={(e) => updateProps({ size: e.target.value })}
+                className="w-full h-8 px-2 rounded-lg border border-slate-200 bg-white"
+              >
+                <option value="sm">Pequena (sm)</option>
+                <option value="base">Base (base)</option>
+                <option value="lg">Grande (lg)</option>
+                <option value="xl">Extra grande (xl)</option>
+                <option value="display">Display editorial (display)</option>
+                <option value="huge">Impacto máximo (huge)</option>
+              </select>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-[11px] font-semibold text-slate-600">Fonte</label>
+              <select
+                value={selectedElement.style.fontFamily || ''}
+                onChange={(e) =>
+                  updateStyle({
+                    fontFamily: (e.target.value || undefined) as AllowedStoreFont | undefined,
+                  })
+                }
+                className="w-full h-8 px-2 rounded-lg border border-slate-200 bg-white"
+              >
+                <option value="">Padrão global</option>
+                {ALLOWED_STORE_FONTS.map((f) => (
+                  <option key={f} value={f}>
+                    {f}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-[11px] font-semibold text-slate-600">Alinhamento</label>
+              <div className="grid grid-cols-3 gap-1">
+                {(
+                  [
+                    { id: 'left', icon: AlignLeft },
+                    { id: 'center', icon: AlignCenter },
+                    { id: 'right', icon: AlignRight },
+                  ] as const
+                ).map((a) => (
+                  <button
+                    key={a.id}
+                    type="button"
+                    onClick={() => {
+                      updateProps({ align: a.id });
+                      updateStyle({ textAlign: a.id });
+                    }}
+                    className={`py-1.5 rounded-lg border flex justify-center ${
+                      String(selectedElement.props.align || selectedElement.style.textAlign || 'center') ===
+                      a.id
+                        ? 'border-blue-600 bg-blue-50 text-blue-700'
+                        : 'border-slate-200 text-slate-600'
+                    }`}
+                  >
+                    <a.icon className="w-4 h-4" />
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-2 pt-2 border-t border-slate-100">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Cores</p>
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-slate-600">Cor da frase</span>
+                <input
+                  type="color"
+                  value={selectedElement.style.textColor || '#0F172A'}
+                  onChange={(e) => updateStyle({ textColor: e.target.value.toUpperCase() })}
+                  className="w-8 h-8 rounded border border-slate-200 p-0.5"
+                />
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-slate-600">Cor do selo</span>
+                <input
+                  type="color"
+                  value={String(selectedElement.props.eyebrowColor || '#10B981')}
+                  onChange={(e) => updateProps({ eyebrowColor: e.target.value.toUpperCase() })}
+                  className="w-8 h-8 rounded border border-slate-200 p-0.5"
+                />
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-slate-600">Fundo do bloco</span>
+                <div className="flex items-center gap-1.5">
+                  {selectedElement.style.backgroundColor && (
+                    <button
+                      type="button"
+                      onClick={() => updateStyle({ backgroundColor: undefined })}
+                      className="px-2 py-1 rounded border border-slate-200 text-[10px] font-semibold text-slate-500 hover:bg-slate-50"
+                    >
+                      Limpar
+                    </button>
+                  )}
+                  <input
+                    type="color"
+                    value={selectedElement.style.backgroundColor || '#09090B'}
+                    onChange={(e) =>
+                      updateStyle({ backgroundColor: e.target.value.toUpperCase() })
+                    }
+                    className="w-8 h-8 rounded border border-slate-200 p-0.5"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-2.5 pt-2 border-t border-slate-100">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                Ajustes do Efeito Fade In
+              </p>
+
+              <div>
+                <div className="flex justify-between text-[11px] mb-1">
+                  <span className="font-semibold text-slate-600">Desfoque (Blur)</span>
+                  <span className="font-mono text-slate-500">
+                    {Number(selectedElement.props.blur ?? 10)}px
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={24}
+                  step={1}
+                  value={Number(selectedElement.props.blur ?? 10)}
+                  onChange={(e) => updateProps({ blur: Number(e.target.value) })}
+                  className="w-full accent-blue-700"
+                />
+              </div>
+
+              <div>
+                <div className="flex justify-between text-[11px] mb-1">
+                  <span className="font-semibold text-slate-600">Deslocamento vertical</span>
+                  <span className="font-mono text-slate-500">
+                    {Number(selectedElement.props.yOffset ?? 24)}px
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={64}
+                  step={2}
+                  value={Number(selectedElement.props.yOffset ?? 24)}
+                  onChange={(e) => updateProps({ yOffset: Number(e.target.value) })}
+                  className="w-full accent-blue-700"
+                />
+              </div>
+
+              <div>
+                <div className="flex justify-between text-[11px] mb-1">
+                  <span className="font-semibold text-slate-600">Duração</span>
+                  <span className="font-mono text-slate-500">
+                    {Number(selectedElement.props.duration ?? 0.8).toFixed(2)}s
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={0.25}
+                  max={1.6}
+                  step={0.05}
+                  value={Number(selectedElement.props.duration ?? 0.8)}
+                  onChange={(e) => updateProps({ duration: Number(e.target.value) })}
+                  className="w-full accent-blue-700"
+                />
+              </div>
+
+              <div>
+                <div className="flex justify-between text-[11px] mb-1">
+                  <span className="font-semibold text-slate-600">Ritmo entre palavras</span>
+                  <span className="font-mono text-slate-500">
+                    {Math.round(Number(selectedElement.props.stagger ?? 0.045) * 1000)}ms
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={0.01}
+                  max={0.12}
+                  step={0.005}
+                  value={Number(selectedElement.props.stagger ?? 0.045)}
+                  onChange={(e) => updateProps({ stagger: Number(e.target.value) })}
+                  className="w-full accent-blue-700"
+                />
+              </div>
+
+              <div>
+                <div className="flex justify-between text-[11px] mb-1">
+                  <span className="font-semibold text-slate-600">Atraso inicial</span>
+                  <span className="font-mono text-slate-500">
+                    {Number(selectedElement.props.delay ?? 0).toFixed(2)}s
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={1.2}
+                  step={0.05}
+                  value={Number(selectedElement.props.delay ?? 0)}
+                  onChange={(e) => updateProps({ delay: Number(e.target.value) })}
+                  className="w-full accent-blue-700"
+                />
               </div>
             </div>
           </>
@@ -1077,6 +1396,65 @@ export const BuilderInspectorPanel: React.FC<BuilderInspectorPanelProps> = ({
             )}
           </>
         )}
+
+        {/* Efeito individual de entrada para qualquer elemento */}
+        <div className="space-y-2.5 pt-3 border-t border-slate-100">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+            <Wand2 className="w-3 h-3 text-blue-600" />
+            Efeito do Elemento
+          </p>
+          <div className="space-y-1">
+            <label className="text-[11px] font-semibold text-slate-600">Animação de entrada</label>
+            <select
+              value={selectedElement.style.animation?.effect || 'inherit'}
+              onChange={(e) =>
+                updateStyle({
+                  animation: {
+                    ...selectedElement.style.animation,
+                    effect: e.target.value as BuilderAnimationOverride['effect'],
+                  },
+                })
+              }
+              className="w-full h-8 px-2 rounded-lg border border-slate-200 bg-white"
+            >
+              <option value="inherit">Herdar da seção / global</option>
+              <option value="none">Desativar neste elemento</option>
+              <option value="fade-blur-up">Fade + Blur + Subir</option>
+              <option value="fade-up">Fade + Subir suave</option>
+              <option value="fade-in">Fade puro</option>
+              <option value="zoom-soft">Zoom suave</option>
+              <option value="slide-left">Entrar da direita</option>
+              <option value="slide-right">Entrar da esquerda</option>
+            </select>
+          </div>
+          {(selectedElement.style.animation?.effect || 'inherit') !== 'none' && (
+            <div>
+              <div className="flex justify-between text-[11px] mb-1">
+                <span className="font-semibold text-slate-600">Atraso do elemento</span>
+                <span className="font-mono text-slate-500">
+                  {(selectedElement.style.animation?.delay ?? 0).toFixed(2)}s
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={1.2}
+                step={0.05}
+                value={selectedElement.style.animation?.delay ?? 0}
+                onChange={(e) =>
+                  updateStyle({
+                    animation: {
+                      ...selectedElement.style.animation,
+                      effect: selectedElement.style.animation?.effect || 'inherit',
+                      delay: Number(e.target.value),
+                    },
+                  })
+                }
+                className="w-full accent-blue-700"
+              />
+            </div>
+          )}
+        </div>
       </div>
     </aside>
   );

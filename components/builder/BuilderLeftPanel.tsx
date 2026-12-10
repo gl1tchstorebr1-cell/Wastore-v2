@@ -16,34 +16,50 @@ import {
   Lock,
   Palette,
   Pencil,
+  Play,
   Plus,
   RotateCcw,
   Search,
   Sparkles,
   Trash2,
   Unlock,
+  Wand2,
 } from 'lucide-react';
 import type {
   AllowedStoreFont,
   BuilderDesignTokens,
+  BuilderEffectsTokens,
   BuilderElementCategory,
   BuilderElementType,
   BuilderPageNode,
+  BuilderScrollEffectStyle,
   BuilderSectionNode,
   BuilderSelectionTarget,
   StoreBuilderDocument,
 } from '@shared';
-import { ALLOWED_STORE_FONTS, normalizeSlug } from '@validation';
+import {
+  ALLOWED_STORE_FONTS,
+  DEFAULT_BUILDER_EFFECTS_TOKENS,
+  normalizeSlug,
+} from '@validation';
 import {
   BUILDER_COLOR_PALETTES,
+  BUILDER_EFFECT_PRESETS,
   BUILDER_ELEMENT_CATALOG,
   BUILDER_ELEMENT_CATEGORY_LABELS,
   BUILDER_TYPOGRAPHY_PAIRINGS,
   type ElementCatalogItem,
 } from '../../src/builder/elementCatalog';
 import { BUILDER_TEMPLATES } from '../../src/builder/templates';
+import { RevealElement, RevealText } from '../../src/components/ui/reveal-text';
 
-export type BuilderLeftTab = 'elements' | 'sections' | 'pages' | 'design' | 'templates';
+export type BuilderLeftTab =
+  | 'elements'
+  | 'sections'
+  | 'pages'
+  | 'design'
+  | 'effects'
+  | 'templates';
 
 interface BuilderLeftPanelProps {
   activeTab: BuilderLeftTab;
@@ -66,6 +82,7 @@ interface BuilderLeftPanelProps {
   onUpdateTokens: (updater: (prev: BuilderDesignTokens) => BuilderDesignTokens) => void;
   onResetTokensToTemplateDefault: () => void;
   onOpenTemplatesStore: () => void;
+  onReplayEffects?: () => void;
 }
 
 const DraggableCatalogCard: React.FC<{
@@ -146,10 +163,12 @@ export const BuilderLeftPanel: React.FC<BuilderLeftPanelProps> = ({
   onUpdateTokens,
   onResetTokensToTemplateDefault,
   onOpenTemplatesStore,
+  onReplayEffects,
 }) => {
   const [elementSearch, setElementSearch] = useState('');
   const [activeCategory, setActiveCategory] = useState<BuilderElementCategory | 'all'>('all');
   const [designSubTab, setDesignSubTab] = useState<'colors' | 'typography' | 'buttons' | 'layout'>('colors');
+  const [effectPreviewKey, setEffectPreviewKey] = useState(0);
 
   // Estado para criação/renomeação de páginas
   const [newPageTitle, setNewPageTitle] = useState('');
@@ -191,6 +210,7 @@ export const BuilderLeftPanel: React.FC<BuilderLeftPanelProps> = ({
     { id: 'sections', label: 'Seções', icon: Layers },
     { id: 'pages', label: 'Páginas', icon: FileText },
     { id: 'design', label: 'Design', icon: Palette },
+    { id: 'effects', label: 'Efeitos', icon: Wand2 },
     { id: 'templates', label: 'Templates', icon: LayoutTemplate },
   ];
 
@@ -205,13 +225,37 @@ export const BuilderLeftPanel: React.FC<BuilderLeftPanelProps> = ({
   };
 
   const { tokens } = builderDoc;
+  const activeEffects: BuilderEffectsTokens = {
+    ...DEFAULT_BUILDER_EFFECTS_TOKENS,
+    ...(tokens.effects ?? {}),
+  };
+
+  const updateEffects = (
+    updater: (prev: BuilderEffectsTokens) => BuilderEffectsTokens,
+    replayPreview = true
+  ) => {
+    onUpdateTokens((prev) => ({
+      ...prev,
+      effects: updater({
+        ...DEFAULT_BUILDER_EFFECTS_TOKENS,
+        ...(prev.effects ?? {}),
+      }),
+    }));
+    if (replayPreview) {
+      setEffectPreviewKey((k) => k + 1);
+    }
+  };
+
+  const revealTextCatalogItem = BUILDER_ELEMENT_CATALOG.find(
+    (item) => item.type === 'reveal_text'
+  );
 
   return (
     <aside className="w-full lg:w-[310px] bg-white lg:border-r border-slate-200 flex flex-col lg:flex-row h-full shrink-0 overflow-hidden">
       {/* Navegação horizontal no mobile/tablet (< lg) para aproveitar 100% da largura do bottom sheet */}
       <nav
         aria-label="Abas do editor"
-        className="lg:hidden grid grid-cols-5 gap-1 p-2 border-b border-slate-200 bg-slate-50/80 shrink-0"
+        className="lg:hidden grid grid-cols-6 gap-1 p-2 border-b border-slate-200 bg-slate-50/80 shrink-0"
       >
         {tabs.map((tab) => {
           const isActive = activeTab === tab.id;
@@ -1278,7 +1322,456 @@ export const BuilderLeftPanel: React.FC<BuilderLeftPanelProps> = ({
           </div>
         )}
 
-        {/* ABA 5: TEMPLATES */}
+        {/* ABA 5: EFEITOS & ANIMAÇÕES */}
+        {activeTab === 'effects' && (
+          <div className="flex flex-col h-full overflow-hidden">
+            <div className="p-3 border-b border-slate-100 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
+                    <Wand2 className="w-3.5 h-3.5 text-blue-600" />
+                    Efeitos & Movimento
+                  </h2>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    Fade in em textos e elementos ao rolar e ao arrastar.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-slate-800">Efeitos ativos na loja</p>
+                  <p className="text-[10px] text-slate-500">
+                    {activeEffects.enabled
+                      ? 'Animações ativadas ao rolar e arrastar'
+                      : 'Todos os blocos aparecem estáticos'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={activeEffects.enabled}
+                  onClick={() =>
+                    updateEffects((prev) => ({
+                      ...prev,
+                      enabled: !prev.enabled,
+                      preset: !prev.enabled && prev.preset === 'off' ? 'editorial-blur' : prev.preset,
+                    }))
+                  }
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
+                    activeEffects.enabled ? 'bg-blue-700' : 'bg-slate-300'
+                  }`}
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${
+                      activeEffects.enabled ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-3 space-y-4">
+              {/* Prévia interativa ao vivo */}
+              <div className="rounded-xl overflow-hidden border border-slate-800 bg-[#09090b] text-white p-3.5 space-y-2.5 shadow-sm">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-400">
+                    Prévia ao vivo
+                  </span>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setEffectPreviewKey((k) => k + 1)}
+                      className="px-2 py-1 rounded-md bg-white/10 hover:bg-white/20 text-[10px] font-semibold inline-flex items-center gap-1 transition-colors"
+                    >
+                      <Play className="w-2.5 h-2.5" />
+                      Reproduzir
+                    </button>
+                    {onReplayEffects && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEffectPreviewKey((k) => k + 1);
+                          onReplayEffects();
+                        }}
+                        title="Reproduzir efeitos nas seções do canvas"
+                        className="px-2 py-1 rounded-md bg-blue-600 hover:bg-blue-500 text-[10px] font-semibold inline-flex items-center gap-1 transition-colors"
+                      >
+                        <Sparkles className="w-2.5 h-2.5" />
+                        No canvas
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div
+                  key={`preview-${effectPreviewKey}-${activeEffects.preset}-${activeEffects.elementEffect}-${activeEffects.enabled}`}
+                  className="py-2 space-y-2.5 min-h-[108px] flex flex-col justify-center"
+                >
+                  {activeEffects.enabled && activeEffects.textRevealEnabled ? (
+                    <RevealText
+                      as="p"
+                      size="15px"
+                      align="left"
+                      inheritStyle
+                      immediate
+                      blur={activeEffects.blur}
+                      yOffset={Math.min(28, activeEffects.yOffset)}
+                      duration={activeEffects.duration}
+                      stagger={activeEffects.stagger}
+                      delay={0}
+                      className="font-bold text-white leading-snug"
+                    >
+                      Texto surgindo com fade e desfoque suave
+                    </RevealText>
+                  ) : (
+                    <p className="text-[15px] font-bold text-white leading-snug">
+                      Texto exibido sem animação de palavras
+                    </p>
+                  )}
+
+                  <RevealElement
+                    variant={activeEffects.elementEffect}
+                    enabled={activeEffects.enabled && activeEffects.elementRevealEnabled}
+                    immediate
+                    blur={activeEffects.blur}
+                    yOffset={Math.min(28, activeEffects.yOffset)}
+                    duration={activeEffects.duration}
+                    delay={0.14}
+                  >
+                    <div className="rounded-lg bg-white/[0.07] border border-white/10 px-2.5 py-2 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="w-6 h-6 rounded-md bg-emerald-500/20 text-emerald-300 flex items-center justify-center shrink-0">
+                          <Sparkles className="w-3.5 h-3.5" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-[11px] font-semibold text-white truncate">
+                            Bloco / Card de produto
+                          </p>
+                          <p className="text-[9px] text-neutral-400 truncate">
+                            Entrada suave ao aparecer na tela
+                          </p>
+                        </div>
+                      </div>
+                      <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-white/10 text-neutral-300 shrink-0">
+                        {activeEffects.enabled ? `${activeEffects.duration.toFixed(2)}s` : 'off'}
+                      </span>
+                    </div>
+                  </RevealElement>
+                </div>
+              </div>
+
+              {/* Arraste o bloco de Texto Animado direto da aba Efeitos */}
+              {revealTextCatalogItem && (
+                <div className="space-y-1.5">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Arraste para o canvas
+                  </p>
+                  <DraggableCatalogCard
+                    item={revealTextCatalogItem}
+                    onInsert={onInsertElement}
+                  />
+                </div>
+              )}
+
+              {/* Presets prontos */}
+              <div className="space-y-2">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  Estilos prontos (1 clique)
+                </p>
+                <div className="space-y-1.5">
+                  {BUILDER_EFFECT_PRESETS.map((preset) => {
+                    const isActive = activeEffects.preset === preset.id;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => {
+                          updateEffects(() => ({ ...preset.config }));
+                          onReplayEffects?.();
+                        }}
+                        className={`w-full p-2.5 rounded-xl border text-left transition-all ${
+                          isActive
+                            ? 'border-blue-600 bg-blue-50/70 shadow-xs'
+                            : 'border-slate-200 bg-white hover:border-slate-300'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-slate-900">{preset.name}</span>
+                          <span
+                            className={`text-[9px] font-bold uppercase px-1.5 py-0.5 rounded ${
+                              isActive
+                                ? 'bg-blue-600 text-white'
+                                : 'bg-slate-100 text-slate-500'
+                            }`}
+                          >
+                            {preset.badge}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                          {preset.description}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Controles de Texto e Elementos */}
+              {activeEffects.enabled && (
+                <>
+                  <div className="space-y-2.5 pt-2 border-t border-slate-100">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Onde aplicar
+                    </p>
+                    <label className="flex items-center justify-between gap-2 p-2 rounded-lg border border-slate-200 bg-white cursor-pointer">
+                      <div className="min-w-0">
+                        <span className="text-xs font-semibold text-slate-800 block">
+                          Fade In em textos (palavra por palavra)
+                        </span>
+                        <span className="text-[10px] text-slate-500">
+                          Títulos, hero, chamadas e textos animados
+                        </span>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={activeEffects.textRevealEnabled}
+                        onChange={(e) =>
+                          updateEffects((prev) => ({
+                            ...prev,
+                            textRevealEnabled: e.target.checked,
+                          }))
+                        }
+                        className="accent-blue-700 w-4 h-4 shrink-0"
+                      />
+                    </label>
+
+                    <label className="flex items-center justify-between gap-2 p-2 rounded-lg border border-slate-200 bg-white cursor-pointer">
+                      <div className="min-w-0">
+                        <span className="text-xs font-semibold text-slate-800 block">
+                          Fade In em seções e elementos
+                        </span>
+                        <span className="text-[10px] text-slate-500">
+                          Banners, cards, grades, imagens e botões
+                        </span>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={activeEffects.elementRevealEnabled}
+                        onChange={(e) =>
+                          updateEffects((prev) => ({
+                            ...prev,
+                            elementRevealEnabled: e.target.checked,
+                          }))
+                        }
+                        className="accent-blue-700 w-4 h-4 shrink-0"
+                      />
+                    </label>
+                  </div>
+
+                  {/* Tipo de animação dos elementos */}
+                  {activeEffects.elementRevealEnabled && (
+                    <div className="space-y-2 pt-2 border-t border-slate-100">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        Animação dos elementos
+                      </p>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {(
+                          [
+                            { id: 'fade-blur-up', label: 'Fade + Blur' },
+                            { id: 'fade-up', label: 'Subir suave' },
+                            { id: 'fade-in', label: 'Fade puro' },
+                            { id: 'zoom-soft', label: 'Zoom suave' },
+                            { id: 'slide-left', label: 'Da direita' },
+                            { id: 'slide-right', label: 'Da esquerda' },
+                          ] as Array<{ id: BuilderScrollEffectStyle; label: string }>
+                        ).map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => {
+                              updateEffects((prev) => ({
+                                ...prev,
+                                elementEffect: opt.id,
+                              }));
+                              onReplayEffects?.();
+                            }}
+                            className={`py-2 px-2 rounded-lg border text-[11px] font-bold transition-colors ${
+                              activeEffects.elementEffect === opt.id
+                                ? 'border-blue-600 bg-blue-50 text-blue-700'
+                                : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Ajustes finos */}
+                  <div className="space-y-3 pt-2 border-t border-slate-100">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Ajuste fino do movimento
+                    </p>
+
+                    <div>
+                      <div className="flex justify-between text-[11px] mb-1">
+                        <span className="font-semibold text-slate-600">Desfoque (Blur)</span>
+                        <span className="font-mono text-slate-500">{activeEffects.blur}px</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={20}
+                        step={1}
+                        value={activeEffects.blur}
+                        onChange={(e) =>
+                          updateEffects((prev) => ({ ...prev, blur: Number(e.target.value) }))
+                        }
+                        className="w-full accent-blue-700"
+                      />
+                    </div>
+
+                    <div>
+                      <div className="flex justify-between text-[11px] mb-1">
+                        <span className="font-semibold text-slate-600">Deslocamento vertical</span>
+                        <span className="font-mono text-slate-500">{activeEffects.yOffset}px</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={48}
+                        step={2}
+                        value={activeEffects.yOffset}
+                        onChange={(e) =>
+                          updateEffects((prev) => ({ ...prev, yOffset: Number(e.target.value) }))
+                        }
+                        className="w-full accent-blue-700"
+                      />
+                    </div>
+
+                    <div>
+                      <div className="flex justify-between text-[11px] mb-1">
+                        <span className="font-semibold text-slate-600">Duração</span>
+                        <span className="font-mono text-slate-500">
+                          {activeEffects.duration.toFixed(2)}s
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0.3}
+                        max={1.4}
+                        step={0.05}
+                        value={activeEffects.duration}
+                        onChange={(e) =>
+                          updateEffects((prev) => ({
+                            ...prev,
+                            duration: Number(e.target.value),
+                          }))
+                        }
+                        className="w-full accent-blue-700"
+                      />
+                    </div>
+
+                    <div>
+                      <div className="flex justify-between text-[11px] mb-1">
+                        <span className="font-semibold text-slate-600">Ritmo entre palavras</span>
+                        <span className="font-mono text-slate-500">
+                          {Math.round(activeEffects.stagger * 1000)}ms
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0.015}
+                        max={0.1}
+                        step={0.005}
+                        value={activeEffects.stagger}
+                        onChange={(e) =>
+                          updateEffects((prev) => ({
+                            ...prev,
+                            stagger: Number(e.target.value),
+                          }))
+                        }
+                        className="w-full accent-blue-700"
+                      />
+                    </div>
+
+                    <div>
+                      <div className="flex justify-between text-[11px] mb-1">
+                        <span className="font-semibold text-slate-600">Atraso inicial</span>
+                        <span className="font-mono text-slate-500">
+                          {activeEffects.delay.toFixed(2)}s
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={0.6}
+                        step={0.05}
+                        value={activeEffects.delay}
+                        onChange={(e) =>
+                          updateEffects((prev) => ({ ...prev, delay: Number(e.target.value) }))
+                        }
+                        className="w-full accent-blue-700"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Comportamento ao rolar / editor */}
+                  <div className="space-y-2 pt-2 border-t border-slate-100">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Comportamento
+                    </p>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => updateEffects((prev) => ({ ...prev, once: true }), false)}
+                        className={`py-2 px-2 rounded-lg border text-[11px] font-bold ${
+                          activeEffects.once
+                            ? 'border-blue-600 bg-blue-50 text-blue-700'
+                            : 'border-slate-200 text-slate-600'
+                        }`}
+                      >
+                        1x ao aparecer
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => updateEffects((prev) => ({ ...prev, once: false }), false)}
+                        className={`py-2 px-2 rounded-lg border text-[11px] font-bold ${
+                          !activeEffects.once
+                            ? 'border-blue-600 bg-blue-50 text-blue-700'
+                            : 'border-slate-200 text-slate-600'
+                        }`}
+                      >
+                        Sempre ao rolar
+                      </button>
+                    </div>
+
+                    <label className="flex items-center justify-between gap-2 py-1 cursor-pointer">
+                      <span className="text-[11px] font-medium text-slate-700">
+                        Animar ao arrastar e rolar no editor
+                      </span>
+                      <input
+                        type="checkbox"
+                        checked={activeEffects.previewInEditor}
+                        onChange={(e) =>
+                          updateEffects(
+                            (prev) => ({ ...prev, previewInEditor: e.target.checked }),
+                            false
+                          )
+                        }
+                        className="accent-blue-700"
+                      />
+                    </label>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* ABA 6: TEMPLATES */}
         {activeTab === 'templates' && (
           <div className="flex flex-col h-full overflow-hidden">
             <div className="p-3 border-b border-slate-100 space-y-2.5">

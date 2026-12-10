@@ -65,7 +65,14 @@ import {
   applyDocumentScrollbarColor,
   ensureAllowedStoreFontLoaded,
 } from '../../src/lib/applyStoreBranding';
-import { sanitizeDeliveryLocation } from '../../packages/validation';
+import {
+  DEFAULT_BUILDER_EFFECTS_TOKENS,
+  sanitizeDeliveryLocation,
+} from '../../packages/validation';
+import {
+  RevealElement,
+  type RevealElementVariant,
+} from '../../src/components/ui/reveal-text';
 import { useAppContext } from '../../store';
 import {
   CartItem,
@@ -108,6 +115,8 @@ interface BuilderRendererProps {
   ) => void;
   onResizeSectionHeight?: (sectionId: string, elementId: string, nextHeight: number) => void;
   isDraggingFromCatalog?: boolean;
+  effectsReplayKey?: number;
+  sectionDropNonces?: Record<string, number>;
 }
 
 function formatMoney(value: number): string {
@@ -192,6 +201,8 @@ interface SortableCanvasSectionProps {
   ) => void;
   onResizeSectionHeight?: (sectionId: string, elementId: string, nextHeight: number) => void;
   renderCtx: BuilderElementRenderContext;
+  effectsReplayKey?: number;
+  sectionDropNonce?: number;
 }
 
 const SortableCanvasSection: React.FC<SortableCanvasSectionProps> = ({
@@ -212,6 +223,8 @@ const SortableCanvasSection: React.FC<SortableCanvasSectionProps> = ({
   onInlineUpdateElementProps,
   onResizeSectionHeight,
   renderCtx,
+  effectsReplayKey = 0,
+  sectionDropNonce = 0,
 }) => {
   const {
     attributes,
@@ -283,6 +296,38 @@ const SortableCanvasSection: React.FC<SortableCanvasSectionProps> = ({
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
   };
+
+  const activeEffects = {
+    ...DEFAULT_BUILDER_EFFECTS_TOKENS,
+    ...(renderCtx.tokens.effects || {}),
+  };
+  const isDropTriggered = sectionDropNonce > 0;
+  const isManualCanvasReplay = mode === 'editor' && effectsReplayKey > 0;
+  const rawSectionEffect = section.settings.animation?.effect;
+  const isTopChrome =
+    section.kind === 'store_header' || section.kind === 'announcement_bar';
+  const isPureRevealTextSection =
+    section.elements.length === 1 &&
+    section.elements[0]?.type === 'reveal_text' &&
+    (!rawSectionEffect || rawSectionEffect === 'inherit');
+
+  const effectiveSectionVariant: RevealElementVariant =
+    rawSectionEffect && rawSectionEffect !== 'inherit'
+      ? rawSectionEffect
+      : isTopChrome || isPureRevealTextSection
+        ? 'none'
+        : activeEffects.elementRevealEnabled
+          ? activeEffects.elementEffect
+          : 'none';
+
+  const shouldAnimateSection =
+    !isDragging &&
+    effectiveSectionVariant !== 'none' &&
+    (isDropTriggered ||
+      isManualCanvasReplay ||
+      (activeEffects.enabled && (mode !== 'editor' || activeEffects.previewInEditor)));
+
+  const sectionRevealKey = `${section.id}-${effectsReplayKey}-${sectionDropNonce}-${effectiveSectionVariant}-${activeEffects.preset}`;
 
   return (
     <section
@@ -425,14 +470,23 @@ const SortableCanvasSection: React.FC<SortableCanvasSectionProps> = ({
         </div>
       )}
 
-      <div
+      <RevealElement
+        key={sectionRevealKey}
+        variant={effectiveSectionVariant}
+        enabled={shouldAnimateSection}
+        immediate={isDropTriggered || isManualCanvasReplay}
+        blur={activeEffects.blur}
+        yOffset={activeEffects.yOffset}
+        duration={activeEffects.duration}
+        delay={section.settings.animation?.delay ?? activeEffects.delay}
+        once={activeEffects.once}
         style={{
           maxWidth: containerMaxWidth,
           gap: `${section.settings.gap}px`,
         }}
         className={`relative z-10 mx-auto w-full ${layoutClass}`}
       >
-        {section.elements.map((el) => {
+        {section.elements.map((el, elIdx) => {
           const elVisible = !el.hidden && el.visibility[device] !== false;
           if (!elVisible && mode !== 'editor') return null;
 
@@ -440,6 +494,30 @@ const SortableCanvasSection: React.FC<SortableCanvasSectionProps> = ({
             selection?.kind === 'element' &&
             selection.sectionId === section.id &&
             selection.elementId === el.id;
+
+          const elAnimOverride = el.style.animation?.effect;
+          const hasExplicitElEffect =
+            Boolean(elAnimOverride) && elAnimOverride !== 'inherit' && elAnimOverride !== 'none';
+          const shouldAnimateElement =
+            !isDragging &&
+            hasExplicitElEffect &&
+            (isDropTriggered ||
+              isManualCanvasReplay ||
+              (activeEffects.enabled && (mode !== 'editor' || activeEffects.previewInEditor)));
+
+          const elementContent = (
+            <BuilderElementRenderer
+              element={el}
+              ctx={{
+                ...renderCtx,
+                effectsReplayKey: effectsReplayKey + sectionDropNonce,
+                immediateReveal: isDropTriggered || isManualCanvasReplay,
+                onInlineUpdateProps: onInlineUpdateElementProps
+                  ? (elementId, patch) => onInlineUpdateElementProps(section.id, elementId, patch)
+                  : undefined,
+              }}
+            />
+          );
 
           return (
             <div
@@ -477,19 +555,27 @@ const SortableCanvasSection: React.FC<SortableCanvasSectionProps> = ({
                 </button>
               )}
 
-              <BuilderElementRenderer
-                element={el}
-                ctx={{
-                  ...renderCtx,
-                  onInlineUpdateProps: onInlineUpdateElementProps
-                    ? (elementId, patch) => onInlineUpdateElementProps(section.id, elementId, patch)
-                    : undefined,
-                }}
-              />
+              {shouldAnimateElement ? (
+                <RevealElement
+                  key={`${el.id}-${effectsReplayKey}-${sectionDropNonce}-${elAnimOverride}`}
+                  variant={elAnimOverride as RevealElementVariant}
+                  enabled={shouldAnimateElement}
+                  immediate={isDropTriggered || isManualCanvasReplay}
+                  blur={activeEffects.blur}
+                  yOffset={activeEffects.yOffset}
+                  duration={activeEffects.duration}
+                  delay={el.style.animation?.delay ?? elIdx * 0.06}
+                  once={activeEffects.once}
+                >
+                  {elementContent}
+                </RevealElement>
+              ) : (
+                elementContent
+              )}
             </div>
           );
         })}
-      </div>
+      </RevealElement>
 
       {/* Alça visual de redimensionamento vertical para Hero e Espaçador */}
       {mode === 'editor' && isSectionSelected && resizableElement && onResizeSectionHeight && (
@@ -526,6 +612,8 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
   onInlineUpdateElementProps,
   onResizeSectionHeight,
   isDraggingFromCatalog = false,
+  effectsReplayKey = 0,
+  sectionDropNonces,
 }) => {
   const {
     settings: globalSettings,
@@ -1195,6 +1283,7 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
     searchQuery,
     selectedCategory,
     wishlistIds,
+    effectsReplayKey,
     onSearchChange: (q) => {
       setSearchQuery(q);
       if (selectedProduct && q.trim().length > 0) {
@@ -2082,6 +2171,8 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                   onInlineUpdateElementProps={onInlineUpdateElementProps}
                   onResizeSectionHeight={onResizeSectionHeight}
                   renderCtx={renderCtx}
+                  effectsReplayKey={effectsReplayKey}
+                  sectionDropNonce={sectionDropNonces?.[section.id] || 0}
                 />
               </React.Fragment>
             ))}

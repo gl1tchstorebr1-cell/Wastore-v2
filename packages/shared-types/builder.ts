@@ -47,6 +47,7 @@ export type BuilderElementType =
   // Conteúdo e apresentação
   | 'heading'
   | 'text'
+  | 'reveal_text'
   | 'image'
   | 'gallery'
   | 'video'
@@ -149,11 +150,48 @@ export interface BuilderLayoutTokens {
   footerVariant: 'classic' | 'minimal' | 'columns' | 'dark' | 'shopify' | 'izakaya';
 }
 
+export type BuilderScrollEffectStyle =
+  | 'none'
+  | 'fade-blur-up'
+  | 'fade-up'
+  | 'fade-in'
+  | 'slide-left'
+  | 'slide-right'
+  | 'zoom-soft';
+
+export type BuilderEffectPresetId =
+  | 'editorial-blur'
+  | 'subtle-clean'
+  | 'cinematic'
+  | 'minimal-fade'
+  | 'off';
+
+export interface BuilderEffectsTokens {
+  enabled: boolean;
+  preset: BuilderEffectPresetId;
+  textRevealEnabled: boolean;
+  elementRevealEnabled: boolean;
+  elementEffect: BuilderScrollEffectStyle;
+  blur: number; // px (0..20)
+  yOffset: number; // px (0..48)
+  duration: number; // seconds (0.25..1.6)
+  stagger: number; // seconds (0.01..0.12)
+  delay: number; // seconds (0..0.8)
+  once: boolean;
+  previewInEditor: boolean;
+}
+
+export interface BuilderAnimationOverride {
+  effect: 'inherit' | BuilderScrollEffectStyle;
+  delay?: number; // seconds (0..1)
+}
+
 export interface BuilderDesignTokens {
   colors: BuilderColorTokens;
   typography: BuilderTypographyTokens;
   buttons: BuilderButtonTokens;
   layout: BuilderLayoutTokens;
+  effects?: BuilderEffectsTokens;
 }
 
 export interface BuilderElementStyle {
@@ -179,6 +217,7 @@ export interface BuilderElementStyle {
   buttonSize?: 'sm' | 'md' | 'lg';
   hoverEffect?: BuilderButtonHoverEffect;
   shadow?: 'none' | 'sm' | 'md' | 'lg';
+  animation?: BuilderAnimationOverride;
 }
 
 export interface BuilderElementNode {
@@ -206,6 +245,7 @@ export interface BuilderSectionSettings {
   gap: number; // 0..64
   borderRadius?: number;
   borderBottom?: boolean;
+  animation?: BuilderAnimationOverride;
 }
 
 export interface BuilderSectionNode {

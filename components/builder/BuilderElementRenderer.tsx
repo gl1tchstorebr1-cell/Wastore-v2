@@ -39,6 +39,8 @@ import type {
   BuilderElementNode,
   BuilderPageNode,
 } from '@shared';
+import { DEFAULT_BUILDER_EFFECTS_TOKENS } from '@validation';
+import { RevealText } from '../../src/components/ui/reveal-text';
 import type { Category, ChosenModifier, Coupon, Product, Review, StoreSettings } from '../../types';
 
 export interface BuilderElementRenderContext {
@@ -56,6 +58,8 @@ export interface BuilderElementRenderContext {
   searchQuery: string;
   selectedCategory: string;
   wishlistIds?: Set<string>;
+  effectsReplayKey?: number;
+  immediateReveal?: boolean;
   onSearchChange: (value: string) => void;
   onSelectCategory: (category: string) => void;
   onNavigatePage: (pageIdOrSlug: string) => void;
@@ -221,6 +225,25 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
   const [editingField, setEditingField] = useState<string | null>(null);
   const [cardSwatches, setCardSwatches] = useState<Record<string, SwatchOptionRef>>({});
   const [izakayaMobileMenuOpen, setIzakayaMobileMenuOpen] = useState(false);
+  const [localReplayKey, setLocalReplayKey] = useState(0);
+
+  const activeEffects = useMemo(
+    () => ({
+      ...DEFAULT_BUILDER_EFFECTS_TOKENS,
+      ...(tokens.effects || {}),
+    }),
+    [tokens.effects]
+  );
+
+  const elementAnimEffect = element.style.animation?.effect;
+  const elementAnimDelay = element.style.animation?.delay;
+  const shouldAnimateText =
+    activeEffects.enabled &&
+    activeEffects.textRevealEnabled &&
+    elementAnimEffect !== 'none' &&
+    (mode !== 'editor' || activeEffects.previewInEditor || Boolean(ctx.immediateReveal));
+
+  const textRevealKey = `${ctx.effectsReplayKey ?? 0}-${localReplayKey}-${activeEffects.preset}-${activeEffects.blur}-${activeEffects.yOffset}-${activeEffects.duration}-${activeEffects.stagger}`;
 
   // Estados dos filtros laterais estilo Shopify (para product_grid com showFacetedFilters)
   const [sortBy, setSortBy] = useState<'relevance' | 'price_asc' | 'price_desc' | 'discount'>(
@@ -422,7 +445,16 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
     value: string,
     className: string,
     style?: React.CSSProperties,
-    multiline = false
+    multiline = false,
+    revealOptions?: {
+      enabled?: boolean;
+      align?: 'left' | 'center' | 'right';
+      delay?: number;
+      blur?: number;
+      yOffset?: number;
+      duration?: number;
+      stagger?: number;
+    }
   ) => {
     if (mode === 'editor' && editingField === propKey && ctx.onInlineUpdateProps) {
       if (multiline) {
@@ -456,6 +488,8 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
       );
     }
 
+    const useReveal = Boolean(revealOptions?.enabled && value.trim().length > 0);
+
     return (
       <span
         onDoubleClick={(e) => {
@@ -466,9 +500,27 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
         }}
         title={mode === 'editor' ? 'Clique duas vezes para editar o texto diretamente' : undefined}
         style={style}
-        className={`${className} ${mode === 'editor' ? 'cursor-text' : ''}`}
+        className={`${className} ${mode === 'editor' ? 'cursor-text' : ''} ${useReveal ? 'block w-full' : ''}`}
       >
-        {value}
+        {useReveal ? (
+          <RevealText
+            key={`${element.id}-${propKey}-${textRevealKey}`}
+            as="span"
+            inheritStyle
+            align={revealOptions?.align || 'left'}
+            blur={revealOptions?.blur ?? activeEffects.blur}
+            yOffset={revealOptions?.yOffset ?? activeEffects.yOffset}
+            duration={revealOptions?.duration ?? activeEffects.duration}
+            stagger={revealOptions?.stagger ?? activeEffects.stagger}
+            delay={revealOptions?.delay ?? (elementAnimDelay ?? activeEffects.delay)}
+            once={activeEffects.once}
+            immediate={Boolean(ctx.immediateReveal) || localReplayKey > 0}
+          >
+            {value}
+          </RevealText>
+        ) : (
+          value
+        )}
       </span>
     );
   };
@@ -1671,9 +1723,12 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
                         : `${Math.max(40, Math.min(54, typography.headingSize + 6))}px`,
                     lineHeight: 1.08,
                   }}
-                  className="font-light uppercase tracking-[0.22em]"
+                  className="font-light uppercase tracking-[0.22em] w-full"
                 >
-                  {renderInlineEditable('title', title, '')}
+                  {renderInlineEditable('title', title, '', undefined, false, {
+                    enabled: shouldAnimateText,
+                    align: 'center',
+                  })}
                 </h1>
 
                 {brandSubtitle && (
@@ -1690,7 +1745,12 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
                     style={{ color: 'rgba(242,242,242,0.88)' }}
                     className="mt-5 text-[12px] sm:text-[13.5px] font-light uppercase tracking-[0.28em] leading-relaxed max-w-[360px]"
                   >
-                    {renderInlineEditable('subtitle', subtitle || eyebrow, '', undefined, true)}
+                    {renderInlineEditable('subtitle', subtitle || eyebrow, '', undefined, true, {
+                      enabled: shouldAnimateText,
+                      align: 'center',
+                      delay: (elementAnimDelay ?? activeEffects.delay) + 0.14,
+                      stagger: Math.max(0.015, activeEffects.stagger * 0.65),
+                    })}
                   </p>
                 )}
 
@@ -1779,11 +1839,19 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
                   }}
                   className="font-extrabold tracking-tight"
                 >
-                  {renderInlineEditable('title', title, '')}
+                  {renderInlineEditable('title', title, '', undefined, false, {
+                    enabled: shouldAnimateText,
+                    align: 'left',
+                  })}
                 </h1>
                 {subtitle && (
                   <p className="text-sm sm:text-base text-white/85 leading-relaxed max-w-lg">
-                    {renderInlineEditable('subtitle', subtitle, '', undefined, true)}
+                    {renderInlineEditable('subtitle', subtitle, '', undefined, true, {
+                      enabled: shouldAnimateText,
+                      align: 'left',
+                      delay: (elementAnimDelay ?? activeEffects.delay) + 0.14,
+                      stagger: Math.max(0.015, activeEffects.stagger * 0.6),
+                    })}
                   </p>
                 )}
                 {ctaText && (
@@ -1837,11 +1905,19 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
                   fontSize: device === 'mobile' ? '26px' : `${typography.headingSize}px`,
                 }}
               >
-                {renderInlineEditable('title', title, '')}
+                {renderInlineEditable('title', title, '', undefined, false, {
+                  enabled: shouldAnimateText,
+                  align: 'left',
+                })}
               </h1>
               {subtitle && (
                 <p className="text-sm sm:text-base text-white/85 max-w-xl">
-                  {renderInlineEditable('subtitle', subtitle, '', undefined, true)}
+                  {renderInlineEditable('subtitle', subtitle, '', undefined, true, {
+                    enabled: shouldAnimateText,
+                    align: 'left',
+                    delay: (elementAnimDelay ?? activeEffects.delay) + 0.14,
+                    stagger: Math.max(0.015, activeEffects.stagger * 0.6),
+                  })}
                 </p>
               )}
               {ctaText && (
@@ -1892,7 +1968,10 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
                 fontSize: device === 'mobile' ? '28px' : `${typography.headingSize}px`,
               }}
             >
-              {renderInlineEditable('title', title, '')}
+              {renderInlineEditable('title', title, '', undefined, false, {
+                enabled: shouldAnimateText,
+                align: heroLayout === 'centered' ? 'center' : 'left',
+              })}
             </h1>
             {subtitle && (
               <p
@@ -3611,10 +3690,14 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
     case 'heading': {
       const text = String(element.props.text || 'Título');
       const fontSize = element.style.fontSize || typography.headingSize;
+      const align = element.style.textAlign || 'left';
       return (
-        <div style={{ textAlign: element.style.textAlign || 'left' }}>
+        <div style={{ textAlign: align }}>
           <h2 style={{ ...headingStyle, fontSize: `${fontSize}px` }}>
-            {renderInlineEditable('text', text, '')}
+            {renderInlineEditable('text', text, '', undefined, false, {
+              enabled: shouldAnimateText,
+              align,
+            })}
           </h2>
         </div>
       );
@@ -3623,16 +3706,218 @@ export const BuilderElementRenderer: React.FC<BuilderElementRendererProps> = ({ 
     case 'text': {
       const text = String(element.props.text || '');
       const fontSize = element.style.fontSize || typography.bodySize;
+      const align = element.style.textAlign || 'left';
       return (
         <p
           style={{
             ...bodyStyle,
             fontSize: `${fontSize}px`,
-            textAlign: element.style.textAlign || 'left',
+            textAlign: align,
           }}
         >
-          {renderInlineEditable('text', text, '', undefined, true)}
+          {renderInlineEditable('text', text, '', undefined, true, {
+            enabled: shouldAnimateText,
+            align,
+            stagger: Math.max(0.014, activeEffects.stagger * 0.55),
+          })}
         </p>
+      );
+    }
+
+    case 'reveal_text': {
+      const eyebrow = String(element.props.eyebrow || '');
+      const headline = String(
+        element.props.text || 'Cada detalhe foi pensado para encantar seus clientes.'
+      );
+      const subtitle = String(element.props.subtitle || '');
+      const size = String(element.props.size || 'display') as
+        | 'sm'
+        | 'base'
+        | 'lg'
+        | 'xl'
+        | '2xl'
+        | 'display'
+        | 'huge';
+      const align = (String(element.props.align || element.style.textAlign || 'center') as
+        | 'left'
+        | 'center'
+        | 'right');
+      const blurVal =
+        typeof element.props.blur === 'number' ? element.props.blur : activeEffects.blur;
+      const yOffsetVal =
+        typeof element.props.yOffset === 'number' ? element.props.yOffset : activeEffects.yOffset;
+      const durationVal =
+        typeof element.props.duration === 'number'
+          ? element.props.duration
+          : activeEffects.duration;
+      const staggerVal =
+        typeof element.props.stagger === 'number'
+          ? element.props.stagger
+          : activeEffects.stagger;
+      const delayVal =
+        typeof element.props.delay === 'number'
+          ? element.props.delay
+          : elementAnimDelay ?? activeEffects.delay;
+      const eyebrowColor = String(element.props.eyebrowColor || colors.primary);
+      const textColor = element.style.textColor || colors.textPrimary;
+      const subtitleColor = colors.textSecondary;
+      const blockBg = element.style.backgroundColor;
+      const blockRadius = element.style.borderRadius ?? layout.cardRadius;
+      const padY = element.style.paddingY ?? 36;
+      const padX = element.style.paddingX ?? 20;
+
+      const alignFlexClass =
+        align === 'left'
+          ? 'items-start text-left'
+          : align === 'right'
+            ? 'items-end text-right'
+            : 'items-center text-center';
+
+      const revealEnabledForBlock =
+        elementAnimEffect !== 'none' &&
+        (mode !== 'editor' || activeEffects.previewInEditor || Boolean(ctx.immediateReveal) || localReplayKey > 0);
+      const isImmediate = Boolean(ctx.immediateReveal) || localReplayKey > 0;
+      const blockReplayKey = `${element.id}-${textRevealKey}-${blurVal}-${yOffsetVal}-${durationVal}-${staggerVal}-${delayVal}-${size}-${align}`;
+
+      return (
+        <div
+          style={{
+            backgroundColor: blockBg || undefined,
+            borderRadius: blockBg ? `${blockRadius}px` : undefined,
+            paddingTop: `${padY}px`,
+            paddingBottom: `${padY}px`,
+            paddingLeft: `${padX}px`,
+            paddingRight: `${padX}px`,
+          }}
+          className={`relative group/reveal flex flex-col ${alignFlexClass} gap-4 w-full`}
+        >
+          {mode === 'editor' && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setLocalReplayKey((k) => k + 1);
+              }}
+              title="Reproduzir efeito de fade in"
+              className="absolute top-2 left-2 z-20 inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-900/85 hover:bg-slate-900 text-white text-[10px] font-semibold shadow opacity-0 group-hover/reveal:opacity-100 transition-opacity"
+            >
+              <Play className="w-2.5 h-2.5" />
+              <span>Testar efeito</span>
+            </button>
+          )}
+
+          {eyebrow && (
+            <div
+              style={{
+                color: eyebrowColor,
+                fontFamily: `'${typography.buttonFont}', sans-serif`,
+              }}
+              className="text-[11px] sm:text-xs font-bold uppercase tracking-[0.22em] max-w-2xl w-full"
+            >
+              {renderInlineEditable('eyebrow', eyebrow, '', undefined, false, {
+                enabled: revealEnabledForBlock,
+                align,
+                blur: Math.max(4, Math.round(blurVal * 0.6)),
+                yOffset: Math.round(yOffsetVal * 0.6),
+                duration: Math.max(0.45, durationVal * 0.8),
+                stagger: Math.max(0.015, staggerVal * 0.5),
+                delay: delayVal,
+              })}
+            </div>
+          )}
+
+          <div
+            style={{
+              ...headingStyle,
+              color: textColor,
+            }}
+            className="w-full"
+          >
+            {mode === 'editor' && editingField === 'text' && ctx.onInlineUpdateProps ? (
+              renderInlineEditable('text', headline, 'text-2xl sm:text-3xl font-bold', undefined, true)
+            ) : (
+              <div
+                onDoubleClick={(e) => {
+                  if (mode === 'editor' && ctx.onInlineUpdateProps) {
+                    e.stopPropagation();
+                    setEditingField('text');
+                  }
+                }}
+                title={mode === 'editor' ? 'Clique duas vezes para editar o texto' : undefined}
+                className={mode === 'editor' ? 'cursor-text w-full' : 'w-full'}
+              >
+                {revealEnabledForBlock ? (
+                  <RevealText
+                    key={blockReplayKey}
+                    as="h2"
+                    size={size}
+                    align={align}
+                    blur={blurVal}
+                    yOffset={yOffsetVal}
+                    duration={durationVal}
+                    stagger={staggerVal}
+                    delay={delayVal + (eyebrow ? 0.12 : 0)}
+                    once={activeEffects.once}
+                    immediate={isImmediate}
+                    className="px-0"
+                    style={{
+                      fontFamily: `'${element.style.fontFamily || typography.headingFont}', sans-serif`,
+                      fontWeight: element.style.fontWeight ?? typography.headingWeight,
+                      color: textColor,
+                      maxWidth: '100%',
+                    }}
+                  >
+                    {headline}
+                  </RevealText>
+                ) : (
+                  <h2
+                    style={{
+                      fontFamily: `'${element.style.fontFamily || typography.headingFont}', sans-serif`,
+                      fontWeight: element.style.fontWeight ?? typography.headingWeight,
+                      color: textColor,
+                      fontSize:
+                        size === 'huge'
+                          ? 'clamp(2.5rem, 7vw, 5.5rem)'
+                          : size === 'display' || size === '2xl'
+                            ? 'clamp(2rem, 5vw, 4rem)'
+                            : size === 'xl'
+                              ? 'clamp(1.75rem, 4vw, 2.75rem)'
+                              : size === 'lg'
+                                ? 'clamp(1.375rem, 3vw, 2rem)'
+                                : size === 'base'
+                                  ? 'clamp(1rem, 2vw, 1.375rem)'
+                                  : 'clamp(0.875rem, 1.5vw, 1.125rem)',
+                      lineHeight: 1.18,
+                      textAlign: align,
+                    }}
+                  >
+                    {headline}
+                  </h2>
+                )}
+              </div>
+            )}
+          </div>
+
+          {subtitle && (
+            <div
+              style={{
+                ...bodyStyle,
+                color: subtitleColor,
+              }}
+              className="text-sm sm:text-base max-w-2xl leading-relaxed w-full"
+            >
+              {renderInlineEditable('subtitle', subtitle, '', undefined, true, {
+                enabled: revealEnabledForBlock,
+                align,
+                blur: Math.max(4, Math.round(blurVal * 0.7)),
+                yOffset: Math.round(yOffsetVal * 0.7),
+                duration: durationVal,
+                stagger: Math.max(0.015, staggerVal * 0.6),
+                delay: delayVal + 0.28,
+              })}
+            </div>
+          )}
+        </div>
       );
     }
 
