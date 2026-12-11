@@ -250,8 +250,11 @@ export const OrderTracking: React.FC = () => {
   }, [trackingTheme.headingFont, trackingTheme.bodyFont, trackingTheme.buttonFont]);
 
   useEffect(() => {
-    return applyDocumentScrollbarColor(trackingTheme.primary);
-  }, [trackingTheme.primary]);
+    return applyDocumentScrollbarColor({
+      backgroundColor: trackingTheme.bg,
+      isDark: trackingTheme.isDark,
+    });
+  }, [trackingTheme.bg, trackingTheme.isDark]);
 
   const backToStoreHref = '/';
   const backToStoreLabel = 'Voltar para a loja';

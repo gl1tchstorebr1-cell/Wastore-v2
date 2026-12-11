@@ -769,15 +769,20 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
     setGeoFeedback(null);
   };
 
-  // Cor efetiva da barra de rolagem (cor personalizada no editor ou cor primária da loja)
-  const effectiveScrollbarColor =
-    builderDoc.tokens.colors.scrollbarColor || builderDoc.tokens.colors.primary;
+  // Cor personalizada da barra de rolagem apenas se o lojista definiu explicitamente no editor;
+  // por padrão usa um tom neutro discreto adaptado ao fundo claro/escuro do template.
+  const customScrollbarColor = builderDoc.tokens.colors.scrollbarColor || null;
+  const isDocBackgroundDark = isHexDark(builderDoc.tokens.colors.background);
 
-  // Sincroniza a cor da barra de rolagem do documento na vitrine pública (e restaura ao sair)
+  // Sincroniza a barra de rolagem e o fundo do documento na vitrine pública (e restaura ao sair)
   useEffect(() => {
     if (mode !== 'public') return;
-    return applyDocumentScrollbarColor(effectiveScrollbarColor);
-  }, [mode, effectiveScrollbarColor]);
+    return applyDocumentScrollbarColor({
+      thumbColor: customScrollbarColor,
+      backgroundColor: builderDoc.tokens.colors.background,
+      isDark: isDocBackgroundDark,
+    });
+  }, [mode, customScrollbarColor, builderDoc.tokens.colors.background, isDocBackgroundDark]);
 
   // Fecha o lightbox de zoom ao pressionar Esc
   useEffect(() => {
@@ -1467,6 +1472,13 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
     isDark: isDarkTheme,
   };
 
+  const resolvedScrollbarThumb =
+    customScrollbarColor ||
+    (isDarkTheme ? 'rgba(255, 255, 255, 0.22)' : 'rgba(15, 23, 42, 0.22)');
+  const resolvedScrollbarHover =
+    customScrollbarColor ||
+    (isDarkTheme ? 'rgba(255, 255, 255, 0.38)' : 'rgba(15, 23, 42, 0.4)');
+
   const tokenCssVars: React.CSSProperties = {
     backgroundColor: themeColors.background,
     color: themeColors.textPrimary,
@@ -1477,8 +1489,9 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
     ['--builder-accent' as string]: themeColors.accent,
     ['--builder-bg' as string]: themeColors.background,
     ['--builder-surface' as string]: themeColors.surface,
-    ['--scrollbar-thumb' as string]: effectiveScrollbarColor,
-    ['--scrollbar-thumb-hover' as string]: effectiveScrollbarColor,
+    ['--scrollbar-thumb' as string]: resolvedScrollbarThumb,
+    ['--scrollbar-thumb-hover' as string]: resolvedScrollbarHover,
+    ['--scrollbar-track' as string]: themeColors.background,
   };
 
   const sectionIds = currentPage ? currentPage.sections.map((s) => s.id) : [];

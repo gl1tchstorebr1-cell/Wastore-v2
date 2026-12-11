@@ -798,7 +798,7 @@ export const BuilderLeftPanel: React.FC<BuilderLeftPanelProps> = ({
                       </div>
                     ))}
 
-                    {/* Cor personalizada da Scrollbar (por padrão acompanha a cor primária) */}
+                    {/* Cor personalizada da Scrollbar (por padrão neutra e discreta) */}
                     <div className="pt-2.5 mt-2.5 border-t border-slate-100 space-y-1.5">
                       <div className="flex items-center justify-between gap-2">
                         <div>
@@ -808,13 +808,13 @@ export const BuilderLeftPanel: React.FC<BuilderLeftPanelProps> = ({
                           <span className="text-[10px] text-slate-400">
                             {tokens.colors.scrollbarColor
                               ? 'Cor personalizada'
-                              : 'Acompanha a cor primária'}
+                              : 'Neutro padrão (automático)'}
                           </span>
                         </div>
                         <div className="flex items-center gap-1.5">
                           <input
                             type="color"
-                            value={tokens.colors.scrollbarColor || tokens.colors.primary}
+                            value={tokens.colors.scrollbarColor || '#64748B'}
                             onChange={(e) => {
                               const val = e.target.value.toUpperCase();
                               onUpdateTokens((prev) => ({
@@ -826,10 +826,17 @@ export const BuilderLeftPanel: React.FC<BuilderLeftPanelProps> = ({
                           />
                           <input
                             type="text"
-                            value={tokens.colors.scrollbarColor || tokens.colors.primary}
+                            value={tokens.colors.scrollbarColor || ''}
+                            placeholder="Padrão"
                             onChange={(e) => {
                               const val = e.target.value;
-                              if (/^#[0-9A-Fa-f]{0,6}$/.test(val)) {
+                              if (val === '') {
+                                onUpdateTokens((prev) => {
+                                  const nextColors = { ...prev.colors };
+                                  delete nextColors.scrollbarColor;
+                                  return { ...prev, colors: nextColors };
+                                });
+                              } else if (/^#[0-9A-Fa-f]{0,6}$/.test(val)) {
                                 onUpdateTokens((prev) => ({
                                   ...prev,
                                   colors: { ...prev.colors, scrollbarColor: val.toUpperCase() },
@@ -852,7 +859,7 @@ export const BuilderLeftPanel: React.FC<BuilderLeftPanelProps> = ({
                           }
                           className="text-[11px] font-semibold text-blue-600 hover:text-blue-800"
                         >
-                          Voltar para a cor primária da loja
+                          Voltar para o padrão neutro
                         </button>
                       )}
                     </div>

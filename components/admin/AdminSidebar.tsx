@@ -25,6 +25,7 @@ import {
   QrCode,
   Contact,
   TrendingUp,
+  Printer,
 } from 'lucide-react';
 import type { AppPermission } from '@shared';
 import { sanitizeStoreLogoUrl, useAppContext } from '../../store';
@@ -51,6 +52,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: 'Início', path: '/admin', icon: LayoutDashboard, end: true, permission: 'store:read' },
       { label: 'Pedidos', path: '/admin/orders', icon: ShoppingBag, permission: 'orders:read' },
+      { label: 'Recibos & Impressora', path: '/admin/receipts', icon: Printer, permission: 'orders:read' },
       { label: 'Clientes (CRM)', path: '/admin/customers', icon: Contact, permission: 'orders:read' },
       { label: 'Rastreio', path: '/admin/tracking', icon: Link2, permission: 'orders:read' },
     ],

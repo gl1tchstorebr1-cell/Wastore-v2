@@ -13,13 +13,16 @@ import {
   Clock,
   ChevronRight,
   Eye,
+  Printer,
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { buildWhatsAppSendUrl } from '@rules';
 import { useAppContext } from '../store';
 import { Order, OrderStatus } from '../types';
 import { PageHeader, Button, Card, Badge, Input } from '../components/admin/AdminUI';
 import { OrderDeliveryBlock } from '../components/admin/OrderDeliveryBlock';
 import { ResponsiveModal } from '../components/ui/ResponsiveModal';
+import { ThermalPrintModal } from '../components/receipts/ThermalPrintModal';
 
 const STATUS_DOT: Record<string, string> = {
   [OrderStatus.NOVO]: 'bg-blue-500',
@@ -60,6 +63,7 @@ export const AdminOrders: React.FC = () => {
   const [activeTab, setActiveTab] = useState<OrderStatus>(OrderStatus.NOVO);
   const [search, setSearch] = useState('');
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+  const [printOrder, setPrintOrder] = useState<Order | null>(null);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
 
   const selectedOrder = useMemo(
@@ -239,6 +243,15 @@ export const AdminOrders: React.FC = () => {
               )}
               <button
                 type="button"
+                onClick={() => setPrintOrder(order)}
+                className="min-w-[40px] min-h-[40px] rounded-lg border border-gray-200 text-gray-600 hover:text-blue-700 hover:border-blue-200 hover:bg-blue-50 flex items-center justify-center transition-colors"
+                title="Imprimir notinha térmica"
+                aria-label="Imprimir notinha térmica"
+              >
+                <Printer className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
                 onClick={() => setSelectedOrderId(order.id)}
                 className="min-w-[40px] min-h-[40px] rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-50 flex items-center justify-center transition-colors"
                 title="Ver detalhes"
@@ -272,6 +285,12 @@ export const AdminOrders: React.FC = () => {
         icon={<ShoppingBag className="w-5 h-5" />}
         actions={
           <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <Link
+              to="/admin/receipts"
+              className="flex-1 sm:flex-none min-h-[40px] sm:min-h-[34px] px-3 py-1.5 rounded-xl border border-gray-200 bg-white text-gray-700 hover:bg-gray-50 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
+            >
+              <Printer className="w-4 h-4 text-blue-700" /> Impressora térmica
+            </Link>
             <Button variant="secondary" size="sm" onClick={handleSimulateOrder} className="flex-1 sm:flex-none">
               <BellPlus className="w-4 h-4" /> Simular pedido
             </Button>
@@ -400,18 +419,28 @@ export const AdminOrders: React.FC = () => {
         footer={
           selectedOrder && (
             <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-2">
-              {selectedOrder.customerPhone ? (
-                <a
-                  href={buildCustomerWhatsAppUrl(selectedOrder)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-4 py-2.5 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-100 hover:bg-gray-50 dark:hover:bg-slate-700 text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors"
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    const target = selectedOrder;
+                    setSelectedOrderId(null);
+                    setPrintOrder(target);
+                  }}
                 >
-                  <MessageCircle className="w-4 h-4" /> Falar no WhatsApp
-                </a>
-              ) : (
-                <div />
-              )}
+                  <Printer className="w-4 h-4" /> Imprimir notinha
+                </Button>
+                {selectedOrder.customerPhone && (
+                  <a
+                    href={buildCustomerWhatsAppUrl(selectedOrder)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-4 py-2.5 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-slate-100 hover:bg-gray-50 dark:hover:bg-slate-700 text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors"
+                  >
+                    <MessageCircle className="w-4 h-4" /> WhatsApp
+                  </a>
+                )}
+              </div>
               <div className="flex flex-col-reverse sm:flex-row gap-2">
                 {selectedOrder.status === OrderStatus.CANCELADO ? (
                   <Button
@@ -584,6 +613,8 @@ export const AdminOrders: React.FC = () => {
           pedido(s) listados?
         </p>
       </ResponsiveModal>
+      {/* Modal de impressão térmica */}
+      <ThermalPrintModal order={printOrder} onClose={() => setPrintOrder(null)} />
     </div>
   );
 };

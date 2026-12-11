@@ -84,33 +84,33 @@ export function mapSupabaseOrderRow(row: Record<string, unknown>): Order | null 
 export const frontendCommerceService = {
   // === VITRINE PÚBLICA ===
   async getPublicCommerce(): Promise<PublicCommercePayload | null> {
-    return apiClient.get<PublicCommercePayload | null>('/api/public/stores/commerce');
+    return apiClient.get<PublicCommercePayload | null>('/public/stores/commerce');
   },
 
   async createPublicOrder(order: Partial<Order>): Promise<Order | null> {
-    return apiClient.post<Order | null>('/api/public/stores/orders', order);
+    return apiClient.post<Order | null>('/public/stores/orders', order);
   },
 
   async getPublicOrderByCode(orderCode: string): Promise<Order | null> {
     return apiClient.get<Order | null>(
-      `/api/public/stores/orders/${encodeURIComponent(orderCode.trim())}`
+      `/public/stores/orders/${encodeURIComponent(orderCode.trim())}`
     );
   },
 
   async createPublicReview(review: Omit<Review, 'id' | 'createdAt'> & { id?: string }): Promise<Review | null> {
-    return apiClient.post<Review | null>('/api/public/stores/reviews', review);
+    return apiClient.post<Review | null>('/public/stores/reviews', review);
   },
 
   // === PAINEL ADMIN (AUTENTICADO SOB RLS) ===
   async getAdminCommerce(storeId: string, accessToken: string): Promise<AdminCommercePayload> {
-    return apiClient.get<AdminCommercePayload>(`/api/stores/${encodeURIComponent(storeId)}/commerce`, {
+    return apiClient.get<AdminCommercePayload>(`/stores/${encodeURIComponent(storeId)}/commerce`, {
       accessToken,
     });
   },
 
   async saveSettings(storeId: string, accessToken: string, settings: StoreSettings): Promise<void> {
     await apiClient.put(
-      `/api/stores/${encodeURIComponent(storeId)}/commerce/settings`,
+      `/stores/${encodeURIComponent(storeId)}/commerce/settings`,
       settings,
       { accessToken }
     );
@@ -118,7 +118,7 @@ export const frontendCommerceService = {
 
   async upsertCategory(storeId: string, accessToken: string, category: Category): Promise<void> {
     await apiClient.put(
-      `/api/stores/${encodeURIComponent(storeId)}/commerce/categories/${encodeURIComponent(category.id)}`,
+      `/stores/${encodeURIComponent(storeId)}/commerce/categories/${encodeURIComponent(category.id)}`,
       category,
       { accessToken }
     );
@@ -126,14 +126,14 @@ export const frontendCommerceService = {
 
   async deleteCategory(storeId: string, accessToken: string, categoryId: string): Promise<void> {
     await apiClient.delete(
-      `/api/stores/${encodeURIComponent(storeId)}/commerce/categories/${encodeURIComponent(categoryId)}`,
+      `/stores/${encodeURIComponent(storeId)}/commerce/categories/${encodeURIComponent(categoryId)}`,
       { accessToken }
     );
   },
 
   async upsertProduct(storeId: string, accessToken: string, product: Product): Promise<void> {
     await apiClient.put(
-      `/api/stores/${encodeURIComponent(storeId)}/commerce/products/${encodeURIComponent(product.id)}`,
+      `/stores/${encodeURIComponent(storeId)}/commerce/products/${encodeURIComponent(product.id)}`,
       product,
       { accessToken }
     );
@@ -141,7 +141,7 @@ export const frontendCommerceService = {
 
   async deleteProduct(storeId: string, accessToken: string, productId: string): Promise<void> {
     await apiClient.delete(
-      `/api/stores/${encodeURIComponent(storeId)}/commerce/products/${encodeURIComponent(productId)}`,
+      `/stores/${encodeURIComponent(storeId)}/commerce/products/${encodeURIComponent(productId)}`,
       { accessToken }
     );
   },
@@ -152,7 +152,7 @@ export const frontendCommerceService = {
     payload: { categories: Category[]; products: Product[] }
   ): Promise<void> {
     await apiClient.post(
-      `/api/stores/${encodeURIComponent(storeId)}/commerce/catalog/replace`,
+      `/stores/${encodeURIComponent(storeId)}/commerce/catalog/replace`,
       payload,
       { accessToken }
     );
@@ -160,7 +160,7 @@ export const frontendCommerceService = {
 
   async upsertCoupon(storeId: string, accessToken: string, coupon: Coupon): Promise<void> {
     await apiClient.put(
-      `/api/stores/${encodeURIComponent(storeId)}/commerce/coupons/${encodeURIComponent(coupon.id)}`,
+      `/stores/${encodeURIComponent(storeId)}/commerce/coupons/${encodeURIComponent(coupon.id)}`,
       coupon,
       { accessToken }
     );
@@ -168,7 +168,7 @@ export const frontendCommerceService = {
 
   async deleteCoupon(storeId: string, accessToken: string, couponId: string): Promise<void> {
     await apiClient.delete(
-      `/api/stores/${encodeURIComponent(storeId)}/commerce/coupons/${encodeURIComponent(couponId)}`,
+      `/stores/${encodeURIComponent(storeId)}/commerce/coupons/${encodeURIComponent(couponId)}`,
       { accessToken }
     );
   },
@@ -180,7 +180,7 @@ export const frontendCommerceService = {
     status: OrderStatus
   ): Promise<void> {
     await apiClient.patch(
-      `/api/stores/${encodeURIComponent(storeId)}/commerce/orders/${encodeURIComponent(orderId)}/status`,
+      `/stores/${encodeURIComponent(storeId)}/commerce/orders/${encodeURIComponent(orderId)}/status`,
       { status },
       { accessToken }
     );
@@ -193,21 +193,21 @@ export const frontendCommerceService = {
     paymentStatus: 'pending' | 'paid'
   ): Promise<void> {
     await apiClient.patch(
-      `/api/stores/${encodeURIComponent(storeId)}/commerce/orders/${encodeURIComponent(orderId)}/payment`,
+      `/stores/${encodeURIComponent(storeId)}/commerce/orders/${encodeURIComponent(orderId)}/payment`,
       { paymentStatus },
       { accessToken }
     );
   },
 
   async clearOrders(storeId: string, accessToken: string): Promise<void> {
-    await apiClient.delete(`/api/stores/${encodeURIComponent(storeId)}/commerce/orders`, {
+    await apiClient.delete(`/stores/${encodeURIComponent(storeId)}/commerce/orders`, {
       accessToken,
     });
   },
 
   async deleteReview(storeId: string, accessToken: string, reviewId: string): Promise<void> {
     await apiClient.delete(
-      `/api/stores/${encodeURIComponent(storeId)}/commerce/reviews/${encodeURIComponent(reviewId)}`,
+      `/stores/${encodeURIComponent(storeId)}/commerce/reviews/${encodeURIComponent(reviewId)}`,
       { accessToken }
     );
   },
@@ -218,7 +218,7 @@ export const frontendCommerceService = {
     payload: { phone: string; delta: number; name?: string }
   ): Promise<void> {
     await apiClient.post(
-      `/api/stores/${encodeURIComponent(storeId)}/commerce/points/adjust`,
+      `/stores/${encodeURIComponent(storeId)}/commerce/points/adjust`,
       payload,
       { accessToken }
     );
@@ -230,7 +230,7 @@ export const frontendCommerceService = {
     profile: CustomerCrmProfile
   ): Promise<void> {
     await apiClient.put(
-      `/api/stores/${encodeURIComponent(storeId)}/commerce/crm/${encodeURIComponent(profile.phoneKey)}`,
+      `/stores/${encodeURIComponent(storeId)}/commerce/crm/${encodeURIComponent(profile.phoneKey)}`,
       profile,
       { accessToken }
     );
@@ -238,7 +238,7 @@ export const frontendCommerceService = {
 
   async deleteCrmProfile(storeId: string, accessToken: string, phoneKey: string): Promise<void> {
     await apiClient.delete(
-      `/api/stores/${encodeURIComponent(storeId)}/commerce/crm/${encodeURIComponent(phoneKey)}`,
+      `/stores/${encodeURIComponent(storeId)}/commerce/crm/${encodeURIComponent(phoneKey)}`,
       { accessToken }
     );
   },
@@ -258,7 +258,7 @@ export const frontendCommerceService = {
     let controller: AbortController | null = null;
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 
-    const url = `${apiConfig.baseUrl.replace(/\/$/, '')}/api/stores/${encodeURIComponent(
+    const url = `${apiConfig.baseUrl.replace(/\/$/, '')}/stores/${encodeURIComponent(
       params.storeId
     )}/commerce/orders/stream`;
 

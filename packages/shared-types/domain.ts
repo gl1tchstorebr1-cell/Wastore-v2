@@ -94,6 +94,45 @@ export interface StoreSettings {
   upsell?: UpsellSettings;
   // Regras reais de entrega, frete e funcionamento
   deliveryRules?: DeliveryRulesConfig;
+  // Impressora térmica & recibos
+  receiptPrinter?: ThermalPrinterSettings;
+}
+
+export type ThermalPaperWidth = '58mm' | '80mm';
+export type ThermalFontSize = 'compact' | 'normal' | 'large';
+export type ReceiptTemplateMode = 'customer' | 'kitchen' | 'delivery';
+export type AutoPrintTicketMode = 'customer' | 'kitchen' | 'both';
+
+export interface ThermalPrinterSettings {
+  paperWidth: ThermalPaperWidth;
+  fontSize: ThermalFontSize;
+  defaultMode: ReceiptTemplateMode;
+  copies: number;
+  autoPrintNewOrders: boolean;
+  autoPrintMode: AutoPrintTicketMode;
+  showLogo: boolean;
+  showStoreDocument: boolean;
+  showStoreAddress: boolean;
+  showStoreWhatsapp: boolean;
+  showItemPricesOnKitchen: boolean;
+  showTrackingQrCode: boolean;
+  headerNote: string;
+  footerMessage: string;
+  cutPaper: boolean;
+  openCashDrawer: boolean;
+  feedLines: number;
+  serialBaudRate: number;
+}
+
+export interface ReceiptPrintRecord {
+  id: string;
+  orderId: string;
+  customerName: string;
+  mode: ReceiptTemplateMode | 'both';
+  channel: 'browser' | 'serial';
+  paperWidth: ThermalPaperWidth;
+  copies: number;
+  printedAt: string;
 }
 
 export type DeliveryFeeMode = 'fixed' | 'neighborhood' | 'distance';

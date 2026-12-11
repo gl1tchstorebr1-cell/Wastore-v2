@@ -11,10 +11,15 @@ import {
   Truck,
   X,
   ArrowRight,
+  Printer,
 } from 'lucide-react';
 import { useAppContext } from '../../store';
 import { useTheme } from '../../src/contexts/ThemeContext';
 import { Order, OrderStatus } from '../../types';
+import {
+  normalizeThermalPrinterSettings,
+  printThermalReceipt,
+} from '../../src/lib/thermalReceipt';
 
 const AUTO_DISMISS_MS = 10000;
 const MAX_VISIBLE_TOASTS = 4;
@@ -59,6 +64,7 @@ interface OrderToastCardProps {
   accentColor: string;
   onDismiss: (id: string) => void;
   onAccept: (id: string) => void;
+  onPrint: (order: Order) => void;
   onViewOrders: (id: string) => void;
 }
 
@@ -68,6 +74,7 @@ const OrderToastCard: React.FC<OrderToastCardProps> = ({
   accentColor,
   onDismiss,
   onAccept,
+  onPrint,
   onViewOrders,
 }) => {
   const [paused, setPaused] = useState(false);
@@ -241,12 +248,20 @@ const OrderToastCard: React.FC<OrderToastCardProps> = ({
             </button>
           )}
           <button
+            onClick={() => onPrint(order)}
+            title="Imprimir notinha térmica"
+            aria-label="Imprimir notinha térmica"
+            className="inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-xl text-xs font-semibold border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+          >
+            <Printer className="w-3.5 h-3.5" />
+          </button>
+          <button
             onClick={() => onViewOrders(order.id)}
             className={`${
               canAccept ? '' : 'flex-1'
             } inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors`}
           >
-            Ver pedidos
+            Ver
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
@@ -268,20 +283,35 @@ export const AdminOrderToast: React.FC = () => {
   const { theme } = useTheme();
   const navigate = useNavigate();
   const playedIdsRef = useRef<Set<string>>(new Set());
+  const autoPrintedIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     let hasNewToPlay = false;
+    const printerCfg = normalizeThermalPrinterSettings(settings.receiptPrinter);
+
     orderNotifications.forEach((order) => {
       if (!playedIdsRef.current.has(order.id)) {
         playedIdsRef.current.add(order.id);
         hasNewToPlay = true;
+      }
+
+      if (printerCfg.autoPrintNewOrders && !autoPrintedIdsRef.current.has(order.id)) {
+        autoPrintedIdsRef.current.add(order.id);
+        void printThermalReceipt({
+          order,
+          settings,
+          printerSettings: printerCfg,
+          mode: printerCfg.autoPrintMode,
+        }).catch(() => {
+          // Evita quebrar a notificação caso a impressora esteja desligada/bloqueada
+        });
       }
     });
 
     if (hasNewToPlay && orderSoundEnabled) {
       playOrderChime();
     }
-  }, [orderNotifications, orderSoundEnabled]);
+  }, [orderNotifications, orderSoundEnabled, settings]);
 
   const visibleNotifications = orderNotifications.slice(0, MAX_VISIBLE_TOASTS);
   const hiddenCount = Math.max(0, orderNotifications.length - MAX_VISIBLE_TOASTS);
@@ -289,6 +319,16 @@ export const AdminOrderToast: React.FC = () => {
   const handleAccept = async (orderId: string) => {
     await updateOrderStatus(orderId, OrderStatus.EM_PREPARACAO);
     dismissOrderNotification(orderId);
+  };
+
+  const handleQuickPrint = (order: Order) => {
+    const printerCfg = normalizeThermalPrinterSettings(settings.receiptPrinter);
+    void printThermalReceipt({
+      order,
+      settings,
+      printerSettings: printerCfg,
+      mode: printerCfg.autoPrintNewOrders ? printerCfg.autoPrintMode : printerCfg.defaultMode,
+    }).catch(() => {});
   };
 
   const handleViewOrders = (orderId: string) => {
@@ -328,6 +368,7 @@ export const AdminOrderToast: React.FC = () => {
                 accentColor={settings.primaryColor || '#1D4ED8'}
                 onDismiss={dismissOrderNotification}
                 onAccept={handleAccept}
+                onPrint={handleQuickPrint}
                 onViewOrders={handleViewOrders}
               />
             );

@@ -246,12 +246,12 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings, storeSl
     }
   }, [location.search, previewSettings, products, categories, addToCart]);
 
-  // Sincroniza a cor da barra de rolagem com a cor primária da loja na vitrine clássica
+  // Mantém a barra de rolagem limpa e neutra na vitrine clássica
   useEffect(() => {
     if (localPublishedBuilder && localPublishedBuilder.pages?.length > 0) return;
     if (previewSettings) return;
-    return applyDocumentScrollbarColor(settings.primaryColor);
-  }, [localPublishedBuilder, previewSettings, settings.primaryColor]);
+    return applyDocumentScrollbarColor({ backgroundColor: '#FFFFFF', isDark: false });
+  }, [localPublishedBuilder, previewSettings]);
 
   // Fecha o lightbox de zoom com Esc
   useEffect(() => {
@@ -631,8 +631,6 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings, storeSl
     '--primary-color': settings.primaryColor,
     '--btn-radius': `${settings.buttonRadius}px`,
     '--card-radius': `${settings.cardRadius}px`,
-    '--scrollbar-thumb': settings.primaryColor,
-    '--scrollbar-thumb-hover': settings.primaryColor,
   } as React.CSSProperties;
 
   // Clip path para borda rasgada realista (picote térmico industrial)

@@ -41,21 +41,73 @@ export function ensureAllowedStoreFontLoaded(fontFamily: AllowedStoreFont): void
   }
 }
 
-export function applyDocumentScrollbarColor(colorHex?: string): () => void {
-  if (typeof document === 'undefined' || !colorHex || !/^#[0-9A-Fa-f]{6}$/.test(colorHex)) {
+export interface DocumentScrollbarThemeOptions {
+  /** Cor personalizada escolhida explicitamente pelo usuário (opcional). */
+  thumbColor?: string | null;
+  /** Cor de fundo da página/template para evitar faixa branca na trilha da barra em temas escuros. */
+  backgroundColor?: string | null;
+  /** Define se o tema da página é escuro para escolher um tom neutro discreto e color-scheme correto. */
+  isDark?: boolean;
+}
+
+function isHexColor(value?: string | null): value is string {
+  return Boolean(value && /^#[0-9A-Fa-f]{6}$/.test(value));
+}
+
+export function applyDocumentScrollbarColor(
+  options?: string | DocumentScrollbarThemeOptions | null
+): () => void {
+  if (typeof document === 'undefined') {
     return () => {};
   }
+
+  const normalized: DocumentScrollbarThemeOptions =
+    typeof options === 'string' ? { thumbColor: options } : options || {};
+
   const root = document.documentElement;
+  const body = document.body;
   const prevThumb = root.style.getPropertyValue('--scrollbar-thumb');
   const prevHover = root.style.getPropertyValue('--scrollbar-thumb-hover');
-  root.style.setProperty('--scrollbar-thumb', colorHex);
-  root.style.setProperty('--scrollbar-thumb-hover', colorHex);
+  const prevTrack = root.style.getPropertyValue('--scrollbar-track');
+  const prevRootBg = root.style.backgroundColor;
+  const prevBodyBg = body?.style.backgroundColor ?? '';
+  const prevColorScheme = root.style.colorScheme;
+
+  const isDark = Boolean(normalized.isDark);
+  const customThumb = isHexColor(normalized.thumbColor) ? normalized.thumbColor : null;
+  const surfaceBg = isHexColor(normalized.backgroundColor) ? normalized.backgroundColor : null;
+
+  const thumbValue = customThumb
+    ? customThumb
+    : isDark
+      ? 'rgba(255, 255, 255, 0.22)'
+      : 'rgba(15, 23, 42, 0.22)';
+  const hoverValue = customThumb
+    ? customThumb
+    : isDark
+      ? 'rgba(255, 255, 255, 0.38)'
+      : 'rgba(15, 23, 42, 0.4)';
+
+  root.style.setProperty('--scrollbar-thumb', thumbValue);
+  root.style.setProperty('--scrollbar-thumb-hover', hoverValue);
+  root.style.setProperty('--scrollbar-track', surfaceBg || 'transparent');
+
+  if (surfaceBg) {
+    root.style.backgroundColor = surfaceBg;
+    if (body) body.style.backgroundColor = surfaceBg;
+  }
+  root.style.colorScheme = isDark ? 'dark' : 'light';
 
   return () => {
     if (prevThumb) root.style.setProperty('--scrollbar-thumb', prevThumb);
     else root.style.removeProperty('--scrollbar-thumb');
     if (prevHover) root.style.setProperty('--scrollbar-thumb-hover', prevHover);
     else root.style.removeProperty('--scrollbar-thumb-hover');
+    if (prevTrack) root.style.setProperty('--scrollbar-track', prevTrack);
+    else root.style.removeProperty('--scrollbar-track');
+    root.style.backgroundColor = prevRootBg;
+    if (body) body.style.backgroundColor = prevBodyBg;
+    root.style.colorScheme = prevColorScheme;
   };
 }
 
@@ -169,8 +221,6 @@ export function applyStoreVisualIdentityToDocument(identity: StoreVisualIdentity
     '--store-bg',
     '--store-text',
     '--store-font',
-    '--scrollbar-thumb',
-    '--scrollbar-thumb-hover',
   ] as const;
 
   const previousVars = new Map<string, string>();
@@ -185,8 +235,6 @@ export function applyStoreVisualIdentityToDocument(identity: StoreVisualIdentity
   root.style.setProperty('--store-bg', identity.backgroundColor);
   root.style.setProperty('--store-text', identity.textColor);
   root.style.setProperty('--store-font', `'${identity.fontFamily}', sans-serif`);
-  root.style.setProperty('--scrollbar-thumb', identity.primaryColor);
-  root.style.setProperty('--scrollbar-thumb-hover', identity.primaryColor);
 
   ensureAllowedStoreFontLoaded(identity.fontFamily);
   document.title = identity.commercialName || identity.storeName;

@@ -81,6 +81,9 @@ const AdminCustomers = React.lazy(() =>
 const AdminUpsell = React.lazy(() =>
   import('./views/AdminUpsell').then((m) => ({ default: m.AdminUpsell }))
 );
+const AdminReceipts = React.lazy(() =>
+  import('./views/AdminReceipts').then((m) => ({ default: m.AdminReceipts }))
+);
 const OrderTracking = React.lazy(() =>
   import('./views/OrderTracking').then((m) => ({ default: m.OrderTracking }))
 );
@@ -677,6 +680,16 @@ const App: React.FC = () => {
                         <ProtectedRoute requiredPermission="orders:read">
                           <AdminLayout>
                             <AdminOrders />
+                          </AdminLayout>
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path="/admin/receipts"
+                      element={
+                        <ProtectedRoute requiredPermission="orders:read">
+                          <AdminLayout>
+                            <AdminReceipts />
                           </AdminLayout>
                         </ProtectedRoute>
                       }
