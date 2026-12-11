@@ -343,6 +343,35 @@ export const AdminProducts: React.FC = () => {
                 </button>
               </div>
 
+              <div className="flex items-center justify-between gap-3 pt-2 border-t border-gray-100">
+                <div>
+                  <p className="text-xs font-semibold text-gray-800">Destacar no Upsell</p>
+                  <p className="text-[11px] text-gray-400">
+                    Prioriza este item na sacola e checkout
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={Boolean(editingProduct.isUpsellFeatured)}
+                  onClick={() =>
+                    setEditingProduct({
+                      ...editingProduct,
+                      isUpsellFeatured: !editingProduct.isUpsellFeatured,
+                    })
+                  }
+                  className={`w-12 h-7 rounded-full transition-colors relative shrink-0 ${
+                    editingProduct.isUpsellFeatured ? 'bg-blue-700' : 'bg-gray-300'
+                  }`}
+                >
+                  <div
+                    className={`absolute top-1 w-5 h-5 bg-white rounded-full transition-all ${
+                      editingProduct.isUpsellFeatured ? 'left-6' : 'left-1'
+                    }`}
+                  />
+                </button>
+              </div>
+
               <Field label="Selo opcional no card">
                 <Input
                   type="text"

@@ -5,10 +5,12 @@ import { createRequireAuthorizedStorePermission } from '../../middleware/authori
 import { createStoreContextMiddleware } from '../../middleware/storeContextMiddleware.ts';
 import type { AuthService } from '../../services/authService.ts';
 import type { AuthorizationService } from '../../services/authorizationService.ts';
+import type { OrderRealtimeHub } from '../../services/orderRealtimeHub.ts';
 import type { PushNotificationService } from '../../services/pushNotificationService.ts';
 import type { QrCodeService } from '../../services/qrCodeService.ts';
 import type { StoreBrandingService } from '../../services/storeBrandingService.ts';
 import type { StoreBuilderService } from '../../services/storeBuilderService.ts';
+import type { StoreCommerceService } from '../../services/storeCommerceService.ts';
 import type { StoreResolverService } from '../../services/storeResolverService.ts';
 
 export interface StoresRouterDeps {
@@ -19,6 +21,8 @@ export interface StoresRouterDeps {
   storeBuilderService: StoreBuilderService;
   pushNotificationService?: PushNotificationService;
   qrCodeService?: QrCodeService;
+  storeCommerceService?: StoreCommerceService;
+  realtimeHub?: OrderRealtimeHub;
 }
 
 function getParam(req: Request, key: string): string {
@@ -841,6 +845,386 @@ export function createStoresRouter(deps: StoresRouterDeps): Router {
           data: deleted,
           requestId: req.context?.requestId,
         });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+
+  // =========================================================================
+  // COMÉRCIO (Catálogo, Pedidos, Cupons, Avaliações, Fidelidade, CRM & SSE)
+  // =========================================================================
+  const ensureCommerceService = (res: Response): StoreCommerceService | null => {
+    if (!deps.storeCommerceService) {
+      res.status(503).json({
+        ok: false,
+        error: { code: 'COMMERCE_UNAVAILABLE', message: 'Serviço comercial indisponível.' },
+      });
+      return null;
+    }
+    return deps.storeCommerceService;
+  };
+
+  router.get(
+    '/:storeId/commerce',
+    requireAuth,
+    requireStoreContext,
+    requirePermission('store:read'),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const svc = ensureCommerceService(res);
+        if (!svc) return;
+        const data = await svc.getAdminCommerceState(req.auth!, req.storeContext!.storeId);
+        res.status(200).json({ ok: true, data, requestId: req.context?.requestId });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+
+  // Stream SSE autenticado em tempo real para novos pedidos e atualizações
+  router.get(
+    '/:storeId/commerce/orders/stream',
+    requireAuth,
+    requireStoreContext,
+    requirePermission('orders:read'),
+    (req: Request, res: Response) => {
+      res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-cache, no-transform');
+      res.setHeader('Connection', 'keep-alive');
+      res.setHeader('X-Accel-Buffering', 'no');
+      res.flushHeaders?.();
+
+      const storeId = req.storeContext!.storeId;
+      res.write(`event: connected\ndata: ${JSON.stringify({ storeId, timestamp: new Date().toISOString() })}\n\n`);
+
+      const unsubscribe = deps.realtimeHub?.subscribe(storeId, (event) => {
+        res.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
+      });
+
+      const heartbeat = setInterval(() => {
+        res.write(`: ping ${Date.now()}\n\n`);
+      }, 25000);
+
+      req.on('close', () => {
+        clearInterval(heartbeat);
+        unsubscribe?.();
+      });
+    }
+  );
+
+  router.put(
+    '/:storeId/commerce/settings',
+    requireAuth,
+    requireStoreContext,
+    requirePermission('settings:write'),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const svc = ensureCommerceService(res);
+        if (!svc) return;
+        const data = await svc.saveCommerceSettings(req.auth!, req.storeContext!.storeId, req.body);
+        res.status(200).json({ ok: true, data, requestId: req.context?.requestId });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+
+  router.put(
+    '/:storeId/commerce/categories/:categoryId',
+    requireAuth,
+    requireStoreContext,
+    requirePermission('catalog:write'),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const svc = ensureCommerceService(res);
+        if (!svc) return;
+        const data = await svc.upsertCategory(
+          req.auth!,
+          req.storeContext!.storeId,
+          getParam(req, 'categoryId'),
+          req.body
+        );
+        res.status(200).json({ ok: true, data, requestId: req.context?.requestId });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+
+  router.delete(
+    '/:storeId/commerce/categories/:categoryId',
+    requireAuth,
+    requireStoreContext,
+    requirePermission('catalog:write'),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const svc = ensureCommerceService(res);
+        if (!svc) return;
+        const data = await svc.deleteCategory(
+          req.auth!,
+          req.storeContext!.storeId,
+          getParam(req, 'categoryId')
+        );
+        res.status(200).json({ ok: true, data, requestId: req.context?.requestId });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+
+  router.put(
+    '/:storeId/commerce/products/:productId',
+    requireAuth,
+    requireStoreContext,
+    requirePermission('catalog:write'),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const svc = ensureCommerceService(res);
+        if (!svc) return;
+        const data = await svc.upsertProduct(
+          req.auth!,
+          req.storeContext!.storeId,
+          getParam(req, 'productId'),
+          req.body
+        );
+        res.status(200).json({ ok: true, data, requestId: req.context?.requestId });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+
+  router.delete(
+    '/:storeId/commerce/products/:productId',
+    requireAuth,
+    requireStoreContext,
+    requirePermission('catalog:write'),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const svc = ensureCommerceService(res);
+        if (!svc) return;
+        const data = await svc.deleteProduct(
+          req.auth!,
+          req.storeContext!.storeId,
+          getParam(req, 'productId')
+        );
+        res.status(200).json({ ok: true, data, requestId: req.context?.requestId });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+
+  router.post(
+    '/:storeId/commerce/catalog/replace',
+    requireAuth,
+    requireStoreContext,
+    requirePermission('catalog:write'),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const svc = ensureCommerceService(res);
+        if (!svc) return;
+        const data = await svc.replaceCatalog(req.auth!, req.storeContext!.storeId, req.body);
+        res.status(200).json({ ok: true, data, requestId: req.context?.requestId });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+
+  router.put(
+    '/:storeId/commerce/coupons/:couponId',
+    requireAuth,
+    requireStoreContext,
+    requirePermission('catalog:write'),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const svc = ensureCommerceService(res);
+        if (!svc) return;
+        const data = await svc.upsertCoupon(
+          req.auth!,
+          req.storeContext!.storeId,
+          getParam(req, 'couponId'),
+          req.body
+        );
+        res.status(200).json({ ok: true, data, requestId: req.context?.requestId });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+
+  router.delete(
+    '/:storeId/commerce/coupons/:couponId',
+    requireAuth,
+    requireStoreContext,
+    requirePermission('catalog:write'),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const svc = ensureCommerceService(res);
+        if (!svc) return;
+        const data = await svc.deleteCoupon(
+          req.auth!,
+          req.storeContext!.storeId,
+          getParam(req, 'couponId')
+        );
+        res.status(200).json({ ok: true, data, requestId: req.context?.requestId });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+
+  router.patch(
+    '/:storeId/commerce/orders/:orderId/status',
+    requireAuth,
+    requireStoreContext,
+    requirePermission('orders:manage'),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const svc = ensureCommerceService(res);
+        if (!svc) return;
+        const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
+          string,
+          unknown
+        >;
+        const data = await svc.updateOrderStatus(
+          req.auth!,
+          req.storeContext!.storeId,
+          getParam(req, 'orderId'),
+          body.status,
+          req.storeContext!.store.slug
+        );
+        res.status(200).json({ ok: true, data, requestId: req.context?.requestId });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+
+  router.patch(
+    '/:storeId/commerce/orders/:orderId/payment',
+    requireAuth,
+    requireStoreContext,
+    requirePermission('orders:manage'),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const svc = ensureCommerceService(res);
+        if (!svc) return;
+        const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
+          string,
+          unknown
+        >;
+        const data = await svc.updateOrderPayment(
+          req.auth!,
+          req.storeContext!.storeId,
+          getParam(req, 'orderId'),
+          body.paymentStatus
+        );
+        res.status(200).json({ ok: true, data, requestId: req.context?.requestId });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+
+  router.delete(
+    '/:storeId/commerce/orders',
+    requireAuth,
+    requireStoreContext,
+    requirePermission('settings:write'),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const svc = ensureCommerceService(res);
+        if (!svc) return;
+        const data = await svc.clearOrders(req.auth!, req.storeContext!.storeId);
+        res.status(200).json({ ok: true, data, requestId: req.context?.requestId });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+
+  router.delete(
+    '/:storeId/commerce/reviews/:reviewId',
+    requireAuth,
+    requireStoreContext,
+    requirePermission('orders:manage'),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const svc = ensureCommerceService(res);
+        if (!svc) return;
+        const data = await svc.deleteReview(
+          req.auth!,
+          req.storeContext!.storeId,
+          getParam(req, 'reviewId')
+        );
+        res.status(200).json({ ok: true, data, requestId: req.context?.requestId });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+
+  router.post(
+    '/:storeId/commerce/points/adjust',
+    requireAuth,
+    requireStoreContext,
+    requirePermission('orders:manage'),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const svc = ensureCommerceService(res);
+        if (!svc) return;
+        const data = await svc.adjustCustomerPoints(
+          req.auth!,
+          req.storeContext!.storeId,
+          req.body
+        );
+        res.status(200).json({ ok: true, data, requestId: req.context?.requestId });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+
+  router.put(
+    '/:storeId/commerce/crm/:phoneKey',
+    requireAuth,
+    requireStoreContext,
+    requirePermission('orders:manage'),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const svc = ensureCommerceService(res);
+        if (!svc) return;
+        const data = await svc.upsertCrmProfile(
+          req.auth!,
+          req.storeContext!.storeId,
+          getParam(req, 'phoneKey'),
+          req.body
+        );
+        res.status(200).json({ ok: true, data, requestId: req.context?.requestId });
+      } catch (error) {
+        next(error);
+      }
+    }
+  );
+
+  router.delete(
+    '/:storeId/commerce/crm/:phoneKey',
+    requireAuth,
+    requireStoreContext,
+    requirePermission('orders:manage'),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const svc = ensureCommerceService(res);
+        if (!svc) return;
+        const data = await svc.deleteCrmProfile(
+          req.auth!,
+          req.storeContext!.storeId,
+          getParam(req, 'phoneKey')
+        );
+        res.status(200).json({ ok: true, data, requestId: req.context?.requestId });
       } catch (error) {
         next(error);
       }

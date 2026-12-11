@@ -25,7 +25,9 @@ import {
   createPushNotificationService,
   type PushNotificationServiceOptions,
 } from './services/pushNotificationService.ts';
+import { createOrderRealtimeHub } from './services/orderRealtimeHub.ts';
 import { createQrCodeService } from './services/qrCodeService.ts';
+import { createStoreCommerceService } from './services/storeCommerceService.ts';
 import { createStoreResolverService } from './services/storeResolverService.ts';
 
 export interface CreateApiAppOptions {
@@ -90,7 +92,8 @@ export function createApiApp(options: CreateApiAppOptions = {}): ApiAppBundle {
     (req, res, next) => {
       if (
         (req.method === 'POST' && /^\/[^/]+\/branding\/assets\/?$/.test(req.path)) ||
-        /^\/[^/]+\/qrcodes(\/.*)?$/.test(req.path)
+        /^\/[^/]+\/qrcodes(\/.*)?$/.test(req.path) ||
+        /^\/[^/]+\/commerce\/(catalog\/replace|settings|products\/.*)\/?$/.test(req.path)
       ) {
         return brandingAssetJsonParser(req, res, next);
       }
@@ -133,6 +136,14 @@ export function createApiApp(options: CreateApiAppOptions = {}): ApiAppBundle {
     env,
     db: options.db,
   });
+  const realtimeHub = createOrderRealtimeHub();
+  const storeCommerceService = createStoreCommerceService({
+    env,
+    db: options.db,
+    storeBrandingService,
+    realtimeHub,
+    pushNotificationService,
+  });
 
   const healthRouter = createHealthRouter(env);
   const authRouter = createAuthRouter({ authService, authorizationService });
@@ -146,11 +157,14 @@ export function createApiApp(options: CreateApiAppOptions = {}): ApiAppBundle {
     storeBuilderService,
     pushNotificationService,
     qrCodeService,
+    storeCommerceService,
+    realtimeHub,
   });
   const publicStoresRouter = createPublicStoresRouter({
     env,
     storeBrandingService,
     pushNotificationService,
+    storeCommerceService,
   });
 
   app.use('/health', ...apiMiddlewareStack, healthRouter);

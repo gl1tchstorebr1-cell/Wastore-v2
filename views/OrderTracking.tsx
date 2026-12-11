@@ -26,8 +26,9 @@ import {
   formatCurrencyBrl,
 } from '@rules';
 import { sanitizeStoreLogoUrl, useAppContext } from '../store';
-import { OrderStatus } from '../types';
+import { Order, OrderStatus } from '../types';
 import { frontendBrandingService } from '../src/services/branding/brandingService';
+import { frontendCommerceService } from '../src/services/commerce/commerceService';
 import { localBuilderStorage } from '../src/services/builder/builderService';
 import { webEnv } from '../src/config/env';
 import {
@@ -98,11 +99,41 @@ export const OrderTracking: React.FC = () => {
   const { slug: routeSlug, id } = useParams<{ slug?: string; id: string }>();
   const { orders, settings, addReview, getProductRating } = useAppContext();
 
-  const order = useMemo(() => {
+  const [remoteOrder, setRemoteOrder] = useState<Order | null>(null);
+
+  const localOrder = useMemo(() => {
     if (!id) return undefined;
     const normalizedId = decodeURIComponent(id).trim();
     return orders.find((o) => o.id === normalizedId);
   }, [orders, id]);
+
+  useEffect(() => {
+    if (!id) return;
+    const normalizedId = decodeURIComponent(id).trim();
+    let active = true;
+
+    const loadOrder = () => {
+      frontendCommerceService
+        .getPublicOrderByCode(normalizedId)
+        .then((fetched) => {
+          if (active && fetched) {
+            setRemoteOrder(fetched);
+          }
+        })
+        .catch(() => {
+          // Mantém fallback local silenciosamente
+        });
+    };
+
+    loadOrder();
+    const poll = window.setInterval(loadOrder, 15000);
+    return () => {
+      active = false;
+      window.clearInterval(poll);
+    };
+  }, [id]);
+
+  const order = remoteOrder ?? localOrder;
 
   const effectiveSlug = routeSlug || order?.storeSlug || '';
   const [storeResolution, setStoreResolution] = useState<PublicStoreResolutionResult | null>(null);

@@ -160,38 +160,54 @@ export function createStoreBuilderService(options: StoreBuilderServiceOptions = 
       actorUserId: string;
     }
   ): Promise<StoreBuilderVersionSummary> {
-    const nextNumRes = await scopedDb.query<{ next_num: number }>(
-      `SELECT COALESCE(MAX(version_number), 0) + 1 AS next_num
-       FROM public.store_builder_versions
-       WHERE store_id = $1`,
-      [params.storeId]
-    );
-    const nextNumber = Number(nextNumRes.rows[0]?.next_num ?? 1);
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const nextNumRes = await scopedDb.query<{ next_num: number }>(
+        `SELECT COALESCE(MAX(version_number), 0) + 1 AS next_num
+         FROM public.store_builder_versions
+         WHERE store_id = $1`,
+        [params.storeId]
+      );
+      const nextNumber = Number(nextNumRes.rows[0]?.next_num ?? 1);
 
-    const inserted = await scopedDb.query<BuilderVersionRow>(
-      `INSERT INTO public.store_builder_versions (
-         store_id,
-         version_number,
-         source,
-         label,
-         template_id,
-         config,
-         created_by
-       )
-       VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7)
-       RETURNING id, store_id, version_number, source, label, template_id, created_by, created_at::text`,
-      [
-        params.storeId,
-        nextNumber,
-        params.source,
-        params.label.slice(0, 140),
-        params.templateId,
-        JSON.stringify(params.config),
-        params.actorUserId,
-      ]
-    );
+      const spName = `sp_builder_ver_${attempt}`;
+      await scopedDb.query(`SAVEPOINT ${spName}`);
+      try {
+        const inserted = await scopedDb.query<BuilderVersionRow>(
+          `INSERT INTO public.store_builder_versions (
+             store_id,
+             version_number,
+             source,
+             label,
+             template_id,
+             config,
+             created_by
+           )
+           VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7)
+           RETURNING id, store_id, version_number, source, label, template_id, created_by, created_at::text`,
+          [
+            params.storeId,
+            nextNumber,
+            params.source,
+            params.label.slice(0, 140),
+            params.templateId,
+            JSON.stringify(params.config),
+            params.actorUserId,
+          ]
+        );
+        await scopedDb.query(`RELEASE SAVEPOINT ${spName}`);
+        return mapVersionRow(inserted.rows[0]);
+      } catch (err) {
+        const pgErr = err as { code?: string };
+        await scopedDb.query(`ROLLBACK TO SAVEPOINT ${spName}`).catch(() => undefined);
+        await scopedDb.query(`RELEASE SAVEPOINT ${spName}`).catch(() => undefined);
+        if (pgErr?.code === '23505' && attempt === 0) {
+          continue;
+        }
+        throw err;
+      }
+    }
 
-    return mapVersionRow(inserted.rows[0]);
+    throw new HttpError(409, 'VERSION_CONFLICT', 'Conflito ao registrar versão. Tente publicar novamente.');
   }
 
   async function syncPublishedTokensToStoreSettings(
@@ -207,26 +223,71 @@ export function createStoreBuilderService(options: StoreBuilderServiceOptions = 
       [storeId]
     );
 
-    await scopedDb.query(
-      `UPDATE public.store_settings
-       SET primary_color = $2,
-           secondary_color = $3,
-           accent_color = $4,
-           background_color = $5,
-           text_color = $6,
-           font_family = $7,
-           updated_at = NOW()
-       WHERE store_id = $1`,
-      [
-        storeId,
-        colors.primary,
-        colors.secondary,
-        colors.accent,
-        colors.background,
-        colors.textPrimary,
-        typography.bodyFont,
-      ]
-    );
+    const spName = 'sp_builder_sync_settings';
+    await scopedDb.query(`SAVEPOINT ${spName}`);
+    try {
+      await scopedDb.query(
+        `UPDATE public.store_settings
+         SET primary_color = $2,
+             secondary_color = $3,
+             accent_color = $4,
+             background_color = $5,
+             text_color = $6,
+             font_family = $7,
+             updated_at = NOW()
+         WHERE store_id = $1`,
+        [
+          storeId,
+          colors.primary,
+          colors.secondary,
+          colors.accent,
+          colors.background,
+          colors.textPrimary,
+          typography.bodyFont,
+        ]
+      );
+      await scopedDb.query(`RELEASE SAVEPOINT ${spName}`);
+    } catch (err) {
+      const pgErr = err as { code?: string; constraint?: string; message?: string };
+      await scopedDb.query(`ROLLBACK TO SAVEPOINT ${spName}`).catch(() => undefined);
+      await scopedDb.query(`RELEASE SAVEPOINT ${spName}`).catch(() => undefined);
+
+      // Se a constraint chk_store_settings_font_family_allowed do banco ainda não tiver
+      // a fonte do novo template (ex.: Jost antes da migration 0014), sincroniza as cores
+      // sem abortar a publicação — o layout publicado já mantém a fonte correta em JSONB.
+      if (pgErr?.code === '23514' || pgErr?.code === '42703') {
+        const spFallback = 'sp_builder_sync_colors_only';
+        await scopedDb.query(`SAVEPOINT ${spFallback}`);
+        try {
+          await scopedDb.query(
+            `UPDATE public.store_settings
+             SET primary_color = $2,
+                 secondary_color = $3,
+                 accent_color = $4,
+                 background_color = $5,
+                 text_color = $6,
+                 updated_at = NOW()
+             WHERE store_id = $1`,
+            [
+              storeId,
+              colors.primary,
+              colors.secondary,
+              colors.accent,
+              colors.background,
+              colors.textPrimary,
+            ]
+          );
+          await scopedDb.query(`RELEASE SAVEPOINT ${spFallback}`);
+          return;
+        } catch {
+          await scopedDb.query(`ROLLBACK TO SAVEPOINT ${spFallback}`).catch(() => undefined);
+          await scopedDb.query(`RELEASE SAVEPOINT ${spFallback}`).catch(() => undefined);
+          return;
+        }
+      }
+
+      throw err;
+    }
   }
 
   /**

@@ -778,14 +778,31 @@ export function createStoreBrandingService(options: StoreBrandingServiceOptions 
         }
 
         if (setClauses.length > 0) {
-          const settingsUpdate = await scopedDb.query(
-            `UPDATE public.store_settings
-             SET ${setClauses.join(', ')},
-                 updated_at = NOW()
-             WHERE store_id = $1
-             RETURNING id`,
-            values
-          );
+          let settingsUpdate;
+          try {
+            settingsUpdate = await scopedDb.query(
+              `UPDATE public.store_settings
+               SET ${setClauses.join(', ')},
+                   updated_at = NOW()
+               WHERE store_id = $1
+               RETURNING id`,
+              values
+            );
+          } catch (err) {
+            const pgErr = err as { code?: string; constraint?: string; message?: string };
+            if (
+              pgErr?.code === '23514' &&
+              (pgErr.constraint === 'chk_store_settings_font_family_allowed' ||
+                /font_family/i.test(pgErr.message || ''))
+            ) {
+              throw new HttpError(
+                400,
+                'FONT_MIGRATION_PENDING',
+                'A fonte selecionada ainda não está liberada no banco. Execute as migrations pendentes (npm run db:migrate) ou escolha outra fonte.'
+              );
+            }
+            throw err;
+          }
           if (!settingsUpdate.rows[0]) {
             throw new HttpError(
               403,

@@ -23,6 +23,8 @@ import {
   PanelLeftOpen,
   Menu,
   QrCode,
+  Contact,
+  TrendingUp,
 } from 'lucide-react';
 import type { AppPermission } from '@shared';
 import { sanitizeStoreLogoUrl, useAppContext } from '../../store';
@@ -49,6 +51,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: 'Início', path: '/admin', icon: LayoutDashboard, end: true, permission: 'store:read' },
       { label: 'Pedidos', path: '/admin/orders', icon: ShoppingBag, permission: 'orders:read' },
+      { label: 'Clientes (CRM)', path: '/admin/customers', icon: Contact, permission: 'orders:read' },
       { label: 'Rastreio', path: '/admin/tracking', icon: Link2, permission: 'orders:read' },
     ],
   },
@@ -58,6 +61,7 @@ const NAV_GROUPS: NavGroup[] = [
       { label: 'Produtos', path: '/admin/products', icon: Package, permission: 'catalog:read' },
       { label: 'Categorias', path: '/admin/categories', icon: FolderOpen, permission: 'catalog:read' },
       { label: 'Cupons', path: '/admin/coupons', icon: Ticket, permission: 'catalog:write' },
+      { label: 'Upsell', path: '/admin/upsell', icon: TrendingUp, permission: 'catalog:write' },
       { label: 'Banners', path: '/admin/gallery', icon: ImageIcon, permission: 'catalog:write' },
       { label: 'Fidelidade', path: '/admin/loyalty', icon: Award, permission: 'settings:write' },
       { label: 'Avaliações', path: '/admin/reviews', icon: MessageSquare, permission: 'store:read' },

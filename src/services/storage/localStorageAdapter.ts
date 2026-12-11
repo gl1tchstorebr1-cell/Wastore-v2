@@ -7,6 +7,7 @@ export const STORAGE_KEYS = {
   COUPONS: 'zap_coupons',
   REVIEWS: 'zap_reviews',
   POINTS: 'zap_points',
+  CRM_PROFILES: 'zap_crm_profiles',
   ADMIN_ORDER_SOUND: 'zap_admin_order_sound',
 } as const;
 

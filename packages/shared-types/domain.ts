@@ -90,6 +90,69 @@ export interface StoreSettings {
   loyaltyEnabled?: boolean;
   pointsPerReal?: number;
   pointValue?: number;
+  // Upsell (Sacola, Checkout e Produto)
+  upsell?: UpsellSettings;
+  // Regras reais de entrega, frete e funcionamento
+  deliveryRules?: DeliveryRulesConfig;
+}
+
+export type DeliveryFeeMode = 'fixed' | 'neighborhood' | 'distance';
+
+export type ClosedStoreBehavior = 'block' | 'schedule' | 'allow';
+
+export interface DeliveryNeighborhoodZone {
+  id: string;
+  name: string;
+  fee: number;
+  estimatedMinutes?: number;
+  active: boolean;
+}
+
+export interface DeliveryDistanceTier {
+  id: string;
+  maxKm: number;
+  fee: number;
+  estimatedMinutes?: number;
+}
+
+export interface DeliveryRulesConfig {
+  feeMode: DeliveryFeeMode;
+  fixedFee: number;
+  freeShippingThreshold: number;
+  estimatedTimeMin: number;
+  estimatedTimeMax: number;
+  pickupEstimatedMinutes: number;
+  storeLat?: number;
+  storeLng?: number;
+  maxDistanceKm?: number;
+  neighborhoods: DeliveryNeighborhoodZone[];
+  distanceTiers: DeliveryDistanceTier[];
+  allowUnlistedNeighborhood: boolean;
+  closedBehavior: ClosedStoreBehavior;
+  scheduleSlotIntervalMinutes: number;
+  scheduleAdvanceDays: number;
+}
+
+export interface UpsellSettings {
+  enabled: boolean;
+  title: string;
+  subtitle: string;
+  maxItems: number;
+  showInCart: boolean;
+  showInCheckout: boolean;
+  showOnProductPage: boolean;
+  discountPercent: number;
+  featuredProductIds: string[];
+}
+
+export interface CustomerCrmProfile {
+  phoneKey: string;
+  name?: string;
+  displayPhone?: string;
+  notes?: string;
+  tags: string[];
+  lastContactedAt?: string;
+  updatedAt: string;
 }
 
 export interface Category {
@@ -153,6 +216,8 @@ export interface Product {
   badgeText?: string;
   onOffer?: boolean;
   isIntegrated?: boolean;
+  isUpsellFeatured?: boolean;
+  upsellProductIds?: string[];
   galleryUrls?: string[];
 }
 
@@ -206,6 +271,7 @@ export interface CheckoutData {
   paymentMethod: string;
   changeFor?: string;
   couponCode?: string;
+  scheduledFor?: string;
 }
 
 export interface OrderDeliveryDetails {
@@ -247,6 +313,9 @@ export interface Order {
   pointsEarned?: number;
   pointsRedeemed?: number;
   pointsDiscount?: number;
+  scheduledFor?: string;
+  estimatedDeliveryText?: string;
+  deliveryDistanceKm?: number;
 }
 
 export interface Review {

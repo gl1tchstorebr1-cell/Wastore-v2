@@ -3,11 +3,13 @@ import { getServerEnv, type ServerEnvConfig } from '../../config/env.ts';
 import { isDatabaseConnectivityOrAuthError } from '../../middleware/errorHandler.ts';
 import type { PushNotificationService } from '../../services/pushNotificationService.ts';
 import type { StoreBrandingService } from '../../services/storeBrandingService.ts';
+import type { StoreCommerceService } from '../../services/storeCommerceService.ts';
 
 export interface PublicStoresRouterDeps {
   env?: ServerEnvConfig;
   storeBrandingService: StoreBrandingService;
   pushNotificationService?: PushNotificationService;
+  storeCommerceService?: StoreCommerceService;
 }
 
 function getParam(req: Request, key: string): string {
@@ -287,6 +289,129 @@ export function createPublicStoresRouter(deps: PublicStoresRouterDeps): Router {
       }
     }
   );
+
+  // =========================================================================
+  // COMÉRCIO PÚBLICO (Catálogo, Pedidos, Rastreio e Avaliações no PostgreSQL)
+  // =========================================================================
+  router.get('/commerce', async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      if (!deps.storeCommerceService) {
+        res.status(200).json({
+          ok: true,
+          data: null,
+          meta: { fallbackMode: 'local' },
+          requestId: req.context?.requestId,
+        });
+        return;
+      }
+      const bundle = await deps.storeCommerceService.getPublicStoreCommerce();
+      res.status(200).json({
+        ok: true,
+        data: bundle,
+        requestId: req.context?.requestId,
+      });
+    } catch (error) {
+      if (canUseLocalDevFallback(error)) {
+        res.status(200).json({
+          ok: true,
+          data: null,
+          meta: { fallbackMode: 'local' },
+          requestId: req.context?.requestId,
+        });
+        return;
+      }
+      next(error);
+    }
+  });
+
+  router.post('/orders', async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      if (!deps.storeCommerceService) {
+        res.status(503).json({
+          ok: false,
+          error: { code: 'COMMERCE_UNAVAILABLE', message: 'Persistência de pedidos indisponível.' },
+        });
+        return;
+      }
+      const created = await deps.storeCommerceService.createPublicOrder(req.body);
+      res.status(201).json({
+        ok: true,
+        data: created,
+        requestId: req.context?.requestId,
+      });
+    } catch (error) {
+      if (canUseLocalDevFallback(error)) {
+        res.status(200).json({
+          ok: true,
+          data: null,
+          meta: { fallbackMode: 'local' },
+          requestId: req.context?.requestId,
+        });
+        return;
+      }
+      next(error);
+    }
+  });
+
+  router.get('/orders/:orderCode', async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      if (!deps.storeCommerceService) {
+        res.status(200).json({
+          ok: true,
+          data: null,
+          meta: { fallbackMode: 'local' },
+          requestId: req.context?.requestId,
+        });
+        return;
+      }
+      const order = await deps.storeCommerceService.getPublicOrderByCode(getParam(req, 'orderCode'));
+      res.status(200).json({
+        ok: true,
+        data: order,
+        requestId: req.context?.requestId,
+      });
+    } catch (error) {
+      if (canUseLocalDevFallback(error)) {
+        res.status(200).json({
+          ok: true,
+          data: null,
+          meta: { fallbackMode: 'local' },
+          requestId: req.context?.requestId,
+        });
+        return;
+      }
+      next(error);
+    }
+  });
+
+  router.post('/reviews', async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      if (!deps.storeCommerceService) {
+        res.status(503).json({
+          ok: false,
+          error: { code: 'COMMERCE_UNAVAILABLE', message: 'Serviço de avaliações indisponível.' },
+        });
+        return;
+      }
+      const saved = await deps.storeCommerceService.createPublicReview(req.body);
+      res.status(201).json({
+        ok: true,
+        data: saved,
+        requestId: req.context?.requestId,
+      });
+    } catch (error) {
+      if (canUseLocalDevFallback(error)) {
+        res.status(200).json({
+          ok: true,
+          data: null,
+          meta: { fallbackMode: 'local' },
+          requestId: req.context?.requestId,
+        });
+        return;
+      }
+      next(error);
+    }
+  });
 
   return router;
 }

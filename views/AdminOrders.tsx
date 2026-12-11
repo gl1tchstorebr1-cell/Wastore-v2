@@ -493,9 +493,22 @@ export const AdminOrders: React.FC = () => {
               </div>
             )}
 
-            <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-slate-400 px-1">
-              <Clock className="w-3.5 h-3.5 text-gray-400 shrink-0" />
-              <span>Criado em {new Date(selectedOrder.createdAt).toLocaleString('pt-BR')}</span>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-gray-500 dark:text-slate-400 px-1 tabular-nums">
+              <span className="inline-flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+                Criado em {new Date(selectedOrder.createdAt).toLocaleString('pt-BR')}
+              </span>
+              {selectedOrder.scheduledFor && (
+                <span className="font-semibold text-amber-700 dark:text-amber-300">
+                  Agendado: {selectedOrder.scheduledFor}
+                </span>
+              )}
+              {selectedOrder.estimatedDeliveryText && (
+                <span>Previsão: {selectedOrder.estimatedDeliveryText}</span>
+              )}
+              {typeof selectedOrder.deliveryDistanceKm === 'number' && (
+                <span>Distância: {selectedOrder.deliveryDistanceKm.toFixed(1)} km</span>
+              )}
             </div>
 
             <div>

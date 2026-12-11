@@ -3,6 +3,7 @@ import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Check,
+  Clock,
   Loader2,
   LocateFixed,
   MapPin,
@@ -17,15 +18,19 @@ import {
   buildOrderTrackingUrl,
   buildWhatsAppOrderMessage,
   buildWhatsAppSendUrl,
+  calculateDeliveryQuote,
+  evaluateStoreOpenStatus,
   formatAddressNumberInput,
   formatBrCepInput,
   formatBrPhoneInput,
   formatBrStateInput,
+  generateAvailableScheduleSlots,
   generateOrderCode,
   isValidBrCep,
   isValidBrPhone,
   isValidBrState,
   onlyDigits,
+  resolveDeliveryRules,
 } from '@rules';
 import { sanitizeDeliveryLocation } from '../packages/validation';
 import { useAppContext } from '../store';
@@ -272,7 +277,47 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings, storeSl
   }, [settings.banners, view]);
 
   const cartSubtotal = useMemo(() => cart.reduce((acc, item) => acc + (item.finalPrice * item.quantity), 0), [cart]);
-  const deliveryFee = checkoutData.method === 'delivery' ? 7.00 : 0;
+  const deliveryRules = useMemo(() => resolveDeliveryRules(settings), [settings]);
+  const storeOpenStatus = useMemo(() => evaluateStoreOpenStatus(settings), [settings]);
+  const scheduleSlots = useMemo(() => generateAvailableScheduleSlots(settings), [settings]);
+
+  useEffect(() => {
+    if (!settings.allowsDelivery && settings.allowsPickup && checkoutData.method === 'delivery') {
+      setCheckoutData((prev) => ({ ...prev, method: 'pickup' }));
+    } else if (settings.allowsDelivery && !settings.allowsPickup && checkoutData.method === 'pickup') {
+      setCheckoutData((prev) => ({ ...prev, method: 'delivery' }));
+    }
+  }, [settings.allowsDelivery, settings.allowsPickup, checkoutData.method]);
+
+  useEffect(() => {
+    if (
+      !storeOpenStatus.isOpen &&
+      storeOpenStatus.requiresScheduling &&
+      !checkoutData.scheduledFor &&
+      scheduleSlots.length > 0
+    ) {
+      setCheckoutData((prev) => ({ ...prev, scheduledFor: scheduleSlots[0].value }));
+    }
+  }, [
+    storeOpenStatus.isOpen,
+    storeOpenStatus.requiresScheduling,
+    checkoutData.scheduledFor,
+    scheduleSlots,
+  ]);
+
+  const deliveryQuote = useMemo(
+    () =>
+      calculateDeliveryQuote({
+        settings,
+        method: checkoutData.method,
+        subtotal: cartSubtotal,
+        neighborhood: checkoutData.neighborhood,
+        deliveryLocation: checkoutData.deliveryLocation,
+      }),
+    [settings, checkoutData.method, cartSubtotal, checkoutData.neighborhood, checkoutData.deliveryLocation]
+  );
+
+  const deliveryFee = deliveryQuote.fee;
   const cartTotal = cartSubtotal + deliveryFee;
   const cartCount = useMemo(() => cart.reduce((acc, item) => acc + item.quantity, 0), [cart]);
 
@@ -417,6 +462,24 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings, storeSl
     setCheckoutError(null);
     if (cart.length === 0) return;
     const trimmedName = checkoutData.customerName.trim();
+    if (!storeOpenStatus.canOrderNow) {
+      setCheckoutError(
+        storeOpenStatus.nextOpeningLabel
+          ? `A loja está fechada no momento. Voltamos ${storeOpenStatus.nextOpeningLabel.toLowerCase()}.`
+          : 'A loja está fechada para novos pedidos no momento.'
+      );
+      return;
+    }
+    if (storeOpenStatus.requiresScheduling && !checkoutData.scheduledFor?.trim()) {
+      setCheckoutError('A loja está fechada agora. Escolha um horário para agendar seu pedido.');
+      return;
+    }
+    if (!deliveryQuote.meetsMinOrder) {
+      setCheckoutError(
+        `O pedido mínimo é de R$ ${deliveryQuote.minOrderValue.toFixed(2).replace('.', ',')} (faltam R$ ${deliveryQuote.minOrderRemaining.toFixed(2).replace('.', ',')}).`
+      );
+      return;
+    }
     if (trimmedName.length < 3 || !/[a-zA-ZÀ-ÿ]{2,}/.test(trimmedName)) {
       setCheckoutError('Informe seu nome completo (mínimo 3 letras).');
       return;
@@ -448,6 +511,10 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings, storeSl
       }
       if (checkoutData.state?.trim() && !isValidBrState(checkoutData.state)) {
         setCheckoutError('Informe uma UF válida com 2 letras (ex: SP, RJ, PE).');
+        return;
+      }
+      if (deliveryQuote.outOfArea) {
+        setCheckoutError(deliveryQuote.outOfAreaReason || 'Endereço fora da área de entrega.');
         return;
       }
     }
@@ -491,6 +558,11 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings, storeSl
       const trackingPath = buildOrderTrackingPath(orderId, effectiveStoreSlug);
       const trackingUrl = buildOrderTrackingUrl(orderId, effectiveStoreSlug);
 
+      const scheduledForValue =
+        storeOpenStatus.requiresScheduling || checkoutData.scheduledFor?.trim()
+          ? checkoutData.scheduledFor?.trim() || undefined
+          : undefined;
+
       const msg = buildWhatsAppOrderMessage({
         orderId,
         storeName: settings.name,
@@ -507,6 +579,8 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings, storeSl
         total: cartTotal,
         paymentMethod: checkoutData.paymentMethod,
         changeFor: checkoutData.changeFor,
+        scheduledFor: scheduledForValue,
+        estimatedDeliveryText: deliveryQuote.estimatedTimeLabel,
         trackingUrl,
       });
 
@@ -525,6 +599,9 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings, storeSl
         address: addressLine,
         deliveryDetails,
         deliveryLocation,
+        scheduledFor: scheduledForValue,
+        estimatedDeliveryText: deliveryQuote.estimatedTimeLabel,
+        deliveryDistanceKm: deliveryQuote.distanceKm,
         totalValue: cartSubtotal,
         finalValue: cartTotal,
         items: cart,
@@ -1016,6 +1093,35 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings, storeSl
           ) : (
             <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-8 sm:gap-12 items-start">
               <div className="bg-white rounded-2xl border border-gray-100 shadow-md p-6 sm:p-8 space-y-8 sm:space-y-10">
+                <div
+                  className={`p-3.5 rounded-xl border text-xs flex flex-wrap items-center justify-between gap-2 ${
+                    storeOpenStatus.isOpen
+                      ? 'bg-gray-50 border-gray-200 text-gray-700'
+                      : 'bg-amber-50 border-amber-200 text-amber-900'
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`w-2 h-2 rounded-full shrink-0 ${
+                        storeOpenStatus.isOpen ? 'bg-emerald-500' : 'bg-amber-500'
+                      }`}
+                    />
+                    <span className="font-semibold">{storeOpenStatus.statusLabel}</span>
+                    <span className="opacity-75">· {storeOpenStatus.detailLabel}</span>
+                  </div>
+                  <span className="inline-flex items-center gap-1.5 font-medium tabular-nums">
+                    <Clock className="w-3.5 h-3.5" />
+                    {deliveryQuote.estimatedTimeLabel}
+                  </span>
+                </div>
+
+                {!deliveryQuote.meetsMinOrder && (
+                  <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold tabular-nums">
+                    Pedido mínimo: R$ {deliveryQuote.minOrderValue.toFixed(2).replace('.', ',')}. Faltam R${' '}
+                    {deliveryQuote.minOrderRemaining.toFixed(2).replace('.', ',')} para concluir.
+                  </div>
+                )}
+
                 {checkoutError && (
                   <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold">
                     {checkoutError}
@@ -1026,15 +1132,57 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings, storeSl
                     <span className="w-6 h-px bg-gray-200"></span> 1. Entrega ou Retirada?
                   </h2>
                   <div className="grid grid-cols-2 gap-4">
-                    <button onClick={() => setCheckoutData({...checkoutData, method: 'delivery'})} className={`flex flex-col items-center justify-center gap-3 p-5 sm:p-6 rounded-2xl border-2 transition-all group ${checkoutData.method === 'delivery' ? 'bg-blue-50 border-blue-600 text-blue-700 shadow-md' : 'bg-gray-50 border-transparent text-gray-500 hover:bg-gray-100'}`}>
-                      <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="group-hover:scale-110 transition-transform"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
-                      <span className="text-xs font-bold tracking-wider">Delivery</span>
-                    </button>
-                    <button onClick={() => setCheckoutData({...checkoutData, method: 'pickup'})} className={`flex flex-col items-center justify-center gap-3 p-5 sm:p-6 rounded-2xl border-2 transition-all group ${checkoutData.method === 'pickup' ? 'bg-blue-50 border-blue-600 text-blue-700 shadow-md' : 'bg-gray-50 border-transparent text-gray-500 hover:bg-gray-100'}`}>
-                      <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="group-hover:scale-110 transition-transform"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><line x1="3" x2="21" y1="6" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
-                      <span className="text-xs font-bold tracking-wider">Retirada</span>
-                    </button>
+                    {settings.allowsDelivery && (
+                      <button
+                        type="button"
+                        onClick={() => setCheckoutData({ ...checkoutData, method: 'delivery' })}
+                        className={`flex flex-col items-center justify-center gap-2 p-5 sm:p-6 rounded-2xl border-2 transition-all group ${checkoutData.method === 'delivery' ? 'bg-blue-50 border-blue-600 text-blue-700 shadow-md' : 'bg-gray-50 border-transparent text-gray-500 hover:bg-gray-100'}`}
+                      >
+                        <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="group-hover:scale-110 transition-transform"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+                        <span className="text-xs font-bold tracking-wider">Delivery</span>
+                        <span className="text-[11px] opacity-75 tabular-nums">
+                          {deliveryRules.estimatedTimeMin}–{deliveryRules.estimatedTimeMax} min
+                        </span>
+                      </button>
+                    )}
+                    {settings.allowsPickup && (
+                      <button
+                        type="button"
+                        onClick={() => setCheckoutData({ ...checkoutData, method: 'pickup' })}
+                        className={`flex flex-col items-center justify-center gap-2 p-5 sm:p-6 rounded-2xl border-2 transition-all group ${checkoutData.method === 'pickup' ? 'bg-blue-50 border-blue-600 text-blue-700 shadow-md' : 'bg-gray-50 border-transparent text-gray-500 hover:bg-gray-100'}`}
+                      >
+                        <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="group-hover:scale-110 transition-transform"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><line x1="3" x2="21" y1="6" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+                        <span className="text-xs font-bold tracking-wider">Retirada</span>
+                        <span className="text-[11px] opacity-75 tabular-nums">
+                          Grátis · ~{deliveryRules.pickupEstimatedMinutes} min
+                        </span>
+                      </button>
+                    )}
                   </div>
+
+                  {storeOpenStatus.requiresScheduling && (
+                    <div className="mt-4 p-3.5 rounded-xl bg-gray-50 border border-gray-200 space-y-2">
+                      <label className="text-xs font-semibold text-gray-700 flex items-center gap-1.5">
+                        <Clock className="w-3.5 h-3.5" />
+                        Agendar horário do pedido *
+                      </label>
+                      {scheduleSlots.length > 0 ? (
+                        <select
+                          value={checkoutData.scheduledFor || ''}
+                          onChange={(e) => setCheckoutData({ ...checkoutData, scheduledFor: e.target.value })}
+                          className="w-full min-h-[44px] bg-white border border-gray-200 rounded-xl px-3 text-sm text-gray-800 outline-none"
+                        >
+                          {scheduleSlots.map((slot) => (
+                            <option key={slot.value} value={slot.value}>
+                              {slot.label}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <p className="text-xs text-gray-500">Nenhum horário disponível para agendamento.</p>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <div className="space-y-4">
@@ -1325,12 +1473,33 @@ export const Storefront: React.FC<StorefrontProps> = ({ previewSettings, storeSl
                   paymentStatus="Pendente"
                   accentColor={settings.primaryColor}
                 >
+                  {checkoutData.method === 'delivery' &&
+                    deliveryQuote.freeShippingThreshold > 0 &&
+                    !deliveryQuote.outOfArea && (
+                      <div className="mb-3 p-3 rounded-xl bg-white border border-gray-200 text-xs tabular-nums">
+                        <p className={deliveryQuote.isFreeShipping ? 'font-semibold text-emerald-700' : 'font-semibold text-gray-700'}>
+                          {deliveryQuote.isFreeShipping
+                            ? 'Frete grátis garantido neste pedido!'
+                            : `Faltam R$ ${(deliveryQuote.freeShippingRemaining || 0).toFixed(2).replace('.', ',')} para frete grátis`}
+                        </p>
+                      </div>
+                    )}
                   <button
                     onClick={handleFinalizeOrder}
-                    className="w-full bg-black text-white py-4 rounded-2xl font-bold text-sm tracking-wider shadow-xl flex items-center justify-center gap-3 hover:scale-[1.02] active:scale-95 transition-all"
+                    disabled={
+                      isFinalizing ||
+                      !storeOpenStatus.canOrderNow ||
+                      !deliveryQuote.meetsMinOrder ||
+                      deliveryQuote.outOfArea
+                    }
+                    className="w-full bg-black text-white py-4 rounded-2xl font-bold text-sm tracking-wider shadow-xl flex items-center justify-center gap-3 hover:scale-[1.02] active:scale-95 transition-all disabled:opacity-50"
                   >
                     <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
-                    Finalizar Pedido
+                    {!storeOpenStatus.canOrderNow
+                      ? 'Loja fechada no momento'
+                      : storeOpenStatus.requiresScheduling
+                        ? 'Agendar Pedido'
+                        : 'Finalizar Pedido'}
                   </button>
                 </Receipt>
               </div>

@@ -12,6 +12,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Copy,
   CreditCard,
   ExternalLink,
@@ -51,15 +52,21 @@ import {
   buildOrderTrackingUrl,
   buildWhatsAppOrderMessage,
   buildWhatsAppSendUrl,
+  calculateDeliveryQuote,
+  evaluateStoreOpenStatus,
   formatAddressNumberInput,
   formatBrCepInput,
   formatBrPhoneInput,
   formatBrStateInput,
+  generateAvailableScheduleSlots,
   generateOrderCode,
+  getUpsellRecommendations,
   isValidBrCep,
   isValidBrPhone,
   isValidBrState,
   onlyDigits,
+  resolveDeliveryRules,
+  resolveUpsellSettings,
 } from '@rules';
 import {
   applyDocumentScrollbarColor,
@@ -88,6 +95,7 @@ import {
   StoreSettings,
 } from '../../types';
 import { Receipt } from '../Receipt';
+import { UpsellShelf, type UpsellShelfTheme } from '../storefront/UpsellShelf';
 import { BuilderElementRenderer, type BuilderElementRenderContext } from './BuilderElementRenderer';
 
 interface BuilderRendererProps {
@@ -619,6 +627,7 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
     settings: globalSettings,
     products: globalProducts,
     categories: globalCategories,
+    orders: storeOrders,
     coupons,
     reviews: globalReviews,
     cart,
@@ -973,7 +982,53 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
     () => cart.reduce((acc, item) => acc + item.finalPrice * item.quantity, 0),
     [cart]
   );
-  const deliveryFee = checkoutData.method === 'delivery' ? 7 : 0;
+  const deliveryRules = useMemo(() => resolveDeliveryRules(store), [store]);
+  const storeOpenStatus = useMemo(() => evaluateStoreOpenStatus(store), [store]);
+  const scheduleSlots = useMemo(() => generateAvailableScheduleSlots(store), [store]);
+
+  useEffect(() => {
+    if (!store.allowsDelivery && store.allowsPickup && checkoutData.method === 'delivery') {
+      setCheckoutData((prev) => ({ ...prev, method: 'pickup' }));
+    } else if (store.allowsDelivery && !store.allowsPickup && checkoutData.method === 'pickup') {
+      setCheckoutData((prev) => ({ ...prev, method: 'delivery' }));
+    }
+  }, [store.allowsDelivery, store.allowsPickup, checkoutData.method]);
+
+  useEffect(() => {
+    if (
+      !storeOpenStatus.isOpen &&
+      storeOpenStatus.requiresScheduling &&
+      !checkoutData.scheduledFor &&
+      scheduleSlots.length > 0
+    ) {
+      setCheckoutData((prev) => ({ ...prev, scheduledFor: scheduleSlots[0].value }));
+    }
+  }, [
+    storeOpenStatus.isOpen,
+    storeOpenStatus.requiresScheduling,
+    checkoutData.scheduledFor,
+    scheduleSlots,
+  ]);
+
+  const deliveryQuote = useMemo(
+    () =>
+      calculateDeliveryQuote({
+        settings: store,
+        method: checkoutData.method,
+        subtotal: cartSubtotal,
+        neighborhood: checkoutData.neighborhood,
+        deliveryLocation: checkoutData.deliveryLocation,
+      }),
+    [
+      store,
+      checkoutData.method,
+      cartSubtotal,
+      checkoutData.neighborhood,
+      checkoutData.deliveryLocation,
+    ]
+  );
+
+  const deliveryFee = deliveryQuote.fee;
 
   const couponDiscount = useMemo(() => {
     if (!appliedCoupon || !appliedCoupon.active) return 0;
@@ -1019,7 +1074,43 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
     });
   };
 
-  const handleQuickAddProduct = (product: Product, preselectedModifiers?: ChosenModifier[]) => {
+  const upsellCfg = useMemo(() => resolveUpsellSettings(store.upsell), [store.upsell]);
+
+  const cartUpsellRecs = useMemo(
+    () =>
+      getUpsellRecommendations({
+        products,
+        cartItems: cart,
+        orders: storeOrders,
+        settings: upsellCfg,
+      }),
+    [products, cart, storeOrders, upsellCfg]
+  );
+
+  const checkoutUpsellRecs = useMemo(
+    () => cartUpsellRecs.slice(0, Math.min(2, upsellCfg.maxItems)),
+    [cartUpsellRecs, upsellCfg.maxItems]
+  );
+
+  const pdpUpsellRecs = useMemo(
+    () =>
+      selectedProduct
+        ? getUpsellRecommendations({
+            products,
+            cartItems: cart,
+            orders: storeOrders,
+            settings: upsellCfg,
+            anchorProductId: selectedProduct.id,
+          })
+        : [],
+    [selectedProduct, products, cart, storeOrders, upsellCfg]
+  );
+
+  const handleQuickAddProduct = (
+    product: Product,
+    preselectedModifiers?: ChosenModifier[],
+    overrideUnitPrice?: number
+  ) => {
     const requiredGroups = (product.modifiers || []).filter((g) => g.min > 0);
     const allRequiredSatisfied = requiredGroups.every((group) =>
       (preselectedModifiers || []).some((m) => m.groupName === group.name)
@@ -1032,10 +1123,14 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
 
     const chosen = preselectedModifiers || [];
     const extras = chosen.reduce((acc, m) => acc + (m.price || 0), 0);
+    const basePrice =
+      typeof overrideUnitPrice === 'number' && overrideUnitPrice > 0
+        ? overrideUnitPrice
+        : product.promotionPrice || product.price;
     const item: CartItem = {
       ...product,
       quantity: 1,
-      finalPrice: (product.promotionPrice || product.price) + extras,
+      finalPrice: basePrice + extras,
       chosenModifiers: chosen,
       observations: '',
     };
@@ -1098,6 +1193,17 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
   };
 
   const validateStep2 = (): string | null => {
+    if (!storeOpenStatus.canOrderNow) {
+      return storeOpenStatus.nextOpeningLabel
+        ? `A loja está fechada no momento. Voltamos ${storeOpenStatus.nextOpeningLabel.toLowerCase()}.`
+        : 'A loja está fechada para novos pedidos no momento.';
+    }
+    if (storeOpenStatus.requiresScheduling && !checkoutData.scheduledFor?.trim()) {
+      return 'A loja está fechada agora. Escolha um horário disponível para agendar seu pedido.';
+    }
+    if (!deliveryQuote.meetsMinOrder) {
+      return `O pedido mínimo é de ${formatMoney(deliveryQuote.minOrderValue)} (faltam ${formatMoney(deliveryQuote.minOrderRemaining)}).`;
+    }
     if (checkoutData.method !== 'delivery') return null;
     if (!isValidBrCep(checkoutData.zipCode)) {
       return 'Informe um CEP válido com 8 dígitos (ex: 01001-000).';
@@ -1116,6 +1222,9 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
     }
     if (checkoutData.state?.trim() && !isValidBrState(checkoutData.state)) {
       return 'Informe uma UF brasileira válida com 2 letras (ex: SP, RJ, PE).';
+    }
+    if (deliveryQuote.outOfArea) {
+      return deliveryQuote.outOfAreaReason || 'Endereço fora da área de entrega configurada.';
     }
     return null;
   };
@@ -1197,6 +1306,11 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
       const trackingPath = buildOrderTrackingPath(orderId, effectiveStoreSlug);
       const trackingUrl = buildOrderTrackingUrl(orderId, effectiveStoreSlug);
 
+      const scheduledForValue =
+        storeOpenStatus.requiresScheduling || checkoutData.scheduledFor?.trim()
+          ? checkoutData.scheduledFor?.trim() || undefined
+          : undefined;
+
       const whatsappMessage = buildWhatsAppOrderMessage({
         orderId,
         storeName: store.name,
@@ -1215,6 +1329,8 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
         total: cartTotal,
         paymentMethod: checkoutData.paymentMethod,
         changeFor: checkoutData.changeFor,
+        scheduledFor: scheduledForValue,
+        estimatedDeliveryText: deliveryQuote.estimatedTimeLabel,
         trackingUrl,
       });
 
@@ -1235,6 +1351,9 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
         address: addressLine,
         deliveryDetails,
         deliveryLocation,
+        scheduledFor: scheduledForValue,
+        estimatedDeliveryText: deliveryQuote.estimatedTimeLabel,
+        deliveryDistanceKm: deliveryQuote.distanceKm,
         totalValue: cartSubtotal,
         finalValue: cartTotal,
         items: snapshotItems,
@@ -1331,6 +1450,21 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
     borderColor: themeColors.border,
     color: themeColors.textPrimary,
     fontFamily: bodyFontFamily,
+  };
+  const upsellTheme: UpsellShelfTheme = {
+    background: themeColors.background,
+    surface: elevatedSurfaceBg,
+    border: themeColors.border,
+    primary: themeColors.primary,
+    textPrimary: themeColors.textPrimary,
+    textSecondary: themeColors.textSecondary,
+    buttonText: themeButtons.textColor,
+    headingFont: headingFontFamily,
+    bodyFont: bodyFontFamily,
+    buttonFont: buttonFontFamily,
+    buttonRadius: buttonRadiusPx,
+    cardRadius: themeLayout.cardRadius,
+    isDark: isDarkTheme,
   };
 
   const tokenCssVars: React.CSSProperties = {
@@ -1968,6 +2102,21 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                 </div>
               </div>
 
+              {/* Upsell / Complete seu pedido (1 clique) */}
+              {upsellCfg.enabled && upsellCfg.showOnProductPage && pdpUpsellRecs.length > 0 && (
+                <UpsellShelf
+                  title={upsellCfg.title}
+                  subtitle={upsellCfg.subtitle}
+                  recommendations={pdpUpsellRecs}
+                  theme={upsellTheme}
+                  layout="grid"
+                  onQuickAdd={(product, customPrice) =>
+                    handleQuickAddProduct(product, undefined, customPrice)
+                  }
+                  onSelectProduct={openProductDetail}
+                />
+              )}
+
               {/* Produtos similares */}
               {similarProducts.length > 0 && (
                 <section
@@ -2504,6 +2653,26 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                   </div>
                 ))
               )}
+
+              {cart.length > 0 &&
+                upsellCfg.enabled &&
+                upsellCfg.showInCart &&
+                cartUpsellRecs.length > 0 && (
+                  <UpsellShelf
+                    title={upsellCfg.title}
+                    subtitle={
+                      upsellCfg.discountPercent > 0
+                        ? `${upsellCfg.discountPercent}% OFF exclusivo`
+                        : upsellCfg.subtitle
+                    }
+                    recommendations={cartUpsellRecs}
+                    theme={upsellTheme}
+                    layout="list"
+                    onQuickAdd={(product, customPrice) =>
+                      handleQuickAddProduct(product, undefined, customPrice)
+                    }
+                  />
+                )}
             </div>
 
             {cart.length > 0 && (
@@ -2739,6 +2908,62 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
               <div className="grid grid-cols-1 lg:grid-cols-[1.35fr_0.95fr] gap-8 items-start">
                 {/* Coluna Esquerda: Stepper em 3 etapas */}
                 <div className="space-y-4">
+                  {/* Status de funcionamento e prazo estimado */}
+                  <div
+                    style={{
+                      backgroundColor: !storeOpenStatus.isOpen
+                        ? isDarkTheme
+                          ? 'rgba(245, 158, 11, 0.14)'
+                          : '#FFFBEB'
+                        : elevatedSurfaceBg,
+                      borderColor: !storeOpenStatus.isOpen
+                        ? isDarkTheme
+                          ? 'rgba(245, 158, 11, 0.35)'
+                          : '#FDE68A'
+                        : themeColors.border,
+                      borderRadius: checkoutCardRadius,
+                    }}
+                    className="border px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className={`w-2 h-2 rounded-full shrink-0 ${
+                          storeOpenStatus.isOpen ? 'bg-emerald-500' : 'bg-amber-500'
+                        }`}
+                      />
+                      <span
+                        style={{ color: themeColors.textPrimary }}
+                        className="font-semibold"
+                      >
+                        {storeOpenStatus.statusLabel}
+                      </span>
+                      <span style={{ color: themeColors.textSecondary }}>
+                        · {storeOpenStatus.detailLabel}
+                      </span>
+                    </div>
+                    <span
+                      style={{ color: themeColors.textSecondary }}
+                      className="inline-flex items-center gap-1.5 font-medium tabular-nums"
+                    >
+                      <Clock className="w-3.5 h-3.5 shrink-0" />
+                      {deliveryQuote.estimatedTimeLabel}
+                    </span>
+                  </div>
+
+                  {!deliveryQuote.meetsMinOrder && (
+                    <div
+                      style={{
+                        backgroundColor: isDarkTheme ? 'rgba(245, 158, 11, 0.14)' : '#FFFBEB',
+                        borderColor: isDarkTheme ? 'rgba(245, 158, 11, 0.35)' : '#FDE68A',
+                        color: isDarkTheme ? '#FCD34D' : '#92400E',
+                      }}
+                      className="p-3.5 rounded-xl border text-xs font-semibold tabular-nums"
+                    >
+                      Pedido mínimo: {formatMoney(deliveryQuote.minOrderValue)}. Adicione mais{' '}
+                      {formatMoney(deliveryQuote.minOrderRemaining)} para concluir.
+                    </div>
+                  )}
+
                   {checkoutError && (
                     <div
                       style={{
@@ -2979,58 +3204,100 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                       return (
                         <div className="mt-5 space-y-4">
                           <div className="grid grid-cols-2 gap-3">
-                            <button
-                              type="button"
-                              onClick={() => setCheckoutData({ ...checkoutData, method: 'delivery' })}
-                              style={{
-                                borderColor:
-                                  checkoutData.method === 'delivery'
-                                    ? themeColors.primary
-                                    : themeColors.border,
-                                backgroundColor:
-                                  checkoutData.method === 'delivery'
-                                    ? `${themeColors.primary}18`
-                                    : inputSurfaceBg,
-                                color: themeColors.textPrimary,
-                              }}
-                              className="p-3.5 rounded-xl border-2 text-left transition-all"
-                            >
-                              <Truck className="w-4 h-4 mb-1.5" />
-                              <p className="text-xs font-bold">Entrega</p>
-                              <p
-                                style={{ color: themeColors.textSecondary }}
-                                className="text-[11px]"
+                            {store.allowsDelivery && (
+                              <button
+                                type="button"
+                                onClick={() => setCheckoutData({ ...checkoutData, method: 'delivery' })}
+                                style={{
+                                  borderColor:
+                                    checkoutData.method === 'delivery'
+                                      ? themeColors.primary
+                                      : themeColors.border,
+                                  backgroundColor:
+                                    checkoutData.method === 'delivery'
+                                      ? `${themeColors.primary}18`
+                                      : inputSurfaceBg,
+                                  color: themeColors.textPrimary,
+                                }}
+                                className="p-3.5 rounded-xl border-2 text-left transition-all"
                               >
-                                Receber no endereço
-                              </p>
-                            </button>
+                                <Truck className="w-4 h-4 mb-1.5" />
+                                <p className="text-xs font-bold">Entrega</p>
+                                <p
+                                  style={{ color: themeColors.textSecondary }}
+                                  className="text-[11px] tabular-nums"
+                                >
+                                  {deliveryRules.estimatedTimeMin}–{deliveryRules.estimatedTimeMax} min
+                                </p>
+                              </button>
+                            )}
 
-                            <button
-                              type="button"
-                              onClick={() => setCheckoutData({ ...checkoutData, method: 'pickup' })}
-                              style={{
-                                borderColor:
-                                  checkoutData.method === 'pickup'
-                                    ? themeColors.primary
-                                    : themeColors.border,
-                                backgroundColor:
-                                  checkoutData.method === 'pickup'
-                                    ? `${themeColors.primary}18`
-                                    : inputSurfaceBg,
-                                color: themeColors.textPrimary,
-                              }}
-                              className="p-3.5 rounded-xl border-2 text-left transition-all"
-                            >
-                              <Store className="w-4 h-4 mb-1.5" />
-                              <p className="text-xs font-bold">Retirada</p>
-                              <p
-                                style={{ color: themeColors.textSecondary }}
-                                className="text-[11px]"
+                            {store.allowsPickup && (
+                              <button
+                                type="button"
+                                onClick={() => setCheckoutData({ ...checkoutData, method: 'pickup' })}
+                                style={{
+                                  borderColor:
+                                    checkoutData.method === 'pickup'
+                                      ? themeColors.primary
+                                      : themeColors.border,
+                                  backgroundColor:
+                                    checkoutData.method === 'pickup'
+                                      ? `${themeColors.primary}18`
+                                      : inputSurfaceBg,
+                                  color: themeColors.textPrimary,
+                                }}
+                                className="p-3.5 rounded-xl border-2 text-left transition-all"
                               >
-                                Retirar na loja
-                              </p>
-                            </button>
+                                <Store className="w-4 h-4 mb-1.5" />
+                                <p className="text-xs font-bold">Retirada</p>
+                                <p
+                                  style={{ color: themeColors.textSecondary }}
+                                  className="text-[11px] tabular-nums"
+                                >
+                                  Grátis · ~{deliveryRules.pickupEstimatedMinutes} min
+                                </p>
+                              </button>
+                            )}
                           </div>
+
+                          {storeOpenStatus.requiresScheduling && (
+                            <div
+                              style={{
+                                backgroundColor: inputSurfaceBg,
+                                borderColor: themeColors.border,
+                              }}
+                              className="p-3.5 rounded-xl border space-y-2"
+                            >
+                              <label
+                                style={{ color: themeColors.textPrimary }}
+                                className="text-xs font-semibold flex items-center gap-1.5"
+                              >
+                                <Clock className="w-3.5 h-3.5 shrink-0" />
+                                Agendar horário de entrega/retirada *
+                              </label>
+                              {scheduleSlots.length > 0 ? (
+                                <select
+                                  value={checkoutData.scheduledFor || ''}
+                                  onChange={(e) =>
+                                    setCheckoutData({ ...checkoutData, scheduledFor: e.target.value })
+                                  }
+                                  style={checkoutInputStyle}
+                                  className="w-full min-h-[44px] sm:min-h-[40px] px-3 rounded-xl border text-base sm:text-sm outline-none"
+                                >
+                                  {scheduleSlots.map((slot) => (
+                                    <option key={slot.value} value={slot.value}>
+                                      {slot.label}
+                                    </option>
+                                  ))}
+                                </select>
+                              ) : (
+                                <p style={{ color: themeColors.textSecondary }} className="text-xs">
+                                  Nenhum horário de agendamento disponível no momento.
+                                </p>
+                              )}
+                            </div>
+                          )}
 
                           {checkoutData.method === 'delivery' && (
                             <div className="space-y-3">
@@ -3177,17 +3444,65 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                                   >
                                     Bairro *
                                   </label>
-                                  <input
-                                    type="text"
-                                    maxLength={80}
-                                    placeholder="Seu bairro"
-                                    value={checkoutData.neighborhood}
-                                    onChange={(e) =>
-                                      setCheckoutData({ ...checkoutData, neighborhood: e.target.value })
-                                    }
-                                    style={checkoutInputStyle}
-                                    className="w-full min-h-[44px] sm:min-h-[40px] px-3 rounded-xl border text-base sm:text-sm outline-none placeholder:opacity-50"
-                                  />
+                                  {deliveryRules.feeMode === 'neighborhood' &&
+                                  deliveryRules.neighborhoods.some((z) => z.active) ? (
+                                    <div className="space-y-1.5">
+                                      <input
+                                        type="text"
+                                        maxLength={80}
+                                        placeholder="Digite ou escolha abaixo"
+                                        value={checkoutData.neighborhood}
+                                        onChange={(e) =>
+                                          setCheckoutData({ ...checkoutData, neighborhood: e.target.value })
+                                        }
+                                        style={checkoutInputStyle}
+                                        className="w-full min-h-[44px] sm:min-h-[40px] px-3 rounded-xl border text-base sm:text-sm outline-none placeholder:opacity-50"
+                                      />
+                                      <div className="flex flex-wrap gap-1.5">
+                                        {deliveryRules.neighborhoods
+                                          .filter((z) => z.active)
+                                          .slice(0, 8)
+                                          .map((zone) => {
+                                            const selected =
+                                              checkoutData.neighborhood.trim().toLowerCase() ===
+                                              zone.name.trim().toLowerCase();
+                                            return (
+                                              <button
+                                                key={zone.id}
+                                                type="button"
+                                                onClick={() =>
+                                                  setCheckoutData({ ...checkoutData, neighborhood: zone.name })
+                                                }
+                                                style={{
+                                                  borderColor: selected
+                                                    ? themeColors.primary
+                                                    : themeColors.border,
+                                                  backgroundColor: selected
+                                                    ? `${themeColors.primary}18`
+                                                    : inputSurfaceBg,
+                                                  color: themeColors.textPrimary,
+                                                }}
+                                                className="px-2 py-1 rounded-lg border text-[11px] font-medium tabular-nums transition-colors"
+                                              >
+                                                {zone.name} · {formatMoney(zone.fee)}
+                                              </button>
+                                            );
+                                          })}
+                                      </div>
+                                    </div>
+                                  ) : (
+                                    <input
+                                      type="text"
+                                      maxLength={80}
+                                      placeholder="Seu bairro"
+                                      value={checkoutData.neighborhood}
+                                      onChange={(e) =>
+                                        setCheckoutData({ ...checkoutData, neighborhood: e.target.value })
+                                      }
+                                      style={checkoutInputStyle}
+                                      className="w-full min-h-[44px] sm:min-h-[40px] px-3 rounded-xl border text-base sm:text-sm outline-none placeholder:opacity-50"
+                                    />
+                                  )}
                                 </div>
                                 <div className="space-y-1">
                                   <label
@@ -3382,6 +3697,37 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                                   </span>
                                 </p>
                               </div>
+
+                              {deliveryQuote.needsGpsForExactDistance && (
+                                <p
+                                  style={{ color: themeColors.textSecondary }}
+                                  className="text-[11px] leading-snug"
+                                >
+                                  Dica: toque em "Usar minha localização atual" acima para calcular a taxa exata por km.
+                                </p>
+                              )}
+
+                              {typeof deliveryQuote.distanceKm === 'number' && !deliveryQuote.outOfArea && (
+                                <p
+                                  style={{ color: themeColors.success }}
+                                  className="text-[11px] font-semibold tabular-nums"
+                                >
+                                  Distância estimada: {deliveryQuote.distanceKm.toFixed(1)} km · Taxa calculada automaticamente
+                                </p>
+                              )}
+
+                              {deliveryQuote.outOfArea && deliveryQuote.outOfAreaReason && (
+                                <div
+                                  style={{
+                                    backgroundColor: isDarkTheme ? 'rgba(239, 68, 68, 0.14)' : '#FEF2F2',
+                                    borderColor: isDarkTheme ? 'rgba(239, 68, 68, 0.35)' : '#FECACA',
+                                    color: isDarkTheme ? '#FCA5A5' : '#B91C1C',
+                                  }}
+                                  className="p-3 rounded-xl border text-xs font-semibold"
+                                >
+                                  {deliveryQuote.outOfAreaReason}
+                                </div>
+                              )}
                             </div>
                           )}
 
@@ -3533,7 +3879,12 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
 
                         <button
                           type="button"
-                          disabled={isSubmittingOrder}
+                          disabled={
+                            isSubmittingOrder ||
+                            !storeOpenStatus.canOrderNow ||
+                            !deliveryQuote.meetsMinOrder ||
+                            deliveryQuote.outOfArea
+                          }
                           onClick={() => void handleFinalizeOrder()}
                           style={{
                             backgroundColor: themeColors.primary,
@@ -3544,9 +3895,13 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                           className="w-full h-12 font-semibold text-sm flex items-center justify-center gap-2 hover:brightness-95 transition-all disabled:opacity-50"
                         >
                           <MessageCircle className="w-4 h-4" />
-                          {isSubmittingOrder
-                            ? 'Registrando pedido...'
-                            : 'Enviar pedido pelo WhatsApp'}
+                          {!storeOpenStatus.canOrderNow
+                            ? 'Loja fechada no momento'
+                            : isSubmittingOrder
+                              ? 'Registrando pedido...'
+                              : storeOpenStatus.requiresScheduling
+                                ? 'Agendar pedido pelo WhatsApp'
+                                : 'Enviar pedido pelo WhatsApp'}
                           <ArrowRight className="w-4 h-4" />
                         </button>
 
@@ -3631,6 +3986,26 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                     ))}
                   </div>
 
+                  {/* Upsell rápido no Checkout */}
+                  {upsellCfg.enabled &&
+                    upsellCfg.showInCheckout &&
+                    checkoutUpsellRecs.length > 0 && (
+                      <UpsellShelf
+                        title={upsellCfg.title}
+                        subtitle={
+                          upsellCfg.discountPercent > 0
+                            ? `${upsellCfg.discountPercent}% OFF`
+                            : 'Complete seu pedido'
+                        }
+                        recommendations={checkoutUpsellRecs}
+                        theme={upsellTheme}
+                        layout="list"
+                        onQuickAdd={(product, customPrice) =>
+                          handleQuickAddProduct(product, undefined, customPrice)
+                        }
+                      />
+                    )}
+
                   {/* Cupom de desconto real */}
                   <div
                     style={{ borderColor: themeColors.border }}
@@ -3695,6 +4070,53 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                     )}
                   </div>
 
+                  {/* Barra de frete grátis */}
+                  {checkoutData.method === 'delivery' &&
+                    deliveryQuote.freeShippingThreshold > 0 &&
+                    !deliveryQuote.outOfArea && (
+                      <div
+                        style={{
+                          backgroundColor: deliveryQuote.isFreeShipping
+                            ? `${themeColors.success}16`
+                            : inputSurfaceBg,
+                          borderColor: deliveryQuote.isFreeShipping
+                            ? `${themeColors.success}40`
+                            : themeColors.border,
+                        }}
+                        className="p-3 rounded-xl border text-[11px] space-y-1.5 tabular-nums"
+                      >
+                        <p
+                          style={{
+                            color: deliveryQuote.isFreeShipping
+                              ? themeColors.success
+                              : themeColors.textPrimary,
+                          }}
+                          className="font-semibold"
+                        >
+                          {deliveryQuote.isFreeShipping
+                            ? 'Frete grátis garantido neste pedido!'
+                            : `Faltam ${formatMoney(deliveryQuote.freeShippingRemaining || 0)} para frete grátis`}
+                        </p>
+                        <div
+                          style={{ backgroundColor: themeColors.border }}
+                          className="h-1.5 rounded-full overflow-hidden"
+                        >
+                          <div
+                            style={{
+                              width: `${Math.min(
+                                100,
+                                Math.round((cartSubtotal / deliveryQuote.freeShippingThreshold) * 100)
+                              )}%`,
+                              backgroundColor: deliveryQuote.isFreeShipping
+                                ? themeColors.success
+                                : themeColors.primary,
+                            }}
+                            className="h-full rounded-full transition-all"
+                          />
+                        </div>
+                      </div>
+                    )}
+
                   {/* Totais */}
                   <div
                     style={{ borderColor: themeColors.border }}
@@ -3709,10 +4131,27 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                     </div>
                     <div
                       style={{ color: themeColors.textSecondary }}
-                      className="flex justify-between"
+                      className="flex justify-between gap-2"
                     >
-                      <span>Frete</span>
-                      <span>{deliveryFee === 0 ? 'Grátis' : formatMoney(deliveryFee)}</span>
+                      <span className="truncate">
+                        Frete
+                        {deliveryQuote.matchedZoneName ? ` (${deliveryQuote.matchedZoneName})` : ''}
+                        {typeof deliveryQuote.distanceKm === 'number'
+                          ? ` (${deliveryQuote.distanceKm.toFixed(1)} km)`
+                          : ''}
+                      </span>
+                      <span
+                        style={{
+                          color: deliveryFee === 0 ? themeColors.success : themeColors.textPrimary,
+                        }}
+                        className={deliveryFee === 0 ? 'font-semibold' : undefined}
+                      >
+                        {deliveryQuote.outOfArea
+                          ? 'Fora da área'
+                          : deliveryFee === 0
+                            ? 'Grátis'
+                            : formatMoney(deliveryFee)}
+                      </span>
                     </div>
                     {couponDiscount > 0 && (
                       <div
@@ -3734,6 +4173,17 @@ export const BuilderRenderer: React.FC<BuilderRendererProps> = ({
                       <span>Total</span>
                       <span>{formatMoney(cartTotal)}</span>
                     </div>
+                    <p
+                      style={{ color: themeColors.textSecondary }}
+                      className="text-[11px] pt-1 flex items-center justify-between"
+                    >
+                      <span>Previsão</span>
+                      <span>
+                        {checkoutData.scheduledFor
+                          ? `Agendado: ${checkoutData.scheduledFor}`
+                          : deliveryQuote.estimatedTimeLabel}
+                      </span>
+                    </p>
                   </div>
                 </aside>
               </div>

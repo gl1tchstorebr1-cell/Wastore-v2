@@ -1,6 +1,6 @@
 # Loja Digital White-Label — Documentação Central do Projeto (`about.md`)
 
-> **Última atualização:** 2026-12-09  
+> **Última atualização:** 2026-12-10  
 > **Arquitetura:** **Loja Única White-Label** (1 repositório = 1 estabelecimento, 1 projeto Supabase dedicado e 1 deploy próprio).  
 > **Histórico completo de alterações:** consulte [`CHANGELOG.md`](./CHANGELOG.md).
 
@@ -10,11 +10,11 @@
 
 Este projeto é uma aplicação full-stack **white-label de loja única** para vendas online via catálogo digital e WhatsApp, composta por:
 
-- **Vitrine pública** direto na raiz (`/`) com suporte ao **Visual Store Builder** (14 templates multi-nicho, página de produto completa com zoom e variações/cores, sacola lateral e checkout em 3 etapas estilo Shopify com ViaCEP, cupons e localização GPS opcional);
-- **Rastreio público de pedidos** (`/pedido/:id`) herdando a paleta, superfícies e tipografia do template ativo, com atualização de status e opt-in de Web Push para o cliente;
-- **Painel administrativo Mobile-First** (`/admin/*`) com Dashboard Executivo (Recharts), Kanban de pedidos com alertas sonoros/toasts em tempo real e bloco de localização/despacho para entregador (`OrderDeliveryBlock` — Google Maps, Waze, mapa embutido e WhatsApp do entregador sem chaves de API), produtos com variações, categorias, cupons, banners, fidelidade, avaliações, financeiro, identidade visual, equipe com RBAC de 5 papéis, **Editor Visual Drag & Drop** e **Estúdio de QR Codes da Loja**;
+- **Vitrine pública** direto na raiz (`/`) com suporte ao **Visual Store Builder** (14 templates multi-nicho, efeitos de entrada/scroll, vitrines de upsell, página de produto completa com zoom e variações/cores, sacola lateral e checkout em 3 etapas com ViaCEP, cupons, localização GPS opcional, cálculo real de frete, frete grátis, pedido mínimo e agendamento quando a loja estiver fechada);
+- **Rastreio público de pedidos** (`/pedido/:id`) conectado ao banco de dados para acompanhamento cross-device, herdando a paleta, superfícies e tipografia do template ativo, com atualização periódica de status e opt-in de Web Push para o cliente;
+- **Painel administrativo Mobile-First** (`/admin/*`) com Dashboard Executivo (Recharts), Kanban de pedidos com sincronização **em tempo real** (SSE + Supabase Realtime), alertas sonoros/toasts e bloco de localização/despacho para entregador (`OrderDeliveryBlock` — Google Maps, Waze, mapa embutido e WhatsApp do entregador sem chaves de API), produtos com variações, categorias, cupons, banners, **Upsell & CRM de Clientes**, fidelidade, avaliações, financeiro, identidade visual, equipe com RBAC de 5 papéis, **Editor Visual Drag & Drop**, **Estúdio de QR Codes da Loja** e **Regras reais de Entrega e Funcionamento**;
 - **PWA profissional instalável** (Android, iOS, Windows, macOS) com Service Worker customizado (`src/sw.ts`) e **notificações Web Push VAPID**;
-- **Segurança preservada:** o schema relacional mantém `store_id` + **PostgreSQL Row Level Security (RLS)** com **uma única loja fixa** resolvida via `.env` (`STORE_ID` / `STORE_SLUG`) e provisionada de forma idempotente via `npm run setup:store`.
+- **Persistência e segurança:** catálogo, pedidos, cupons, avaliações, fidelidade, CRM e configurações operacionais persistem no **PostgreSQL/Supabase** (migration `0015`) com `store_id` + **PostgreSQL Row Level Security (RLS)** e **uma única loja fixa** resolvida via `.env` (`STORE_ID` / `STORE_SLUG`), com fallback local resiliente em desenvolvimento offline.
 
 ---
 
@@ -73,16 +73,16 @@ Este projeto é uma aplicação full-stack **white-label de loja única** para v
 ├── packages/
 │   ├── shared-types/            # domain.ts, saas.ts, env.ts, builder.ts, qrcode.ts
 │   ├── validation/              # Validadores puros (slug, CPF/CNPJ, branding, pedidos, deliveryLocation, builder anti-XSS)
-│   └── business-rules/          # pricing.ts, loyalty.ts, orders.ts, rbac.ts, deliveryLocation.ts, whatsappOrder.ts
+│   └── business-rules/          # pricing.ts, loyalty.ts, orders.ts, rbac.ts, deliveryLocation.ts, deliveryOperations.ts, upsell.ts, crm.ts, whatsappOrder.ts
 ├── src/
 │   ├── sw.ts                    # Service Worker customizado (Workbox + segurança de cache + Web Push)
 │   ├── assets/images/           # Imagens de estúdio dos 14 templates
 │   ├── builder/                 # elementCatalog.ts (38 elementos), templates.ts (14 templates), templateCatalogs.ts (imports relativos ESM)
-│   ├── components/ui/theme-toggle.tsx
+│   ├── components/ui/           # theme-toggle.tsx, reveal-text.tsx
 │   ├── config/                  # env.ts (storeName/appBrandName), api.ts
 │   ├── contexts/                # AuthContext, StoreContext, ThemeContext, PWAContext
 │   ├── lib/                     # supabase.ts, applyStoreBranding.ts, tilt3d.ts, useViewportDevice.ts, utils.ts, pwa/*, qrcodes/*
-│   └── services/                # api, auth, branding, builder, health, pwa, qrcodes, repositories, storage, tenant
+│   └── services/                # api, auth, branding, builder, commerce (API + SSE + Supabase Realtime), health, pwa, qrcodes, repositories, storage, tenant
 ├── server/
 │   ├── app.ts                   # createApiApp(): segurança, CORS, módulos REST e errorHandler
 │   ├── config/env.ts            # Validação de ambiente (STORE_ID, STORE_SLUG, STORE_NAME, STORE_WHATSAPP, OWNER_EMAIL, VAPID, DB, Supabase)
@@ -91,12 +91,12 @@ Este projeto é uma aplicação full-stack **white-label de loja única** para v
 │   ├── middleware/              # cors, requestContext, authMiddleware, storeContextMiddleware, authorizationMiddleware, errorHandler
 │   ├── modules/                 # health, auth, stores, publicStores, push, qrcodes
 │   ├── policies/accessPolicies.ts
-│   ├── services/                # auth, authorization, storeResolver, storeBranding, storeBuilder, pushNotification, qrCode
+│   ├── services/                # auth, authorization, storeResolver, storeBranding, storeBuilder, storeCommerce, orderRealtimeHub, pushNotification, qrCode
 │   └── scripts/                 # setupStore.ts, migrate.ts, checkDbConnection.ts e suítes test*.ts
 ├── supabase/
 │   ├── config.toml / seed.sql
-│   ├── migrations/              # 0001 a 0014 (imutáveis — nunca reescrever ou apagar)
-│   └── rollbacks/               # Scripts .down.sql reversíveis
+│   ├── migrations/              # 0001 a 0015 (imutáveis — nunca reescrever ou apagar)
+│   └── rollbacks/               # Scripts .down.sql reversíveis (incluindo 0015)
 └── docs/                        # ARCHITECTURE, LOCAL_SETUP, SUPABASE_SETUP, DATABASE_SCHEMA, AUTH_AND_PERMISSIONS, BRANDING_AND_DOMAINS
 ```
 
@@ -139,7 +139,7 @@ Este projeto é uma aplicação full-stack **white-label de loja única** para v
 
 ## 5. Modelo de segurança, RBAC e banco de dados
 
-- **Migrations intocadas (`0001`–`0014`):** o schema mantém `store_id` em todas as tabelas e **Row Level Security (`ENABLE` + `FORCE ROW LEVEL SECURITY`)** no PostgreSQL. Novas alterações de banco devem sempre criar uma nova migration numerada (`0015_+`) acompanhada de rollback em `supabase/rollbacks/`.
+- **Migrations intocadas (`0001`–`0015`):** o schema mantém `store_id` em todas as tabelas e **Row Level Security (`ENABLE` + `FORCE ROW LEVEL SECURITY`)** no PostgreSQL. A migration `0015_store_commerce_and_delivery.sql` adiciona as tabelas comerciais (`store_categories`, `store_products`, `store_coupons`, `store_orders`, `store_reviews`, `store_customer_points`, `store_crm_profiles`, `store_commerce_config`) com publicação em `supabase_realtime` e rollback em `supabase/rollbacks/0015_store_commerce_and_delivery.down.sql`. Novas alterações devem sempre criar uma migration numerada (`0016_+`).
 - **Resolução da loja fixa no backend (`storeResolverService.ts` + `storeBrandingService.ts`):**
   - Prioriza `STORE_ID` ou `STORE_SLUG` do `.env` (fallback para o único registro em `public.stores`).
   - Se uma requisição autenticada enviar um `:storeId` / header / body diferente da loja configurada, o backend rejeita com `403 CROSS_TENANT_FORBIDDEN`.

@@ -174,6 +174,67 @@ export function createErrorHandlerMiddleware(options: {
       return;
     }
 
+    const pgErr = err as { code?: string; constraint?: string; message?: string } | undefined;
+    if (pgErr?.code === '42P01' || pgErr?.code === '42703') {
+      options.logger.error('Database schema mismatch or pending migration', {
+        requestId,
+        method: req.method,
+        path: req.originalUrl,
+        dbCode: pgErr.code,
+        errorMessage: pgErr.message,
+      });
+      res.status(503).json({
+        ok: false,
+        error: {
+          code: 'SCHEMA_MIGRATION_REQUIRED',
+          message:
+            'A estrutura do banco de dados está desatualizada. Execute as migrations pendentes (npm run db:migrate).',
+        },
+        requestId,
+      } satisfies ApiErrorResponse);
+      return;
+    }
+
+    if (pgErr?.code === '42501') {
+      options.logger.warn('Database RLS/permission denied', {
+        requestId,
+        method: req.method,
+        path: req.originalUrl,
+        dbCode: pgErr.code,
+        errorMessage: pgErr.message,
+      });
+      res.status(403).json({
+        ok: false,
+        error: {
+          code: 'FORBIDDEN_DATABASE_POLICY',
+          message: 'Permissão insuficiente para gravar esta alteração no banco de dados.',
+        },
+        requestId,
+      } satisfies ApiErrorResponse);
+      return;
+    }
+
+    if (pgErr?.code === '23514') {
+      options.logger.error('Database check constraint violation', {
+        requestId,
+        method: req.method,
+        path: req.originalUrl,
+        dbCode: pgErr.code,
+        constraint: pgErr.constraint,
+        errorMessage: pgErr.message,
+      });
+      res.status(400).json({
+        ok: false,
+        error: {
+          code: 'CONSTRAINT_VIOLATION',
+          message:
+            'Os dados enviados não atendem às restrições atuais do banco. Verifique se as migrations mais recentes foram aplicadas.',
+        },
+        requestId,
+      } satisfies ApiErrorResponse);
+      return;
+    }
+
     options.logger.error('Unhandled server error', {
       requestId,
       method: req.method,

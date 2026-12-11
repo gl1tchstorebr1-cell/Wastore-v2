@@ -1,14 +1,35 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
-import { StoreSettings, Product, Order, OrderStatus, INITIAL_HOURS, Category, Coupon, CartItem, Banner, Review, CustomerPoints } from './types';
+import {
+  StoreSettings,
+  Product,
+  Order,
+  OrderStatus,
+  INITIAL_HOURS,
+  Category,
+  Coupon,
+  CartItem,
+  Banner,
+  Review,
+  CustomerPoints,
+  CustomerCrmProfile,
+} from './types';
 import { localStorageAdapter, STORAGE_KEYS } from './src/services/storage/localStorageAdapter';
 import {
   applyCustomerPointsDelta,
   applyOrderToCustomerPoints,
   calculateEarnedPoints,
   calculateProductRating,
+  DEFAULT_DELIVERY_RULES,
+  DEFAULT_UPSELL_SETTINGS,
   generateOrderCode,
+  normalizeCustomerPhoneKey,
 } from './packages/business-rules';
 import { sanitizeDeliveryLocation } from './packages/validation';
+import {
+  frontendCommerceService,
+  type AdminCommercePayload,
+  type PublicCommercePayload,
+} from './src/services/commerce/commerceService';
 
 interface AppContextType {
   settings: StoreSettings;
@@ -19,6 +40,7 @@ interface AppContextType {
   cart: CartItem[];
   reviews: Review[];
   customerPoints: CustomerPoints[];
+  crmProfiles: CustomerCrmProfile[];
   addToCart: (item: CartItem) => void;
   removeFromCart: (index: number) => void;
   updateCartQty: (index: number, delta: number) => void;
@@ -45,6 +67,11 @@ interface AppContextType {
   deleteReview: (id: string) => Promise<void>;
   getProductRating: (productId: string) => { avg: number; count: number };
   adjustCustomerPoints: (phone: string, delta: number, name?: string) => void;
+  saveCustomerCrmProfile: (
+    profile: Omit<CustomerCrmProfile, 'updatedAt'> & { updatedAt?: string }
+  ) => void;
+  markCustomerContacted: (phoneKey: string, name?: string, displayPhone?: string) => void;
+  deleteCustomerCrmProfile: (phoneKey: string) => void;
   isLoggedIn: boolean;
   login: (u: string, p: string) => boolean;
   logout: () => void;
@@ -53,6 +80,10 @@ interface AppContextType {
   clearOrderNotifications: () => void;
   orderSoundEnabled: boolean;
   toggleOrderSound: () => void;
+  bindRemoteSession: (session: { storeId: string; accessToken: string } | null) => void;
+  hydrateFromRemote: (payload: PublicCommercePayload | AdminCommercePayload) => void;
+  receiveRealtimeOrder: (order: Order, notifyIfNew?: boolean) => void;
+  receiveOrdersCleared: () => void;
 }
 
 
@@ -232,6 +263,8 @@ const INITIAL_SETTINGS: StoreSettings = {
   loyaltyEnabled: true,
   pointsPerReal: 1,
   pointValue: 0.1,
+  upsell: DEFAULT_UPSELL_SETTINGS,
+  deliveryRules: DEFAULT_DELIVERY_RULES,
 };
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -245,6 +278,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [coupons, setCoupons] = useState<Coupon[]>(() => localStorageAdapter.getJson(STORAGE_KEYS.COUPONS, []));
   const [reviews, setReviews] = useState<Review[]>(() => localStorageAdapter.getJson(STORAGE_KEYS.REVIEWS, []));
   const [customerPoints, setCustomerPoints] = useState<CustomerPoints[]>(() => localStorageAdapter.getJson(STORAGE_KEYS.POINTS, []));
+  const [crmProfiles, setCrmProfiles] = useState<CustomerCrmProfile[]>(() =>
+    localStorageAdapter.getJson(STORAGE_KEYS.CRM_PROFILES, [])
+  );
   const [orderNotifications, setOrderNotifications] = useState<Order[]>([]);
   const [orderSoundEnabled, setOrderSoundEnabled] = useState<boolean>(() => {
     const saved = localStorageAdapter.getRaw(STORAGE_KEYS.ADMIN_ORDER_SOUND);
@@ -252,6 +288,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
 
   const knownOrderIdsRef = useRef<Set<string>>(new Set(orders.map(o => o.id)));
+  const remoteSessionRef = useRef<{ storeId: string; accessToken: string } | null>(null);
 
   const [cart, setCart] = useState<CartItem[]>([]);
 
@@ -262,6 +299,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => { localStorageAdapter.setJson(STORAGE_KEYS.COUPONS, coupons); }, [coupons]);
   useEffect(() => { localStorageAdapter.setJson(STORAGE_KEYS.REVIEWS, reviews); }, [reviews]);
   useEffect(() => { localStorageAdapter.setJson(STORAGE_KEYS.POINTS, customerPoints); }, [customerPoints]);
+  useEffect(() => { localStorageAdapter.setJson(STORAGE_KEYS.CRM_PROFILES, crmProfiles); }, [crmProfiles]);
   useEffect(() => { localStorageAdapter.setRaw(STORAGE_KEYS.ADMIN_ORDER_SOUND, String(orderSoundEnabled)); }, [orderSoundEnabled]);
 
   useEffect(() => {
@@ -317,6 +355,85 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setOrderSoundEnabled((prev) => !prev);
   }, []);
 
+  const bindRemoteSession = useCallback(
+    (session: { storeId: string; accessToken: string } | null) => {
+      remoteSessionRef.current = session;
+    },
+    []
+  );
+
+  const hydrateFromRemote = useCallback(
+    (payload: PublicCommercePayload | AdminCommercePayload) => {
+      if (!payload) return;
+
+      if (payload.settings && typeof payload.settings === 'object') {
+        setSettings((prev) =>
+          sanitizeHydratedSettings({
+            ...prev,
+            ...payload.settings,
+            id: payload.storeId || prev.id,
+          })
+        );
+      } else if (payload.storeId) {
+        setSettings((prev) => (prev.id === payload.storeId ? prev : { ...prev, id: payload.storeId }));
+      }
+
+      if (Array.isArray(payload.categories) && payload.categories.length > 0) {
+        setCategories(payload.categories);
+      }
+      if (Array.isArray(payload.products) && payload.products.length > 0) {
+        setProducts(payload.products);
+      }
+      if (Array.isArray(payload.coupons) && payload.coupons.length > 0) {
+        setCoupons(payload.coupons);
+      }
+      if (Array.isArray(payload.reviews) && payload.reviews.length > 0) {
+        setReviews(payload.reviews);
+      }
+
+      if ('orders' in payload && Array.isArray(payload.orders)) {
+        payload.orders.forEach((o) => {
+          if (o?.id) knownOrderIdsRef.current.add(o.id);
+        });
+        setOrders(payload.orders);
+      }
+      if ('customerPoints' in payload && Array.isArray(payload.customerPoints)) {
+        setCustomerPoints(payload.customerPoints);
+      }
+      if ('crmProfiles' in payload && Array.isArray(payload.crmProfiles)) {
+        setCrmProfiles(payload.crmProfiles);
+      }
+    },
+    []
+  );
+
+  const receiveRealtimeOrder = useCallback((incomingOrder: Order, notifyIfNew = true) => {
+    if (!incomingOrder?.id) return;
+    const wasKnown = knownOrderIdsRef.current.has(incomingOrder.id);
+    knownOrderIdsRef.current.add(incomingOrder.id);
+
+    setOrders((prev) => {
+      const exists = prev.some((o) => o.id === incomingOrder.id);
+      if (exists) {
+        return prev.map((o) => (o.id === incomingOrder.id ? { ...o, ...incomingOrder } : o));
+      }
+      return [incomingOrder, ...prev];
+    });
+
+    if (notifyIfNew && !wasKnown) {
+      setOrderNotifications((prev) => {
+        if (prev.some((o) => o.id === incomingOrder.id)) return prev;
+        return [incomingOrder, ...prev];
+      });
+    }
+  }, []);
+
+  const receiveOrdersCleared = useCallback(() => {
+    knownOrderIdsRef.current.clear();
+    setOrders([]);
+    setOrderNotifications([]);
+  }, []);
+
 
   const login = (u: string, p: string) => {
     if (u === 'admin' && p === '123') {
@@ -346,7 +463,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const clearCart = () => setCart([]);
 
-  const saveSettings = async (s: StoreSettings) => { setSettings(s); };
+  const saveSettings = async (s: StoreSettings) => {
+    setSettings(s);
+    const session = remoteSessionRef.current;
+    if (session) {
+      await frontendCommerceService
+        .saveSettings(session.storeId, session.accessToken, s)
+        .catch(() => undefined);
+    }
+  };
 
   const replaceCatalogFromTemplate = async (payload: {
     categories: Category[];
@@ -355,7 +480,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     segment?: string;
     reviews?: Review[];
   }) => {
-    const targetStoreId = settings.id || '1';
+    const targetStoreId = remoteSessionRef.current?.storeId || settings.id || '1';
     const nextCategories = payload.categories.map((cat, idx) => ({
       ...cat,
       store_id: targetStoreId,
@@ -381,43 +506,218 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       segment: payload.segment || prev.segment,
       banners: payload.banners && payload.banners.length > 0 ? payload.banners : prev.banners,
     }));
+
+    const session = remoteSessionRef.current;
+    if (session) {
+      await frontendCommerceService
+        .replaceCatalog(session.storeId, session.accessToken, {
+          categories: nextCategories,
+          products: nextProducts,
+        })
+        .catch(() => undefined);
+    }
   };
 
   const saveProduct = async (p: Partial<Product>) => {
-    setProducts(prev => {
-      const exists = prev.find(item => item.id === p.id);
-      if (exists) return prev.map(item => item.id === p.id ? { ...item, ...p } : item);
-      return [...prev, { ...p, id: p.id || Date.now().toString() } as Product];
+    const resolvedId = p.id || Date.now().toString();
+    let mergedProduct: Product | null = null;
+    setProducts((prev) => {
+      const exists = prev.find((item) => item.id === resolvedId);
+      if (exists) {
+        mergedProduct = { ...exists, ...p, id: resolvedId };
+        return prev.map((item) => (item.id === resolvedId ? mergedProduct! : item));
+      }
+      mergedProduct = {
+        ...p,
+        id: resolvedId,
+        store_id: p.store_id || remoteSessionRef.current?.storeId || settings.id,
+      } as Product;
+      return [...prev, mergedProduct];
     });
+
+    const session = remoteSessionRef.current;
+    if (session && mergedProduct) {
+      await frontendCommerceService
+        .upsertProduct(session.storeId, session.accessToken, mergedProduct)
+        .catch(() => undefined);
+    }
   };
 
-  const deleteProduct = async (id: string) => setProducts(prev => prev.filter(p => p.id !== id));
+  const deleteProduct = async (id: string) => {
+    setProducts((prev) => prev.filter((p) => p.id !== id));
+    const session = remoteSessionRef.current;
+    if (session) {
+      await frontendCommerceService
+        .deleteProduct(session.storeId, session.accessToken, id)
+        .catch(() => undefined);
+    }
+  };
 
   const saveCategory = async (c: Partial<Category>) => {
-    setCategories(prev => {
-      const exists = prev.find(item => item.id === c.id);
-      if (exists) return prev.map(item => item.id === c.id ? { ...item, ...c } : item);
-      return [...prev, { ...c, id: c.id || Date.now().toString() } as Category];
+    const resolvedId = c.id || Date.now().toString();
+    let mergedCategory: Category | null = null;
+    setCategories((prev) => {
+      const exists = prev.find((item) => item.id === resolvedId);
+      if (exists) {
+        mergedCategory = { ...exists, ...c, id: resolvedId };
+        return prev.map((item) => (item.id === resolvedId ? mergedCategory! : item));
+      }
+      mergedCategory = {
+        ...c,
+        id: resolvedId,
+        store_id: c.store_id || remoteSessionRef.current?.storeId || settings.id,
+      } as Category;
+      return [...prev, mergedCategory];
     });
+
+    const session = remoteSessionRef.current;
+    if (session && mergedCategory) {
+      await frontendCommerceService
+        .upsertCategory(session.storeId, session.accessToken, mergedCategory)
+        .catch(() => undefined);
+    }
   };
 
-  const deleteCategory = async (id: string) => setCategories(prev => prev.filter(c => c.id !== id));
+  const deleteCategory = async (id: string) => {
+    setCategories((prev) => prev.filter((c) => c.id !== id));
+    const session = remoteSessionRef.current;
+    if (session) {
+      await frontendCommerceService
+        .deleteCategory(session.storeId, session.accessToken, id)
+        .catch(() => undefined);
+    }
+  };
 
   const saveCoupon = async (c: Partial<Coupon>) => {
-    setCoupons(prev => {
-      const exists = prev.find(item => item.id === c.id);
-      if (exists) return prev.map(item => item.id === c.id ? { ...item, ...c } : item);
-      return [...prev, { ...c, id: c.id || Date.now().toString() } as Coupon];
+    const resolvedId = c.id || Date.now().toString();
+    let mergedCoupon: Coupon | null = null;
+    setCoupons((prev) => {
+      const exists = prev.find((item) => item.id === resolvedId);
+      if (exists) {
+        mergedCoupon = { ...exists, ...c, id: resolvedId };
+        return prev.map((item) => (item.id === resolvedId ? mergedCoupon! : item));
+      }
+      mergedCoupon = {
+        ...c,
+        id: resolvedId,
+        store_id: c.store_id || remoteSessionRef.current?.storeId || settings.id,
+      } as Coupon;
+      return [...prev, mergedCoupon];
     });
+
+    const session = remoteSessionRef.current;
+    if (session && mergedCoupon) {
+      await frontendCommerceService
+        .upsertCoupon(session.storeId, session.accessToken, mergedCoupon)
+        .catch(() => undefined);
+    }
   };
 
-  const deleteCoupon = async (id: string) => setCoupons(prev => prev.filter(c => c.id !== id));
+  const deleteCoupon = async (id: string) => {
+    setCoupons((prev) => prev.filter((c) => c.id !== id));
+    const session = remoteSessionRef.current;
+    if (session) {
+      await frontendCommerceService
+        .deleteCoupon(session.storeId, session.accessToken, id)
+        .catch(() => undefined);
+    }
+  };
 
   const adjustCustomerPoints = (phone: string, delta: number, name?: string) => {
-    setCustomerPoints(prev =>
+    setCustomerPoints((prev) =>
       applyCustomerPointsDelta(prev, { phone, delta, name, storeId: settings.id })
     );
+    const session = remoteSessionRef.current;
+    if (session) {
+      void frontendCommerceService
+        .adjustCustomerPoints(session.storeId, session.accessToken, { phone, delta, name })
+        .catch(() => undefined);
+    }
   };
+
+  const saveCustomerCrmProfile = useCallback(
+    (profile: Omit<CustomerCrmProfile, 'updatedAt'> & { updatedAt?: string }) => {
+      const normalizedKey = normalizeCustomerPhoneKey(profile.phoneKey) || profile.phoneKey.trim();
+      if (!normalizedKey) return;
+      const nextProfile: CustomerCrmProfile = {
+        ...profile,
+        phoneKey: normalizedKey,
+        tags: Array.from(new Set((profile.tags || []).map((t) => t.trim()).filter(Boolean))),
+        updatedAt: new Date().toISOString(),
+      };
+      setCrmProfiles((prev) => {
+        const exists = prev.some(
+          (p) => (normalizeCustomerPhoneKey(p.phoneKey) || p.phoneKey) === normalizedKey
+        );
+        if (exists) {
+          return prev.map((p) =>
+            (normalizeCustomerPhoneKey(p.phoneKey) || p.phoneKey) === normalizedKey
+              ? { ...p, ...nextProfile }
+              : p
+          );
+        }
+        return [nextProfile, ...prev];
+      });
+      const session = remoteSessionRef.current;
+      if (session) {
+        void frontendCommerceService
+          .upsertCrmProfile(session.storeId, session.accessToken, nextProfile)
+          .catch(() => undefined);
+      }
+    },
+    []
+  );
+
+  const markCustomerContacted = useCallback(
+    (phoneKey: string, name?: string, displayPhone?: string) => {
+      const normalizedKey = normalizeCustomerPhoneKey(phoneKey) || phoneKey.trim();
+      if (!normalizedKey) return;
+      const nowIso = new Date().toISOString();
+      let persistedProfile: CustomerCrmProfile = {
+        phoneKey: normalizedKey,
+        name,
+        displayPhone,
+        tags: [],
+        notes: '',
+        lastContactedAt: nowIso,
+        updatedAt: nowIso,
+      };
+      setCrmProfiles((prev) => {
+        const existing = prev.find(
+          (p) => (normalizeCustomerPhoneKey(p.phoneKey) || p.phoneKey) === normalizedKey
+        );
+        if (existing) {
+          persistedProfile = { ...existing, lastContactedAt: nowIso, updatedAt: nowIso };
+          return prev.map((p) =>
+            (normalizeCustomerPhoneKey(p.phoneKey) || p.phoneKey) === normalizedKey
+              ? persistedProfile
+              : p
+          );
+        }
+        return [persistedProfile, ...prev];
+      });
+      const session = remoteSessionRef.current;
+      if (session) {
+        void frontendCommerceService
+          .upsertCrmProfile(session.storeId, session.accessToken, persistedProfile)
+          .catch(() => undefined);
+      }
+    },
+    []
+  );
+
+  const deleteCustomerCrmProfile = useCallback((phoneKey: string) => {
+    const normalizedKey = normalizeCustomerPhoneKey(phoneKey) || phoneKey.trim();
+    setCrmProfiles((prev) =>
+      prev.filter((p) => (normalizeCustomerPhoneKey(p.phoneKey) || p.phoneKey) !== normalizedKey)
+    );
+    const session = remoteSessionRef.current;
+    if (session) {
+      void frontendCommerceService
+        .deleteCrmProfile(session.storeId, session.accessToken, normalizedKey)
+        .catch(() => undefined);
+    }
+  }, []);
 
   const createOrder = async (order: Partial<Order>) => {
     const earned = calculateEarnedPoints(order.finalValue || 0, settings);
@@ -426,7 +726,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const newOrder = {
       ...order,
       deliveryLocation: validDeliveryLocation,
-      store_id: order.store_id || settings.id,
+      store_id: order.store_id || remoteSessionRef.current?.storeId || settings.id,
       id: order.id || generateOrderCode(),
       createdAt: new Date().toISOString(),
       status: OrderStatus.NOVO,
@@ -434,11 +734,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       pointsEarned: order.pointsEarned ?? earned,
     } as Order;
     knownOrderIdsRef.current.add(newOrder.id);
-    setOrders(prev => [newOrder, ...prev]);
-    setOrderNotifications(prev => [newOrder, ...prev.filter(o => o.id !== newOrder.id)]);
+    setOrders((prev) => [newOrder, ...prev]);
+    setOrderNotifications((prev) => [newOrder, ...prev.filter((o) => o.id !== newOrder.id)]);
 
     if (newOrder.customerPhone) {
-      setCustomerPoints(prev =>
+      setCustomerPoints((prev) =>
         applyOrderToCustomerPoints(prev, {
           phone: newOrder.customerPhone!,
           customerName: newOrder.customerName,
@@ -449,14 +749,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         })
       );
     }
+
+    // Persiste o pedido no PostgreSQL via API pública para cair em tempo real no /admin/orders
+    await frontendCommerceService.createPublicOrder(newOrder).catch(() => undefined);
   };
 
   const updateOrderStatus = async (id: string, status: OrderStatus) => {
-    setOrders(prev => prev.map(o => o.id === id ? { ...o, status } : o));
+    setOrders((prev) => prev.map((o) => (o.id === id ? { ...o, status } : o)));
+    const session = remoteSessionRef.current;
+    if (session) {
+      await frontendCommerceService
+        .updateOrderStatus(session.storeId, session.accessToken, id, status)
+        .catch(() => undefined);
+    }
   };
 
   const updateOrderPayment = async (id: string, paymentStatus: 'pending' | 'paid') => {
-    setOrders(prev => prev.map(o => o.id === id ? { ...o, paymentStatus } : o));
+    setOrders((prev) => prev.map((o) => (o.id === id ? { ...o, paymentStatus } : o)));
+    const session = remoteSessionRef.current;
+    if (session) {
+      await frontendCommerceService
+        .updateOrderPayment(session.storeId, session.accessToken, id, paymentStatus)
+        .catch(() => undefined);
+    }
   };
 
   const clearOrders = async () => {
@@ -464,34 +779,50 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       knownOrderIdsRef.current.clear();
       setOrders([]);
       setOrderNotifications([]);
+      const session = remoteSessionRef.current;
+      if (session) {
+        await frontendCommerceService
+          .clearOrders(session.storeId, session.accessToken)
+          .catch(() => undefined);
+      }
     }
   };
 
   const addReview = async (review: Omit<Review, 'id' | 'createdAt'>) => {
-    setReviews(prev => [{
+    const newReview: Review = {
       ...review,
-      store_id: review.store_id || settings.id,
+      store_id: review.store_id || remoteSessionRef.current?.storeId || settings.id,
       id: `rev_${Date.now()}`,
       createdAt: new Date().toISOString(),
-    }, ...prev]);
+    };
+    setReviews((prev) => [newReview, ...prev]);
+    await frontendCommerceService.createPublicReview(newReview).catch(() => undefined);
   };
 
   const deleteReview = async (id: string) => {
-    setReviews(prev => prev.filter(r => r.id !== id));
+    setReviews((prev) => prev.filter((r) => r.id !== id));
+    const session = remoteSessionRef.current;
+    if (session) {
+      await frontendCommerceService
+        .deleteReview(session.storeId, session.accessToken, id)
+        .catch(() => undefined);
+    }
   };
 
   const getProductRating = (productId: string) => calculateProductRating(reviews, productId);
 
   return (
     <AppContext.Provider value={{
-      settings, products, categories, orders, coupons, cart, reviews, customerPoints,
+      settings, products, categories, orders, coupons, cart, reviews, customerPoints, crmProfiles,
       addToCart, removeFromCart, updateCartQty, clearCart,
       saveCoupon, deleteCoupon, saveCategory, deleteCategory, saveProduct, deleteProduct, saveSettings, replaceCatalogFromTemplate,
       createOrder, updateOrderStatus, updateOrderPayment, clearOrders,
       addReview, deleteReview, getProductRating, adjustCustomerPoints,
+      saveCustomerCrmProfile, markCustomerContacted, deleteCustomerCrmProfile,
       isLoggedIn, login, logout,
       orderNotifications, dismissOrderNotification, clearOrderNotifications,
-      orderSoundEnabled, toggleOrderSound
+      orderSoundEnabled, toggleOrderSound,
+      bindRemoteSession, hydrateFromRemote, receiveRealtimeOrder, receiveOrdersCleared
     }}>
       {children}
     </AppContext.Provider>

@@ -10,6 +10,7 @@ import { PWAProvider } from './src/contexts/PWAContext';
 import { ThemeToggle } from './src/components/ui/theme-toggle';
 import { frontendAuthorizationService } from './src/services/auth/authorizationService';
 import { frontendBrandingService } from './src/services/branding/brandingService';
+import { frontendCommerceService } from './src/services/commerce/commerceService';
 import { applyDocumentFavicon } from './src/lib/applyStoreBranding';
 import { Login } from './views/Login';
 import { ResetPassword } from './views/ResetPassword';
@@ -73,6 +74,12 @@ const AdminQRCodes = React.lazy(() =>
 );
 const DynamicQrRedirect = React.lazy(() =>
   import('./views/DynamicQrRedirect').then((m) => ({ default: m.DynamicQrRedirect }))
+);
+const AdminCustomers = React.lazy(() =>
+  import('./views/AdminCustomers').then((m) => ({ default: m.AdminCustomers }))
+);
+const AdminUpsell = React.lazy(() =>
+  import('./views/AdminUpsell').then((m) => ({ default: m.AdminUpsell }))
 );
 const OrderTracking = React.lazy(() =>
   import('./views/OrderTracking').then((m) => ({ default: m.OrderTracking }))
@@ -296,9 +303,11 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, requiredPermi
 const ROUTE_LABELS: Record<string, string> = {
   '/admin': 'Início',
   '/admin/orders': 'Pedidos',
+  '/admin/customers': 'Clientes (CRM)',
   '/admin/products': 'Produtos',
   '/admin/categories': 'Categorias',
   '/admin/coupons': 'Cupons',
+  '/admin/upsell': 'Upsell',
   '/admin/gallery': 'Banners',
   '/admin/settings': 'Configurações',
   '/admin/branding': 'Identidade Visual',
@@ -485,6 +494,111 @@ const StoreFaviconSync: React.FC = () => {
   return null;
 };
 
+const StoreCommerceSyncBridge: React.FC = () => {
+  const { authMode, accessToken } = useAuth();
+  const { activeStore } = useStoreContext();
+  const {
+    bindRemoteSession,
+    hydrateFromRemote,
+    receiveRealtimeOrder,
+    receiveOrdersCleared,
+  } = useAppContext();
+
+  // 1. Hidratação pública do catálogo, cupons, avaliações e regras de entrega
+  useEffect(() => {
+    let active = true;
+    frontendCommerceService
+      .getPublicCommerce()
+      .then((bundle) => {
+        if (active && bundle) {
+          hydrateFromRemote(bundle);
+        }
+      })
+      .catch(() => {
+        // Fallback silencioso para estado local quando offline ou sem banco configurado
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [hydrateFromRemote]);
+
+  // 2. Sessão administrativa autenticada: hidrata pedidos/fidelidade/CRM e assina tempo real
+  useEffect(() => {
+    if (authMode !== 'supabase' || !accessToken || !activeStore?.id) {
+      bindRemoteSession(null);
+      return;
+    }
+
+    const storeId = activeStore.id;
+    bindRemoteSession({ storeId, accessToken });
+
+    let cancelled = false;
+
+    const refreshAdminState = () => {
+      frontendCommerceService
+        .getAdminCommerce(storeId, accessToken)
+        .then((bundle) => {
+          if (!cancelled && bundle) {
+            hydrateFromRemote(bundle);
+          }
+        })
+        .catch(() => {
+          // Mantém cache local se banco ou migration 0015 ainda estiver indisponível
+        });
+    };
+
+    refreshAdminState();
+
+    // Canal 1: SSE autenticado do servidor Express (entrega imediata no mesmo host)
+    const unsubscribeSse = frontendCommerceService.subscribeToOrdersSse({
+      storeId,
+      accessToken,
+      onEvent: (event) => {
+        if (event.type === 'order:created') {
+          receiveRealtimeOrder(event.order, true);
+        } else if (event.type === 'order:updated') {
+          receiveRealtimeOrder(event.order, false);
+        } else if (event.type === 'orders:cleared') {
+          receiveOrdersCleared();
+        } else if (event.type === 'catalog:updated') {
+          refreshAdminState();
+        }
+      },
+      onReconnected: () => {
+        refreshAdminState();
+      },
+    });
+
+    // Canal 2: Supabase Realtime (postgres_changes entre instâncias serverless / dispositivos)
+    const unsubscribeSupabase = frontendCommerceService.subscribeToSupabaseRealtime({
+      storeId,
+      onOrderUpsert: (order, isInsert) => {
+        receiveRealtimeOrder(order, isInsert);
+      },
+      onCatalogChange: () => {
+        refreshAdminState();
+      },
+    });
+
+    return () => {
+      cancelled = true;
+      unsubscribeSse();
+      unsubscribeSupabase();
+    };
+  }, [
+    authMode,
+    accessToken,
+    activeStore?.id,
+    bindRemoteSession,
+    hydrateFromRemote,
+    receiveRealtimeOrder,
+    receiveOrdersCleared,
+  ]);
+
+  return null;
+};
+
 const App: React.FC = () => {
   return (
     <AppProvider>
@@ -494,6 +608,7 @@ const App: React.FC = () => {
             <PWAProvider>
               <Router>
                 <StoreFaviconSync />
+                <StoreCommerceSyncBridge />
                 <OfflineIndicator />
                 <Suspense fallback={<RouteLoadingFallback />}>
                   <Routes>
@@ -547,11 +662,31 @@ const App: React.FC = () => {
                       }
                     />
                     <Route
+                      path="/admin/upsell"
+                      element={
+                        <ProtectedRoute requiredPermission="catalog:write">
+                          <AdminLayout>
+                            <AdminUpsell />
+                          </AdminLayout>
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
                       path="/admin/orders"
                       element={
                         <ProtectedRoute requiredPermission="orders:read">
                           <AdminLayout>
                             <AdminOrders />
+                          </AdminLayout>
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path="/admin/customers"
+                      element={
+                        <ProtectedRoute requiredPermission="orders:read">
+                          <AdminLayout>
+                            <AdminCustomers />
                           </AdminLayout>
                         </ProtectedRoute>
                       }

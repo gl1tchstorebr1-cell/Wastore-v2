@@ -30,6 +30,8 @@ export interface WhatsAppOrderMessageInput {
   paymentMethod: string;
   changeFor?: string;
   trackingUrl?: string;
+  scheduledFor?: string;
+  estimatedDeliveryText?: string;
 }
 
 export function formatCurrencyBrl(value: number): string {
@@ -193,9 +195,19 @@ export function buildWhatsAppOrderMessage(input: WhatsAppOrderMessageInput): str
         lines.push(`- Localização GPS: ${mapsUrl}`);
       }
     }
+    if (input.scheduledFor?.trim()) {
+      lines.push(`- Agendado para: ${input.scheduledFor.trim()}`);
+    } else if (input.estimatedDeliveryText?.trim()) {
+      lines.push(`- Previsão: ${input.estimatedDeliveryText.trim()}`);
+    }
   } else {
     lines.push('🏪 *Retirada*');
     lines.push('- Forma: Retirada na loja');
+    if (input.scheduledFor?.trim()) {
+      lines.push(`- Agendado para: ${input.scheduledFor.trim()}`);
+    } else if (input.estimatedDeliveryText?.trim()) {
+      lines.push(`- Previsão: ${input.estimatedDeliveryText.trim()}`);
+    }
   }
   lines.push('');
 
